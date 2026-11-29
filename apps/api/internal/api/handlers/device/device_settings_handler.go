@@ -63,11 +63,11 @@ func (h *SettingsHandler) getOrganizationID(c *gin.Context) string {
 
 // getUser extracts the user from the Gin context.
 func (h *SettingsHandler) getUser(c *gin.Context) string {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		return ""
 	}
-	return op.ID
+	return user.ID
 }
 
 // GetSettings handles GET /v1/devices/:imei/settings.

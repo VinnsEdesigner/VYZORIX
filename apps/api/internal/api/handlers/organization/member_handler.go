@@ -3,6 +3,7 @@ package organization
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/adapters/response"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/middleware"
@@ -59,6 +60,16 @@ func (a *MemberServiceAdapter) GetMembership(ctx context.Context, userID, orgID 
 	return a.memberService.GetMembership(ctx, userID, orgID)
 }
 
+// OrganizationLifecycle reports the organisation's lifecycle so the membership
+// middleware can refuse a paused organisation. It is wired through the member service
+// so there is one reader of organisation state rather than a second repository path.
+func (a *MemberServiceAdapter) OrganizationLifecycle(ctx context.Context, orgID string) (string, error) {
+	if a.memberService == nil {
+		return "", errors.New("member service not configured")
+	}
+	return a.memberService.OrganizationLifecycle(ctx, orgID)
+}
+
 // List handles GET /v1/organizations/:id/members.
 // @Summary      List organization members
 // @Description  Returns all members of an organization
@@ -74,8 +85,8 @@ func (a *MemberServiceAdapter) GetMembership(ctx context.Context, userID, orgID 
 // @Failure      500  {object}  openapi.ErrorResponse  "internal error"
 // @Router       /organizations/{id}/members [get]
 func (h *MemberHandler) List(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
@@ -91,7 +102,7 @@ func (h *MemberHandler) List(c *gin.Context) {
 	member := middleware.GetMembership(c)
 	if member == nil {
 		var err error
-		_, err = h.memberService.GetMembership(c.Request.Context(), op.ID, orgID)
+		_, err = h.memberService.GetMembership(c.Request.Context(), user.ID, orgID)
 		if err != nil {
 			h.presenter.Forbidden(c, "access denied")
 			return
@@ -143,8 +154,8 @@ func (h *MemberHandler) List(c *gin.Context) {
 // @Failure      500  {object}  openapi.ErrorResponse  "internal error"
 // @Router       /organizations/{id}/members/{memberId} [get]
 func (h *MemberHandler) Get(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
@@ -162,7 +173,7 @@ func (h *MemberHandler) Get(c *gin.Context) {
 	ctxMember := middleware.GetMembership(c)
 	if ctxMember == nil {
 		var err error
-		_, err = h.memberService.GetMembership(c.Request.Context(), op.ID, orgID)
+		_, err = h.memberService.GetMembership(c.Request.Context(), user.ID, orgID)
 		if err != nil {
 			h.presenter.Forbidden(c, "access denied")
 			return
@@ -238,8 +249,8 @@ func memberJSON(member *organization.OrganizationMember) openapi.OrganizationMem
 // @Failure      500  {object}  openapi.ErrorResponse  "internal error"
 // @Router       /organizations/{id}/members/{memberId}/role [patch]
 func (h *MemberHandler) UpdateRole(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
@@ -253,7 +264,7 @@ func (h *MemberHandler) UpdateRole(c *gin.Context) {
 	}
 
 	// Check if user can manage members.
-	if err := h.memberService.CheckCanManageMembers(c.Request.Context(), op.ID, orgID); err != nil {
+	if err := h.memberService.CheckCanManageMembers(c.Request.Context(), user.ID, orgID); err != nil {
 		h.presenter.Forbidden(c, "access denied")
 		return
 	}
@@ -284,7 +295,7 @@ func (h *MemberHandler) UpdateRole(c *gin.Context) {
 		return
 	}
 
-	member, err := h.memberService.UpdateMemberRole(c.Request.Context(), orgID, memberID, op.ID, newRole)
+	member, err := h.memberService.UpdateMemberRole(c.Request.Context(), orgID, memberID, user.ID, newRole)
 	if err != nil {
 		if errors.Is(err, organization.ErrMemberNotFound) {
 			h.presenter.NotFound(c, "member not found")
@@ -297,6 +308,15 @@ func (h *MemberHandler) UpdateRole(c *gin.Context) {
 		h.presenter.InternalError(c, "failed to update member role")
 		return
 	}
+
+	roleLabel := member.UserEmail
+	if roleLabel == "" {
+		roleLabel = member.ID
+	}
+
+	h.presenter.AdminAction(c, user.ID, "member_role_changed", "organization_member", roleLabel, map[string]string{
+		"new_role": string(newRole),
+	})
 
 	h.presenter.OK(c, openapi.OrganizationMember{
 		ID:             member.ID,
@@ -326,8 +346,8 @@ func (h *MemberHandler) UpdateRole(c *gin.Context) {
 // @Failure      500  {object}  openapi.ErrorResponse  "internal error"
 // @Router       /organizations/{id}/members/{memberId} [delete]
 func (h *MemberHandler) Remove(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
@@ -340,7 +360,15 @@ func (h *MemberHandler) Remove(c *gin.Context) {
 		return
 	}
 
-	err := h.memberService.RemoveMember(c.Request.Context(), orgID, memberID, op.ID)
+	reason := bindReason(c)
+
+	target, findErr := h.memberService.FindMember(c.Request.Context(), orgID, memberID)
+	targetLabel := memberID
+	if findErr == nil && target.UserEmail != "" {
+		targetLabel = target.UserEmail
+	}
+
+	err := h.memberService.RemoveMember(c.Request.Context(), orgID, memberID, user.ID, reason)
 	if err != nil {
 		if errors.Is(err, organization.ErrMemberNotFound) {
 			h.presenter.NotFound(c, "member not found")
@@ -361,6 +389,10 @@ func (h *MemberHandler) Remove(c *gin.Context) {
 		h.presenter.InternalError(c, "failed to remove member")
 		return
 	}
+
+	h.presenter.AdminAction(c, user.ID, "member_removed", "organization_member", targetLabel, map[string]string{
+		"reason": reason,
+	})
 
 	h.presenter.OK(c, openapi.MessageResult{
 		Message: "member removed",
@@ -384,8 +416,8 @@ func (h *MemberHandler) Remove(c *gin.Context) {
 // @Failure      500  {object}  openapi.ErrorResponse  "internal error"
 // @Router       /organizations/{id}/members/{memberId}/transfer [post]
 func (h *MemberHandler) TransferOwnership(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
@@ -398,7 +430,7 @@ func (h *MemberHandler) TransferOwnership(c *gin.Context) {
 		return
 	}
 
-	err := h.memberService.TransferOwnership(c.Request.Context(), orgID, op.ID, memberID)
+	err := h.memberService.TransferOwnership(c.Request.Context(), orgID, user.ID, memberID)
 	if err != nil {
 		if errors.Is(err, organization.ErrMemberNotFound) {
 			h.presenter.NotFound(c, "member not found")
@@ -432,10 +464,11 @@ func (h *MemberHandler) TransferOwnership(c *gin.Context) {
 // @Failure      403  {object}  openapi.ErrorResponse  "access denied"
 // @Failure      404  {object}  openapi.ErrorResponse  "member not found"
 // @Failure      500  {object}  openapi.ErrorResponse  "internal error"
+// @Param        body  body  openapi.MemberActionRequest  false  "reason for the change"
 // @Router       /organizations/{id}/members/{memberId}/suspend [post]
 func (h *MemberHandler) Suspend(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
@@ -448,7 +481,15 @@ func (h *MemberHandler) Suspend(c *gin.Context) {
 		return
 	}
 
-	err := h.memberService.SuspendMember(c.Request.Context(), orgID, memberID, op.ID)
+	reason := bindReason(c)
+
+	target, findErr := h.memberService.FindMember(c.Request.Context(), orgID, memberID)
+	targetLabel := memberID
+	if findErr == nil && target.UserEmail != "" {
+		targetLabel = target.UserEmail
+	}
+
+	err := h.memberService.SuspendMember(c.Request.Context(), orgID, memberID, user.ID, reason)
 	if err != nil {
 		if errors.Is(err, organization.ErrMemberNotFound) {
 			h.presenter.NotFound(c, "member not found")
@@ -470,6 +511,10 @@ func (h *MemberHandler) Suspend(c *gin.Context) {
 		return
 	}
 
+	h.presenter.AdminAction(c, user.ID, "member_suspended", "organization_member", targetLabel, map[string]string{
+		"reason": reason,
+	})
+
 	h.presenter.OK(c, openapi.MessageResult{
 		Message: "member suspended",
 	})
@@ -490,10 +535,11 @@ func (h *MemberHandler) Suspend(c *gin.Context) {
 // @Failure      403  {object}  openapi.ErrorResponse  "access denied"
 // @Failure      404  {object}  openapi.ErrorResponse  "member not found"
 // @Failure      500  {object}  openapi.ErrorResponse  "internal error"
+// @Param        body  body  openapi.MemberActionRequest  false  "reason for the change"
 // @Router       /organizations/{id}/members/{memberId}/reinstate [post]
 func (h *MemberHandler) Reinstate(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
@@ -506,7 +552,15 @@ func (h *MemberHandler) Reinstate(c *gin.Context) {
 		return
 	}
 
-	err := h.memberService.ReinstateMember(c.Request.Context(), orgID, memberID, op.ID)
+	reason := bindReason(c)
+
+	target, findErr := h.memberService.FindMember(c.Request.Context(), orgID, memberID)
+	targetLabel := memberID
+	if findErr == nil && target.UserEmail != "" {
+		targetLabel = target.UserEmail
+	}
+
+	err := h.memberService.ReinstateMember(c.Request.Context(), orgID, memberID, user.ID, reason)
 	if err != nil {
 		if errors.Is(err, organization.ErrMemberNotFound) {
 			h.presenter.NotFound(c, "member not found")
@@ -528,6 +582,10 @@ func (h *MemberHandler) Reinstate(c *gin.Context) {
 		return
 	}
 
+	h.presenter.AdminAction(c, user.ID, "member_reinstated", "organization_member", targetLabel, map[string]string{
+		"reason": reason,
+	})
+
 	h.presenter.OK(c, openapi.MessageResult{
 		Message: "member reinstated",
 	})
@@ -547,4 +605,31 @@ func parseMemberStatusFilter(raw string) (organization.MemberLifecycle, bool) {
 	default:
 		return "", false
 	}
+}
+
+// bindReason reads the optional "reason" from the request body. The body is optional
+// so an older client that sends none still works; a reason that IS supplied is
+// recorded verbatim in the audit trail and shown to the affected member, so it is
+// trimmed and bounded rather than stored as typed.
+func bindReason(c *gin.Context) string {
+	var req struct {
+		Reason string `json:"reason"`
+	}
+
+	// A missing or unparseable body is not an error here: the reason is additive.
+	_ = c.ShouldBindJSON(&req)
+
+	return truncateReason(strings.TrimSpace(req.Reason))
+}
+
+// truncateReason bounds the reason so one entry cannot dominate the audit table or a
+// notification email.
+func truncateReason(reason string) string {
+	const maxReason = 500
+
+	if len(reason) <= maxReason {
+		return reason
+	}
+
+	return reason[:maxReason]
 }

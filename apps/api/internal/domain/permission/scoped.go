@@ -120,6 +120,12 @@ const (
 	// membership), which act on the membership and leave the account intact.
 	ActionAdminUsers Action = "admin.users"
 
+	// ActionAuditReadInstance governs reading the deployment's activity log, which spans
+	// organisations. It is the one action an instance *viewer* holds: seeing what happened
+	// across the deployment is a legitimate read that does not imply the power to change it.
+	// The org-scoped sibling is audit.read, which reads one organisation.
+	ActionAuditReadInstance Action = "audit.read.instance"
+
 	// Personal-scoped actions. Their resource is the caller's own account, so
 	// they are granted on ScopePersonal and never satisfy an org-scoped check.
 	// The same action name may appear at org scope (settings.write on org:*);

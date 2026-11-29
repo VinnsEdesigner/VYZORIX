@@ -150,8 +150,6 @@ export function RepoFileEditor({ repositoryId, resourceId, file, onDone, onCance
         </Button>
       </div>
 
-      {/* A disabled button on its own reads as broken, so it says what is missing and why.
-          A tooltip is not enough: it needs a hover, and it never says what to do next. */}
       {!diff ? (
         <p className={styles.nextStep}>
           <Icon name="info" size="sm" />

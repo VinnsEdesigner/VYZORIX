@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -32,15 +33,24 @@ const (
 
 // fire-and-forget goroutines per event, ensuring events are not dropped on shutdown.
 
+// ActorLookup resolves a user's address for the audit trail. It is an interface so the
+// audit package does not depend on the user repository.
+type ActorLookup interface {
+	EmailForUser(ctx context.Context, userID string) (string, error)
+}
+
 type Logger struct {
 	separateRepo interface {
 		Log(context.Context, *Entry) error
 	}
-	repo   *Repository
-	log    *slog.Logger
-	done   chan struct{}
-	events chan *Entry
-	wg     sync.WaitGroup
+	repo *Repository
+	log  *slog.Logger
+	// actorLookup names the person behind an admin action. Optional: without it an entry
+	// still carries the user id.
+	actorLookup ActorLookup
+	done        chan struct{}
+	events      chan *Entry
+	wg          sync.WaitGroup
 }
 
 // Compile-time check that Logger implements AuditLogger.
@@ -120,6 +130,11 @@ func NewLogger(repo *Repository, log *slog.Logger, cfg LoggerConfig, separateRep
 
 	return l
 }
+
+// SetActorLookup wires the resolver used to name the person behind an admin action.
+// Called once at startup, before the server serves; without it an entry still carries the
+// user id, so this is enrichment rather than a requirement.
+func (l *Logger) SetActorLookup(lookup ActorLookup) { l.actorLookup = lookup }
 
 // writer is the single goroutine that processes audit events from the channel.
 // and writes them to the repository.
@@ -208,13 +223,44 @@ func (l *Logger) CountForUser(ctx context.Context, userID string) (int, error) {
 	return l.repo.Count(ctx, Query{UserID: userID})
 }
 
+// orgContextKey carries the request's organisation into the audit write, so a caller that
+// already has the org context in hand does not have to thread it through every helper.
+type orgContextKey struct{}
+
+// WithOrg returns a context that attributes audit entries written through it to orgID.
+//
+// It is the single place org attribution is set. Callers keep passing the request context;
+// only the presenter needs to decorate it once, which is why no audit call site can forget
+// the org and silently write an unattributable row.
+func WithOrg(ctx context.Context, orgID string) context.Context {
+	if orgID == "" {
+		return ctx
+	}
+
+	return context.WithValue(ctx, orgContextKey{}, orgID)
+}
+
 func (l *Logger) LogEvent(ctx context.Context, entry *Entry) {
+	if entry.OrgID == "" {
+		if orgID, ok := ctx.Value(orgContextKey{}).(string); ok {
+			entry.OrgID = orgID
+		}
+	}
+
 	if entry.ID == "" {
 		entry.ID = uuid.New()
 	}
 
 	if entry.CreatedAt.IsZero() {
 		entry.CreatedAt = time.Now()
+	}
+
+	// Every entry carries a sentence, so no row ever reads as a bare identifier. A writer
+	// that composed its own message keeps it; the rest get one derived from the action and
+	// the fields they already set. This is the one place that guarantee is made, so a new
+	// writer cannot forget it.
+	if entry.Message == "" {
+		entry.Message = composeMessage(entry)
 	}
 
 	select {
@@ -252,47 +298,64 @@ func (l *Logger) Shutdown(ctx context.Context) error {
 }
 
 // LoginSuccess logs a successful login event.
-func (l *Logger) LoginSuccess(ctx context.Context, userID, ipAddress, userAgent string) {
+//
+// actorEmail is recorded so the activity log can name the person. Without it the reader has
+// only the opaque user id and falls back to showing it.
+func (l *Logger) LoginSuccess(ctx context.Context, userID, actorEmail, ipAddress, userAgent string) {
 	l.LogEvent(ctx, &Entry{
-		UserID:    userID,
-		Action:    ActionLoginSuccess,
-		IPAddress: ipAddress,
-		UserAgent: userAgent,
-		Result:    ResultSuccess,
+		UserID:     userID,
+		ActorEmail: actorEmail,
+		ActorType:  ActorTypeUser,
+		Action:     ActionLoginSuccess,
+		IPAddress:  ipAddress,
+		UserAgent:  userAgent,
+		Result:     ResultSuccess,
 	})
 }
 
 // LoginFailed logs a failed login attempt.
-func (l *Logger) LoginFailed(ctx context.Context, userID, ipAddress, userAgent, reason string) {
+//
+// userID may be empty when the address belongs to nobody; the attempted address is kept in
+// metadata rather than in the user id column, which holds a real user id or nothing.
+func (l *Logger) LoginFailed(ctx context.Context, userID, attemptedEmail, ipAddress, userAgent, reason string) {
+	metadata := map[string]string{"reason": reason}
+	if attemptedEmail != "" {
+		metadata["attempted_email"] = attemptedEmail
+	}
+
 	l.LogEvent(ctx, &Entry{
 		UserID:    userID,
 		Action:    ActionLoginFailed,
 		IPAddress: ipAddress,
 		UserAgent: userAgent,
 		Result:    ResultFailure,
-		Metadata:  map[string]string{"reason": reason},
+		Metadata:  metadata,
 	})
 }
 
 // Logout logs a logout event.
-func (l *Logger) Logout(ctx context.Context, userID, ipAddress, userAgent string) {
+func (l *Logger) Logout(ctx context.Context, userID, actorEmail, ipAddress, userAgent string) {
 	l.LogEvent(ctx, &Entry{
-		UserID:    userID,
-		Action:    ActionLogout,
-		IPAddress: ipAddress,
-		UserAgent: userAgent,
-		Result:    ResultSuccess,
+		UserID:     userID,
+		ActorEmail: actorEmail,
+		ActorType:  ActorTypeUser,
+		Action:     ActionLogout,
+		IPAddress:  ipAddress,
+		UserAgent:  userAgent,
+		Result:     ResultSuccess,
 	})
 }
 
 // Register logs a registration event.
-func (l *Logger) Register(ctx context.Context, userID, ipAddress, userAgent string) {
+func (l *Logger) Register(ctx context.Context, userID, actorEmail, ipAddress, userAgent string) {
 	l.LogEvent(ctx, &Entry{
-		UserID:    userID,
-		Action:    ActionRegister,
-		IPAddress: ipAddress,
-		UserAgent: userAgent,
-		Result:    ResultSuccess,
+		UserID:     userID,
+		ActorEmail: actorEmail,
+		ActorType:  ActorTypeUser,
+		Action:     ActionRegister,
+		IPAddress:  ipAddress,
+		UserAgent:  userAgent,
+		Result:     ResultSuccess,
 	})
 }
 
@@ -412,16 +475,262 @@ func (l *Logger) SigningKeyRotated(ctx context.Context, userID, clientID, ipAddr
 }
 
 // AdminAction logs an admin action event.
+//
+// The `action` argument is the specific thing that happened ("delete_user"), and it used to
+// be discarded: every one of these wrote the same opaque "admin_action" with no detail, so a
+// reader could see that an admin did *something* and nothing more. It is now kept in
+// metadata and turned into a sentence, which is what a person reading the log needs.
 func (l *Logger) AdminAction(ctx context.Context, userID, action, resourceType, resourceID, ipAddress string, metadata map[string]string) {
+	merged := make(map[string]string, len(metadata)+1)
+	for key, value := range metadata {
+		merged[key] = value
+	}
+	merged["action"] = action
+
+	message := describeAction(action, resourceID)
+
+	switch action {
+	case "org_preference_changed":
+		message = describePreferenceAction(merged, resourceID)
+	case "org_preference_enforcement_changed":
+		message = describeEnforcementAction(merged, resourceID)
+	case "org_policy_changed":
+		message = describePolicyAction(merged, resourceID)
+	}
+
 	l.LogEvent(ctx, &Entry{
 		UserID:       userID,
+		ActorEmail:   l.actorEmail(ctx, userID),
 		Action:       ActionAdminAction,
+		Message:      message,
 		ResourceType: resourceType,
 		ResourceID:   resourceID,
 		IPAddress:    ipAddress,
 		Result:       ResultSuccess,
-		Metadata:     metadata,
+		Metadata:     merged,
 	})
+}
+
+// actorEmail resolves the address of the person who made a change, so an audit row names
+// them without every caller having to pass it. It is best-effort: an entry with a user id
+// and no address is still useful, so a lookup failure must not drop the entry.
+func (l *Logger) actorEmail(ctx context.Context, userID string) string {
+	if l.actorLookup == nil || userID == "" {
+		return ""
+	}
+
+	email, err := l.actorLookup.EmailForUser(ctx, userID)
+	if err != nil {
+		return ""
+	}
+
+	return email
+}
+
+// actionMessages phrases every audit action as a sentence a person can read.
+//
+// The action is a stable identifier for filtering; the message is what the log actually
+// says. They are kept apart so a filter never has to parse prose and a message can improve
+// without breaking a query. An action missing from this table still gets a readable
+// fallback (see humaniseIdentifier), so a new writer is never blank.
+var actionMessages = map[Action]string{
+	ActionLoginSuccess:           "Signed in",
+	ActionLoginFailed:            "Failed to sign in",
+	ActionLogout:                 "Signed out",
+	ActionRegister:               "Created an account",
+	ActionPasswordChange:         "Changed their password",
+	ActionPasswordReset:          "Reset their password",
+	ActionEmailVerify:            "Verified their email address",
+	ActionMFAEnabled:             "Enabled two-factor authentication",
+	ActionMFADisabled:            "Disabled two-factor authentication",
+	ActionMFALogin:               "Signed in with two-factor authentication",
+	ActionSessionRevoked:         "Revoked a session",
+	ActionAccountLocked:          "Account locked after repeated failures",
+	ActionAccountUnlocked:        "Account unlocked",
+	ActionCSRFFailure:            "Request rejected: missing or invalid CSRF token",
+	ActionSigningFailure:         "Request rejected: signature did not verify",
+	ActionRateLimitExceeded:      "Rate limit exceeded",
+	ActionAPIClientCreated:       "Created an API client",
+	ActionAPIClientRevoked:       "Revoked an API client",
+	ActionAPIClientSecretRotated: "Rotated an API client secret",
+	ActionSigningKeyRotated:      "Rotated the signing key",
+	ActionUpdatePushed:           "Pushed an update",
+	ActionUpdateCancelled:        "Cancelled an update push",
+	ActionUpdateSyncStarted:      "Started an update sync",
+	ActionUpdateSyncFailed:       "An update sync failed",
+	ActionSettingsChanged:        "Changed settings",
+	ActionWebhookTest:            "Sent a test to a webhook",
+	ActionWebhookSecretRotated:   "Rotated a webhook secret",
+	ActionMFAVerifyAttempt:       "Attempted an MFA verification",
+	ActionMFAVerifySuccess:       "Completed an MFA verification",
+	ActionMFAVerifyFailed:        "Failed an MFA verification",
+	ActionServiceAccountCreated:  "Created a service account",
+	ActionServiceAccountUpdated:  "Updated a service account",
+	ActionServiceAccountDeleted:  "Deleted a service account",
+	ActionAPIKeyCreated:          "Created an API key",
+	ActionAPIKeyUpdated:          "Updated an API key",
+	ActionAPIKeyRevoked:          "Revoked an API key",
+	ActionAPIKeyRotated:          "Rotated an API key",
+	ActionAPIKeyFailed:           "An API key request failed",
+	ActionCommandExecuted:        "Ran a command on a device",
+	ActionPTYSessionOpened:       "Opened a terminal session",
+	ActionPTYSessionClosed:       "Closed a terminal session",
+	ActionDeploySucceeded:        "Deployed a config to a device",
+	ActionDeployFailed:           "A deploy to a device failed",
+	ActionDeployRolledBack:       "Rolled a device back to its previous config",
+	ActionDeployApplied:          "A device confirmed it applied its config",
+	ActionDeployCredentialNew:    "Minted a deploy credential",
+	ActionDeployCredentialOff:    "Revoked a deploy credential",
+	ActionDeploySecretSet:        "Set an app secret on a device",
+	ActionDeploySecretUnset:      "Removed an app secret from a device",
+}
+
+// composeMessage builds the sentence for an entry that did not supply one.
+//
+// It appends the subject the writer already recorded — the resource id, or a device id in
+// metadata — so "Deployed a config to a device" becomes "Deployed a config to a device
+// dev-0001". The metadata carries the specifics (which version, which key); the message
+// carries the one line a person reads first.
+func composeMessage(entry *Entry) string {
+	base, known := actionMessages[entry.Action]
+	if !known {
+		base = humaniseIdentifier(string(entry.Action))
+	}
+
+	subject := entry.ResourceID
+	if subject == "" && entry.Metadata != nil {
+		subject = entry.Metadata["device_id"]
+	}
+	if subject == "" {
+		return base
+	}
+
+	// The action message is a full sentence already when it has no subject to add; the
+	// subject reads as a trailing noun rather than a new clause.
+	return base + ": " + subject
+}
+
+// actionPhrases names what an admin action did, as a sentence stem.
+//
+// A lookup table rather than string manipulation: "delete_user" -> "Deleted user" reads as
+// English, while turning underscores into spaces gives "Delete user", which is a label and
+// not a record of something that already happened. An action with no entry falls back to a
+// readable form of the identifier, so a new action is never blank.
+var actionPhrases = map[string]string{
+	"delete_user":              "Deleted user",
+	"disable_user":             "Disabled user",
+	"enable_user":              "Enabled user",
+	"revoke_user_session":      "Revoked a session for user",
+	"revoke_all_user_sessions": "Revoked every session for user",
+	"unlock_account":           "Unlocked the account of user",
+	"websocket_connect":        "Device opened a connection:",
+	"websocket_disconnect":     "Device closed its connection:",
+	"websocket_telemetry":      "Device sent telemetry:",
+	"org_policy_changed":       "Changed an organisation policy",
+
+	// Member and invitation lifecycle. These read as a sentence naming the person, so
+	// the organisation's activity log answers "who joined, who was suspended, and by
+	// whom" without opening anything else.
+	"member_invited":       "Invited",
+	"member_joined":        "Added",
+	"member_role_changed":  "Changed the role of",
+	"member_suspended":     "Suspended",
+	"member_reinstated":    "Reinstated",
+	"member_removed":       "Removed",
+	"member_invite_cancel": "Cancelled the invitation for",
+}
+
+// describeAction turns an admin action identifier into a sentence a person can read.
+//
+// The resource id is appended when there is one, so the message names *what* was acted on:
+// "Deleted user jane@acme.io" rather than "Deleted user". When the action is unknown, the
+// identifier is humanised so the row is still informative instead of blank.
+func describeAction(action, resourceID string) string {
+	if action == "" {
+		return ""
+	}
+
+	phrase, known := actionPhrases[action]
+	if !known {
+		phrase = humaniseIdentifier(action)
+	}
+
+	if resourceID == "" {
+		return phrase
+	}
+
+	return phrase + " " + resourceID
+}
+
+// describeKeyedChange names the setting that moved, so an entry says
+// "Changed organisation preference density on org-1 to compact" rather than only
+// that something changed. It serves the preference, policy and enforcement
+// writers, which differ only in the noun they use.
+//
+// An empty old value means the key was unset before the change; an empty new
+// value means it was cleared.
+func describeKeyedChange(noun string, metadata map[string]string, resourceID string) string {
+	key := metadata["key"]
+	oldValue := metadata["old_value"]
+	newValue := metadata["new_value"]
+
+	subject := "the organisation"
+	if resourceID != "" {
+		subject = resourceID
+	}
+
+	if key == "" {
+		return "Changed an organisation " + noun + " on " + subject
+	}
+
+	message := "Changed organisation " + noun + " " + key + " on " + subject
+
+	if oldValue != "" {
+		message += " from " + oldValue
+	}
+
+	switch {
+	case newValue != "":
+		message += " to " + newValue
+	case oldValue != "":
+		message += " to unset"
+	}
+
+	return message
+}
+
+// The keyed writers, one per noun.
+func describePreferenceAction(metadata map[string]string, resourceID string) string {
+	return describeKeyedChange("preference", metadata, resourceID)
+}
+
+func describePolicyAction(metadata map[string]string, resourceID string) string {
+	return describeKeyedChange("policy", metadata, resourceID)
+}
+
+func describeEnforcementAction(metadata map[string]string, resourceID string) string {
+	return describeKeyedChange("preference enforcement", metadata, resourceID)
+}
+
+// humaniseIdentifier renders an unknown identifier as a sentence:
+// "rotate_signing_key" -> "Rotate signing key".
+//
+// Only the first word is capitalised. Capitalising every word gives "Rotate Signing Key",
+// which reads as a title rather than the record of something that happened.
+func humaniseIdentifier(identifier string) string {
+	words := strings.Split(identifier, "_")
+	for i, word := range words {
+		if word == "" {
+			continue
+		}
+		if i == 0 {
+			words[i] = strings.ToUpper(word[:1]) + word[1:]
+			continue
+		}
+		words[i] = strings.ToLower(word)
+	}
+
+	return strings.Join(words, " ")
 }
 
 // UpdatePushed logs an update push event.
@@ -772,6 +1081,7 @@ func (l *Logger) Deploy(ctx context.Context, e DeployEvent) {
 
 	l.LogEvent(ctx, &Entry{
 		UserID:       e.UserID,
+		OrgID:        e.OrgID,
 		Action:       e.Action,
 		ResourceType: "device",
 		ResourceID:   e.DeviceID,

@@ -191,10 +191,10 @@ func (h *ExecuteHandler) Handle(c *gin.Context) {
 	// compliance: a newly-created command starts at "pending" and may transition.
 	// to "delivered" if the device is online. The actor type/email are sourced.
 	// from the authenticated user.
-	op := middleware.GetUserFromContext(c)
+	user := middleware.GetUserFromContext(c)
 	actorType, actorEmail := "user", ""
-	if op != nil {
-		actorEmail = op.Email
+	if user != nil {
+		actorEmail = user.Email
 	}
 	oldState := ""
 	if delivery == "sent" {
@@ -236,8 +236,8 @@ func (h *ExecuteHandler) authorizeCommand(c *gin.Context, req commandRequest, im
 		UserID: userIDFromContext(c),
 		OrgID:  middleware.GetOrganizationID(c),
 	}
-	if op := middleware.GetUserFromContext(c); op != nil {
-		actor.IsSuperAdmin = op.IsSuperAdmin()
+	if user := middleware.GetUserFromContext(c); user != nil {
+		actor.IsSuperAdmin = user.IsSuperAdmin()
 	}
 	// MFA-verified is derived from the authenticated session. Critical-tier.
 	// commands require it; without an MFA-verified session they are gated even.
@@ -273,8 +273,8 @@ func (h *ExecuteHandler) authorizeCommand(c *gin.Context, req commandRequest, im
 // userIDFromContext returns the authenticated user's ID, or "" for.
 // system-originated requests.
 func userIDFromContext(c *gin.Context) string {
-	if op := middleware.GetUserFromContext(c); op != nil {
-		return op.ID
+	if user := middleware.GetUserFromContext(c); user != nil {
+		return user.ID
 	}
 	return ""
 }
@@ -481,8 +481,8 @@ func (h *ExecuteHandler) Retry(c *gin.Context) {
 	}
 
 	// Get user from context.
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		_ = c.Error(domainerrors.NewServerError(domainerrors.CodeAuthTokenInvalid, "authentication required"))
 		return
 	}
@@ -545,8 +545,8 @@ func (h *ExecuteHandler) GetPending(c *gin.Context) {
 	}
 
 	// Get user from context.
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		_ = c.Error(domainerrors.NewServerError(domainerrors.CodeAuthTokenInvalid, "authentication required"))
 		return
 	}
@@ -599,8 +599,8 @@ func (h *ExecuteHandler) Cancel(c *gin.Context) {
 	}
 
 	// Get user from context.
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		_ = c.Error(domainerrors.NewServerError(domainerrors.CodeAuthTokenInvalid, "authentication required"))
 		return
 	}

@@ -13,24 +13,29 @@ import (
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/dto"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/shared"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/session"
-	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/user"
+	userdomain "github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/user"
 	infraauth "github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/security"
 )
 
 // buildLoginResponse builds a LoginResponse with organization info.
-func (s *AuthService) buildLoginResponse(op *user.User) *dto.LoginResponse {
+//
+// blockedOrg is the organisation the session was withheld from because its MFA
+// policy applies. When it is set, selected_organization is reported as nil: the
+// session is not in that organisation, so reporting it as selected would tell the
+// client to render an organisation the server will refuse.
+func (s *AuthService) buildLoginResponse(user *userdomain.User, blockedOrg string) *dto.LoginResponse {
 	// Get user's organizations.
-	orgs, err := s.GetUserOrganizations(context.Background(), op)
+	orgs, err := s.GetUserOrganizations(context.Background(), user)
 	if err != nil {
 		// If we can't get organizations, indicate org selection is needed.
 		return &dto.LoginResponse{
-			UserID:               op.ID,
-			Email:                op.Email,
-			Name:                 op.Name,
-			MFAEnabled:           op.MFAEnabled,
+			UserID:               user.ID,
+			Email:                user.Email,
+			Name:                 user.Name,
+			MFAEnabled:           user.MFAEnabled,
 			NeedsOrganization:    true,
 			Organizations:        nil,
-			LastOrganizationID:   op.LastOrganizationID,
+			LastOrganizationID:   user.LastOrganizationID,
 			SelectedOrganization: nil,
 		}
 	}
@@ -49,14 +54,14 @@ func (s *AuthService) buildLoginResponse(op *user.User) *dto.LoginResponse {
 			Name: org.Name,
 			Role: org.Role,
 		}
-		if org.ID == op.LastOrganizationID {
+		if org.ID == user.LastOrganizationID {
 			selectedOrg = &dtoOrgs[i]
 		}
 	}
 
 	// If LastOrganizationID is set but not found in active orgs,.
 	// user has multiple orgs but the last one is invalid - needs selection.
-	if op.LastOrganizationID != "" && selectedOrg == nil && len(orgs) > 1 {
+	if user.LastOrganizationID != "" && selectedOrg == nil && len(orgs) > 1 {
 		needsOrg = true
 	}
 
@@ -65,15 +70,22 @@ func (s *AuthService) buildLoginResponse(op *user.User) *dto.LoginResponse {
 		needsOrg = true
 	}
 
+	// A session withheld for MFA policy is not in any organisation, so it must not
+	// report one as selected even though LastOrganizationID still names it.
+	if blockedOrg != "" && selectedOrg != nil && selectedOrg.ID == blockedOrg {
+		selectedOrg = nil
+	}
+
 	return &dto.LoginResponse{
-		UserID:               op.ID,
-		Email:                op.Email,
-		Name:                 op.Name,
-		MFAEnabled:           op.MFAEnabled,
+		UserID:               user.ID,
+		Email:                user.Email,
+		Name:                 user.Name,
+		MFAEnabled:           user.MFAEnabled,
 		NeedsOrganization:    needsOrg,
 		Organizations:        dtoOrgs,
-		LastOrganizationID:   op.LastOrganizationID,
+		LastOrganizationID:   user.LastOrganizationID,
 		SelectedOrganization: selectedOrg,
+		MFAPolicyBlockedOrg:  blockedOrg,
 	}
 }
 
@@ -81,9 +93,9 @@ func (s *AuthService) buildLoginResponse(op *user.User) *dto.LoginResponse {
 func (s *AuthService) Login(ctx context.Context, req *dto.LoginRequest, meta SessionMeta) (*dto.LoginResponse, *session.Session, error) {
 	email := strings.ToLower(strings.TrimSpace(req.Email))
 
-	op, err := s.userRepo.FindByEmail(ctx, email)
+	user, err := s.userRepo.FindByEmail(ctx, email)
 	if err != nil {
-		if errors.Is(err, user.ErrNotFound) {
+		if errors.Is(err, userdomain.ErrNotFound) {
 			// Perform fake password hash to mitigate timing attacks.
 			fakeHash := "$argon2id$v=19$m=65536,t=3,p=4$YWRkcmVzc2FsdA$ZmFrZWhhc2hmb3J0aW1pbmdhdHRhY2tz"
 			_ = s.passwordHasher.Verify(req.Password, fakeHash)
@@ -93,23 +105,23 @@ func (s *AuthService) Login(ctx context.Context, req *dto.LoginRequest, meta Ses
 	}
 
 	// Prevent nil pointer dereference if FindByEmail returns (nil, nil).
-	if op == nil {
+	if user == nil {
 		// Perform fake password hash to mitigate timing attacks.
 		fakeHash := "$argon2id$v=19$m=65536,t=3,p=4$YWRkcmVzc2FsdA$ZmFrZWhhc2hmb3J0aW1pbmdhdHRhY2tz"
 		_ = s.passwordHasher.Verify(req.Password, fakeHash)
 		return nil, nil, application.ErrInvalidCredentials
 	}
 
-	if op.PasswordHash == "" {
+	if user.PasswordHash == "" {
 		return nil, nil, application.ErrInvalidCredentials
 	}
 
-	if op.Disabled {
+	if user.Disabled {
 		return nil, nil, application.ErrUserDisabled
 	}
 
 	// Verify password with proper error handling.
-	if err = s.passwordHasher.Verify(req.Password, op.PasswordHash); err != nil {
+	if err = s.passwordHasher.Verify(req.Password, user.PasswordHash); err != nil {
 		// Only return ErrInvalidCredentials for wrong password.
 		// For other crypto errors, still return generic error to prevent info leak.
 		if err.Error() == "crypto/bcrypt: hashedPassword is not the hash of the given password" ||
@@ -121,31 +133,44 @@ func (s *AuthService) Login(ctx context.Context, req *dto.LoginRequest, meta Ses
 	}
 
 	// If MFA is required for this user, enforce it.
-	if op.MFARequired || op.HasMFA() {
-		resp := s.buildLoginResponse(op)
+	if user.MFARequired || user.HasMFA() {
+		resp := s.buildLoginResponse(user, "")
 		resp.MFAEnabled = true
 		return resp, nil, application.ErrMFARequired
 	}
 
-	sess, err := s.CreateSession(ctx, op.ID, meta)
+	sess, err := s.CreateSession(ctx, user.ID, meta)
 	if err != nil {
 		return nil, nil, err
 	}
 
 	// Auto-resolve and set organization for the session.
 	// This enables single-org and last-used-org auto-selection.
-	s.resolveAndSetOrganization(ctx, op, sess)
+	blockedOrg := s.resolveAndSetOrganization(ctx, user, sess)
 
-	return s.buildLoginResponse(op), sess, nil
+	return s.buildLoginResponse(user, blockedOrg), sess, nil
 }
 
 // resolveAndSetOrganization resolves the organization for a user and sets it on the session.
 // It uses LastOrganizationID if valid, otherwise auto-selects single org.
-func (s *AuthService) resolveAndSetOrganization(ctx context.Context, op *user.User, sess *session.Session) {
-	orgID, _, err := s.ResolveOrganizationForUser(ctx, op)
+//
+// When the organisation requires MFA and the user has not enrolled it, the
+// session is left without an organisation rather than placed into one it is not
+// entitled to. The caller sees an unselected session and the client routes the
+// person to enrolment; the alternative — refusing the whole login — would strand
+// a user who is a member of several organisations, only one of which requires MFA.
+func (s *AuthService) resolveAndSetOrganization(ctx context.Context, user *userdomain.User, sess *session.Session) string {
+	orgID, _, err := s.ResolveOrganizationForUser(ctx, user)
 	if err != nil {
 		// No organization or selection required - do not set anything on session.
-		return
+		return ""
+	}
+
+	if s.requiresMFAInOrg(ctx, user, orgID) {
+		s.logger.Info("session left without organisation: MFA required by policy",
+			"userID", user.ID, "orgID", orgID)
+
+		return orgID
 	}
 
 	// Valid org found - set on session and update LastOrganizationID.
@@ -153,12 +178,14 @@ func (s *AuthService) resolveAndSetOrganization(ctx context.Context, op *user.Us
 	_ = s.sessionRepo.UpdateOrganizationID(ctx, sess.ID, orgID)
 
 	// Also update users LastOrganizationID for persistence.
-	if s.userRepo != nil && op.LastOrganizationID != orgID {
-		op.LastOrganizationID = orgID
-		if err := s.userRepo.Update(ctx, op); err != nil {
-			s.logger.Warn("failed to update operator LastOrganizationID", "userID", op.ID, "error", err)
+	if s.userRepo != nil && user.LastOrganizationID != orgID {
+		user.LastOrganizationID = orgID
+		if err := s.userRepo.Update(ctx, user); err != nil {
+			s.logger.Warn("failed to update operator LastOrganizationID", "userID", user.ID, "error", err)
 		}
 	}
+
+	return ""
 }
 
 // LoginWithTokens authenticates a user and returns tokens for API clients.
@@ -166,9 +193,9 @@ func (s *AuthService) resolveAndSetOrganization(ctx context.Context, op *user.Us
 func (s *AuthService) LoginWithTokens(ctx context.Context, req *dto.LoginRequest, meta SessionMeta) (*dto.LoginWithTokensResponse, error) {
 	email := strings.ToLower(strings.TrimSpace(req.Email))
 
-	op, err := s.userRepo.FindByEmail(ctx, email)
+	user, err := s.userRepo.FindByEmail(ctx, email)
 	if err != nil {
-		if errors.Is(err, user.ErrNotFound) {
+		if errors.Is(err, userdomain.ErrNotFound) {
 			// Perform fake password hash to mitigate timing attacks.
 			fakeHash := "$argon2id$v=19$m=65536,t=3,p=4$YWRkcmVzc2FsdA$ZmFrZWhhc2hmb3J0aW1pbmdhdHRhY2tz"
 			_ = s.passwordHasher.Verify(req.Password, fakeHash)
@@ -177,18 +204,18 @@ func (s *AuthService) LoginWithTokens(ctx context.Context, req *dto.LoginRequest
 		return nil, err
 	}
 
-	if op == nil {
+	if user == nil {
 		// Perform fake password hash to mitigate timing attacks.
 		fakeHash := "$argon2id$v=19$m=65536,t=3,p=4$YWRkcmVzc2FsdA$ZmFrZWhhc2hmb3J0aW1pbmdhdHRhY2tz"
 		_ = s.passwordHasher.Verify(req.Password, fakeHash)
 		return nil, application.ErrInvalidCredentials
 	}
 
-	if op.PasswordHash == "" {
+	if user.PasswordHash == "" {
 		return nil, application.ErrInvalidCredentials
 	}
 
-	if err = s.passwordHasher.Verify(req.Password, op.PasswordHash); err != nil {
+	if err = s.passwordHasher.Verify(req.Password, user.PasswordHash); err != nil {
 		if err.Error() == "crypto/bcrypt: hashedPassword is not the hash of the given password" ||
 			err.Error() == "crypto/scrypt: password hash does not match" ||
 			err.Error() == "crypto/argon2: invalid hash" {
@@ -198,14 +225,14 @@ func (s *AuthService) LoginWithTokens(ctx context.Context, req *dto.LoginRequest
 	}
 
 	// If MFA is required, return partial response indicating MFA is needed.
-	if op.MFARequired || op.HasMFA() {
-		resp := s.buildLoginWithTokensResponse(op)
+	if user.MFARequired || user.HasMFA() {
+		resp := s.buildLoginWithTokensResponse(user)
 		resp.MFAEnabled = true
 		return resp, application.ErrMFARequired
 	}
 
 	// Create session.
-	sess, err := s.CreateSession(ctx, op.ID, meta)
+	sess, err := s.CreateSession(ctx, user.ID, meta)
 	if err != nil {
 		return nil, err
 	}
@@ -214,7 +241,7 @@ func (s *AuthService) LoginWithTokens(ctx context.Context, req *dto.LoginRequest
 	var accessToken string
 	var expiresAt int64
 	if s.jwtManager != nil {
-		accessToken, _, err = s.jwtManager.Generate(op.ID, op.Email, op.Name, "")
+		accessToken, _, err = s.jwtManager.Generate(user.ID, user.Email, user.Name, "")
 		if err != nil {
 			return nil, err
 		}
@@ -224,7 +251,7 @@ func (s *AuthService) LoginWithTokens(ctx context.Context, req *dto.LoginRequest
 	// Issue refresh token.
 	var refreshTokenVal string
 	if s.refreshTokenRepo != nil {
-		refreshTokenVal, err = s.IssueRefreshToken(ctx, op.ID, sess.ID)
+		refreshTokenVal, err = s.IssueRefreshToken(ctx, user.ID, sess.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -232,9 +259,10 @@ func (s *AuthService) LoginWithTokens(ctx context.Context, req *dto.LoginRequest
 
 	// Auto-resolve and set organization for the session.
 	// This enables single-org and last-used-org auto-selection.
-	s.resolveAndSetOrganization(ctx, op, sess)
+	blockedOrg := s.resolveAndSetOrganization(ctx, user, sess)
 
-	resp := s.buildLoginWithTokensResponse(op)
+	resp := s.buildLoginWithTokensResponse(user)
+	resp.MFAPolicyBlockedOrg = blockedOrg
 	resp.AccessToken = accessToken
 	resp.RefreshToken = refreshTokenVal
 	resp.ExpiresAt = expiresAt
@@ -244,19 +272,19 @@ func (s *AuthService) LoginWithTokens(ctx context.Context, req *dto.LoginRequest
 }
 
 // buildLoginWithTokensResponse builds a LoginWithTokensResponse with organization info.
-func (s *AuthService) buildLoginWithTokensResponse(op *user.User) *dto.LoginWithTokensResponse {
+func (s *AuthService) buildLoginWithTokensResponse(user *userdomain.User) *dto.LoginWithTokensResponse {
 	// Get user's organizations.
-	orgs, err := s.GetUserOrganizations(context.Background(), op)
+	orgs, err := s.GetUserOrganizations(context.Background(), user)
 	if err != nil {
 		// If we can't get organizations, indicate org selection is needed.
 		return &dto.LoginWithTokensResponse{
-			UserID:               op.ID,
-			Email:                op.Email,
-			Name:                 op.Name,
-			MFAEnabled:           op.MFAEnabled,
+			UserID:               user.ID,
+			Email:                user.Email,
+			Name:                 user.Name,
+			MFAEnabled:           user.MFAEnabled,
 			NeedsOrganization:    true,
 			Organizations:        nil,
-			LastOrganizationID:   op.LastOrganizationID,
+			LastOrganizationID:   user.LastOrganizationID,
 			SelectedOrganization: nil,
 		}
 	}
@@ -275,14 +303,14 @@ func (s *AuthService) buildLoginWithTokensResponse(op *user.User) *dto.LoginWith
 			Name: org.Name,
 			Role: org.Role,
 		}
-		if org.ID == op.LastOrganizationID {
+		if org.ID == user.LastOrganizationID {
 			selectedOrg = &dtoOrgs[i]
 		}
 	}
 
 	// If LastOrganizationID is set but not found in active orgs,.
 	// user has multiple orgs but the last one is invalid - needs selection.
-	if op.LastOrganizationID != "" && selectedOrg == nil && len(orgs) > 1 {
+	if user.LastOrganizationID != "" && selectedOrg == nil && len(orgs) > 1 {
 		needsOrg = true
 	}
 
@@ -292,13 +320,13 @@ func (s *AuthService) buildLoginWithTokensResponse(op *user.User) *dto.LoginWith
 	}
 
 	return &dto.LoginWithTokensResponse{
-		UserID:               op.ID,
-		Email:                op.Email,
-		Name:                 op.Name,
-		MFAEnabled:           op.MFAEnabled,
+		UserID:               user.ID,
+		Email:                user.Email,
+		Name:                 user.Name,
+		MFAEnabled:           user.MFAEnabled,
 		NeedsOrganization:    needsOrg,
 		Organizations:        dtoOrgs,
-		LastOrganizationID:   op.LastOrganizationID,
+		LastOrganizationID:   user.LastOrganizationID,
 		SelectedOrganization: selectedOrg,
 	}
 }
@@ -323,7 +351,7 @@ func (s *AuthService) Register(ctx context.Context, req *dto.RegisterRequest, va
 	}
 
 	existing, err := s.userRepo.FindByEmail(ctx, email)
-	if err != nil && err != user.ErrNotFound {
+	if err != nil && err != userdomain.ErrNotFound {
 		return nil, err
 	}
 
@@ -339,7 +367,7 @@ func (s *AuthService) Register(ctx context.Context, req *dto.RegisterRequest, va
 	now := time.Now()
 	id := shared.GenerateID()
 
-	op := &user.User{
+	user := &userdomain.User{
 		ID:            id,
 		Email:         email,
 		Name:          name,
@@ -349,10 +377,10 @@ func (s *AuthService) Register(ctx context.Context, req *dto.RegisterRequest, va
 		EmailVerified: false,
 	}
 
-	if err := s.userRepo.Create(ctx, op); err != nil {
+	if err := s.userRepo.Create(ctx, user); err != nil {
 		// Handle race condition: if UNIQUE constraint fails due to concurrent registration,.
 		// return ErrUserExists instead of opaque database error.
-		if errors.Is(err, user.ErrEmailExists) {
+		if errors.Is(err, userdomain.ErrEmailExists) {
 			return nil, application.ErrUserExists
 		}
 		return nil, err
@@ -391,7 +419,7 @@ func (s *AuthService) RegisterAsSuperAdmin(ctx context.Context, req *dto.Registe
 	now := time.Now()
 	id := shared.GenerateID()
 
-	op := &user.User{
+	user := &userdomain.User{
 		ID:            id,
 		Email:         email,
 		Name:          name,
@@ -401,7 +429,7 @@ func (s *AuthService) RegisterAsSuperAdmin(ctx context.Context, req *dto.Registe
 		EmailVerified: true,
 	}
 
-	if err := s.userRepo.Create(ctx, op); err != nil {
+	if err := s.userRepo.Create(ctx, user); err != nil {
 		return nil, err
 	}
 
@@ -426,7 +454,7 @@ type SessionMeta struct {
 // the oldest session is revoked before creating a new one.
 func (s *AuthService) CreateSession(ctx context.Context, userID string, meta SessionMeta) (*session.Session, error) {
 	// Get user security settings for session limit.
-	op, err := s.userRepo.FindByID(ctx, userID)
+	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -435,12 +463,12 @@ func (s *AuthService) CreateSession(ctx context.Context, userID string, meta Ses
 	// per-path checks would each have to remember this; enforcing it here means
 	// password login, token login, MFA completion and device recognition all
 	// inherit it from one place.
-	if op.Disabled {
+	if user.Disabled {
 		return nil, application.ErrUserDisabled
 	}
 
 	maxSessions := 5 // default.
-	settings := op.SecuritySettings
+	settings := user.SecuritySettings
 	if settings.MaxConcurrentSessions > 0 {
 		maxSessions = settings.MaxConcurrentSessions
 	}
@@ -584,12 +612,12 @@ func (s *AuthService) LogoutAll(ctx context.Context, userID string) error {
 }
 
 // GetUser retrieves a user by ID.
-func (s *AuthService) GetUser(ctx context.Context, id string) (*user.User, error) {
+func (s *AuthService) GetUser(ctx context.Context, id string) (*userdomain.User, error) {
 	return s.userRepo.FindByID(ctx, id)
 }
 
 // GetUserByEmail retrieves a user by email.
-func (s *AuthService) GetUserByEmail(ctx context.Context, email string) (*user.User, error) {
+func (s *AuthService) GetUserByEmail(ctx context.Context, email string) (*userdomain.User, error) {
 	return s.userRepo.FindByEmail(ctx, email)
 }
 
@@ -600,8 +628,8 @@ func (s *AuthService) GetSession(ctx context.Context, id string) (*session.Sessi
 
 // ValidateSession validates a session and returns the user.
 // It checks expiration, revocation status, and MFA requirements.
-// It also loads memberships so that user.GetMembership() works correctly.
-func (s *AuthService) ValidateSession(ctx context.Context, sessionID string) (*session.Session, *user.User, error) {
+// It also loads memberships so that userdomain.GetMembership() works correctly.
+func (s *AuthService) ValidateSession(ctx context.Context, sessionID string) (*session.Session, *userdomain.User, error) {
 	sess, err := s.sessionRepo.FindByID(ctx, sessionID)
 	if err != nil {
 		if err == session.ErrNotFound {
@@ -627,13 +655,13 @@ func (s *AuthService) ValidateSession(ctx context.Context, sessionID string) (*s
 		return nil, nil, application.ErrUnauthorized
 	}
 
-	op, err := s.userRepo.FindByID(ctx, sess.UserID)
+	user, err := s.userRepo.FindByID(ctx, sess.UserID)
 	if err != nil {
 		return nil, nil, err
 	}
 
 	// A disabled account must not keep a live session.
-	if op.Disabled {
+	if user.Disabled {
 		_ = s.sessionRepo.Delete(ctx, sessionID)
 		return nil, nil, application.ErrUserDisabled
 	}
@@ -641,35 +669,35 @@ func (s *AuthService) ValidateSession(ctx context.Context, sessionID string) (*s
 	// MFA enforcement: If user has MFA enabled and MFA was enabled at a specific time,.
 	// reject sessions that were not MFA-verified after MFA was enabled.
 	// This prevents pre-MFA sessions from bypassing MFA requirements.
-	if op.MFAEnabled && op.MFAEnabledAt != nil {
+	if user.MFAEnabled && user.MFAEnabledAt != nil {
 		// Session must have been MFA-verified after MFA was enabled.
-		if sess.MFAVerifiedAt == nil || sess.MFAVerifiedAt.Before(*op.MFAEnabledAt) {
+		if sess.MFAVerifiedAt == nil || sess.MFAVerifiedAt.Before(*user.MFAEnabledAt) {
 			// Clean up the session and require re-authentication with MFA.
 			_ = s.sessionRepo.Delete(ctx, sessionID)
 			return nil, nil, application.ErrUnauthorized
 		}
 	}
 
-	// Load memberships so that user.GetMembership() works correctly.
+	// Load memberships so that userdomain.GetMembership() works correctly.
 	if s.memberRepo != nil {
-		memberships, err := s.memberRepo.ListByUser(ctx, op.ID)
+		memberships, err := s.memberRepo.ListByUser(ctx, user.ID)
 		if err != nil {
 			return nil, nil, err
 		}
-		op.Memberships = memberships
+		user.Memberships = memberships
 	}
 
-	return sess, op, nil
+	return sess, user, nil
 }
 
 // ChangePassword changes a user's password.
 func (s *AuthService) ChangePassword(ctx context.Context, userID, oldPassword, newPassword string) error {
-	op, err := s.userRepo.FindByID(ctx, userID)
+	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil {
 		return err
 	}
 
-	if verifyErr := s.passwordHasher.Verify(oldPassword, op.PasswordHash); verifyErr != nil {
+	if verifyErr := s.passwordHasher.Verify(oldPassword, user.PasswordHash); verifyErr != nil {
 		return application.ErrInvalidCredentials
 	}
 
@@ -682,10 +710,10 @@ func (s *AuthService) ChangePassword(ctx context.Context, userID, oldPassword, n
 		return err
 	}
 
-	op.PasswordHash = hash
-	op.UpdatedAt = time.Now()
+	user.PasswordHash = hash
+	user.UpdatedAt = time.Now()
 
-	if err := s.userRepo.Update(ctx, op); err != nil {
+	if err := s.userRepo.Update(ctx, user); err != nil {
 		return err
 	}
 

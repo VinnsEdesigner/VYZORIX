@@ -62,14 +62,6 @@ export function ResourceStateLine({ state, detail }: { state: ResourceState; det
   );
 }
 
-/**
- * DevicePresenceLine says whether the device behind a resource can actually be seen.
- *
- * A state is a claim about a device, so it is read next to this: "Applied" beside "Offline"
- * tells a different story from "Applied" beside "Online". `online` is null when the device is
- * unknown (an org resource, or a device the server could not read) and is rendered as unknown
- * rather than as offline, so a failed query never reads as a down device.
- */
 export function DevicePresenceLine({
   online,
   lastSeen,

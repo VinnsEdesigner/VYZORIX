@@ -98,25 +98,25 @@ func TestRelayInputUnknownSession(t *testing.T) {
 // large file cannot grow server memory without bound.
 func TestRelayOutputAppliesCreditWindow(t *testing.T) {
 	relay, _ := newRelayWithSession(t, &fakeDeviceSink{accept: true}, 2)
-	op := &fakeUser{accept: true}
+	user := &fakeUser{accept: true}
 
-	if !relay.RelayOutput("11111111-1111-4111-8111-111111111111", op, []byte("a")) {
+	if !relay.RelayOutput("11111111-1111-4111-8111-111111111111", user, []byte("a")) {
 		t.Fatal("first frame must be delivered")
 	}
-	if !relay.RelayOutput("11111111-1111-4111-8111-111111111111", op, []byte("b")) {
+	if !relay.RelayOutput("11111111-1111-4111-8111-111111111111", user, []byte("b")) {
 		t.Fatal("second frame must be delivered")
 	}
 	// Window exhausted.
-	if relay.RelayOutput("11111111-1111-4111-8111-111111111111", op, []byte("c")) {
+	if relay.RelayOutput("11111111-1111-4111-8111-111111111111", user, []byte("c")) {
 		t.Fatal("a frame beyond the window must be dropped")
 	}
-	if len(op.delivered) != 2 {
-		t.Fatalf("delivered = %d, want 2", len(op.delivered))
+	if len(user.delivered) != 2 {
+		t.Fatalf("delivered = %d, want 2", len(user.delivered))
 	}
 
 	// An ack restores exactly one unit of credit.
 	relay.AckCredit("11111111-1111-4111-8111-111111111111", 1)
-	if !relay.RelayOutput("11111111-1111-4111-8111-111111111111", op, []byte("d")) {
+	if !relay.RelayOutput("11111111-1111-4111-8111-111111111111", user, []byte("d")) {
 		t.Fatal("after an ack the next frame must be delivered")
 	}
 }
@@ -125,9 +125,9 @@ func TestRelayOutputAppliesCreditWindow(t *testing.T) {
 // consumed by a frame that never reached the user.
 func TestRelayOutputReturnsCreditWhenUserRefuses(t *testing.T) {
 	relay, reg := newRelayWithSession(t, &fakeDeviceSink{accept: true}, 1)
-	op := &fakeUser{accept: false}
+	user := &fakeUser{accept: false}
 
-	if relay.RelayOutput("11111111-1111-4111-8111-111111111111", op, []byte("a")) {
+	if relay.RelayOutput("11111111-1111-4111-8111-111111111111", user, []byte("a")) {
 		t.Fatal("a refused delivery must report false")
 	}
 
@@ -139,12 +139,12 @@ func TestRelayOutputReturnsCreditWhenUserRefuses(t *testing.T) {
 
 func TestRelayCloseSessionNotifiesUser(t *testing.T) {
 	relay, reg := newRelayWithSession(t, &fakeDeviceSink{accept: true}, DefaultPTYCreditWindow)
-	op := &fakeUser{accept: true}
+	user := &fakeUser{accept: true}
 
-	relay.CloseSession("11111111-1111-4111-8111-111111111111", "user_closed", op)
+	relay.CloseSession("11111111-1111-4111-8111-111111111111", "user_closed", user)
 
-	if len(op.closed) != 1 || op.closed[0] != "11111111-1111-4111-8111-111111111111:user_closed" {
-		t.Fatalf("closed = %v, want [11111111-1111-4111-8111-111111111111:user_closed]", op.closed)
+	if len(user.closed) != 1 || user.closed[0] != "11111111-1111-4111-8111-111111111111:user_closed" {
+		t.Fatalf("closed = %v, want [11111111-1111-4111-8111-111111111111:user_closed]", user.closed)
 	}
 	if reg.Count() != 0 {
 		t.Fatal("the session must be gone from the registry")
@@ -153,12 +153,12 @@ func TestRelayCloseSessionNotifiesUser(t *testing.T) {
 
 func TestRelayCloseUnknownSessionIsSafe(t *testing.T) {
 	relay, _ := newRelayWithSession(t, &fakeDeviceSink{accept: true}, DefaultPTYCreditWindow)
-	op := &fakeUser{accept: true}
+	user := &fakeUser{accept: true}
 
 	// Must not panic, and must not notify for a session that never existed.
-	relay.CloseSession("dddddddd-1111-4111-8111-111111111111", "whatever", op)
+	relay.CloseSession("dddddddd-1111-4111-8111-111111111111", "whatever", user)
 
-	if len(op.closed) != 0 {
+	if len(user.closed) != 0 {
 		t.Fatal("no notification for an unknown session")
 	}
 }
@@ -224,13 +224,13 @@ func TestRelaySendToDeviceUnknownSession(t *testing.T) {
 
 func TestRelayExpireSessions(t *testing.T) {
 	relay, reg := newRelayWithSession(t, &fakeDeviceSink{accept: true}, DefaultPTYCreditWindow)
-	op := &fakeUser{accept: true}
+	user := &fakeUser{accept: true}
 
 	// Force expiry by opening with a zero TTL registry instead.
 	_ = reg
-	_ = op
+	_ = user
 	// With the default TTL nothing is expired yet.
-	if n := relay.ExpireSessions(op); n != 0 {
+	if n := relay.ExpireSessions(user); n != 0 {
 		t.Fatalf("expired = %d, want 0 with a fresh session", n)
 	}
 }

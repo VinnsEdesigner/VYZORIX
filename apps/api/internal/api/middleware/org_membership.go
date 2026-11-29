@@ -17,6 +17,13 @@ type OrganizationMembershipChecker interface {
 	GetMembership(ctx context.Context, userID, orgID string) (interface{}, error)
 }
 
+// OrganizationLifecycleReader reports whether an organisation is active, paused or
+// archived. It is optional: a checker that does not implement it leaves the pause
+// gate unenforced, and the middleware records that rather than assuming active.
+type OrganizationLifecycleReader interface {
+	OrganizationLifecycle(ctx context.Context, orgID string) (string, error)
+}
+
 // OrganizationMembership middleware validates user's membership in the organization.
 type OrganizationMembership struct {
 	membershipChecker OrganizationMembershipChecker
@@ -90,7 +97,76 @@ func (m *OrganizationMembership) Middleware() gin.HandlerFunc {
 			c.Set(ContextKeyMembership, membership)
 		}
 
+		// A paused organisation is closed to its members. Everything above proved who
+		// the caller is and that they belong; this decides whether the organisation is
+		// open for business. It runs after membership so a non-member learns nothing
+		// about the organisation's state.
+		//
+		// The two paths that must still work are exempted by route, not by role: a
+		// super_admin has to be able to resume what they paused, and the console has to
+		// read the organisation to show them the control that does it.
+		if reason := m.pausedRefusal(c); reason != "" {
+			responses.RespondStructuredAbort(c, http.StatusForbidden, reason)
+			return
+		}
+
 		c.Next()
+	}
+}
+
+// pausedRefusal returns a refusal message when the organisation is paused and the
+// current route is not one of the ones that must keep working, or "" when the request
+// may continue.
+func (m *OrganizationMembership) pausedRefusal(c *gin.Context) string {
+	reader, ok := m.membershipChecker.(OrganizationLifecycleReader)
+	if !ok {
+		// A checker that cannot answer is not evidence of a pause. Refusing here would
+		// break every deployment that has not wired the reader, so this fails open on a
+		// capability gap while failing closed on a real read error below.
+		return ""
+	}
+
+	orgID := GetOrganizationID(c)
+	lifecycle, err := reader.OrganizationLifecycle(c.Request.Context(), orgID)
+	if err != nil {
+		// A read failure must not silently open a paused organisation.
+		return "organization state could not be verified"
+	}
+
+	if lifecycle == string(organization.OrganizationLifecycleArchived) {
+		return "organization has been deleted"
+	}
+
+	if lifecycle != string(organization.OrganizationLifecycleInactive) {
+		return ""
+	}
+
+	if pausedRouteAllowed(c) {
+		return ""
+	}
+
+	return "organization is paused; ask an organisation admin to resume it"
+}
+
+// pausedRouteAllowed reports whether the request is one of the few that must keep
+// working while an organisation is paused.
+//
+// The split is lifecycle versus content, not role: the lifecycle routes read and
+// change the organisation's own state, so they must stay reachable or a pause could
+// never be undone, and each of them decides its own state error (pausing twice is a
+// 409 from the state machine, not a 403 from here). Everything else is content, and
+// content is closed while paused.
+func pausedRouteAllowed(c *gin.Context) bool {
+	method := c.Request.Method
+	fullPath := c.FullPath()
+
+	switch fullPath {
+	case "/v1/organizations/:id":
+		return method == http.MethodGet || method == http.MethodPatch || method == http.MethodDelete
+	case "/v1/organizations/:id/pause", "/v1/organizations/:id/resume":
+		return true
+	default:
+		return false
 	}
 }
 

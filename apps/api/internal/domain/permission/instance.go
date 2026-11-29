@@ -23,14 +23,18 @@ type InstanceRole string
 const (
 	InstanceNone  InstanceRole = "none"
 	InstanceAdmin InstanceRole = "instance_admin"
-	// InstanceViewer, InstanceBilling later. An enum rather than a boolean, so a
-	// third value costs one line and no call-site rename.
+	// InstanceViewer can read deployment-wide surfaces — the activity log, the instance
+	// admin list — without changing anything. It exists because reading who administers a
+	// deployment is a legitimate need that does not require the power to change it.
+	InstanceViewer InstanceRole = "instance_viewer"
+	// InstanceBilling later. An enum rather than a boolean, so a third value costs one line
+	// and no call-site rename.
 )
 
 // IsValid reports whether r is a known instance role.
 func (r InstanceRole) IsValid() bool {
 	switch r {
-	case InstanceNone, InstanceAdmin:
+	case InstanceNone, InstanceAdmin, InstanceViewer:
 		return true
 	default:
 		return false
@@ -63,7 +67,8 @@ func DefaultScopesForInstanceRole(role InstanceRole) ScopedPermissions {
 		{ActionOrgCreate, instanceAll},
 	}
 
-	if role == InstanceAdmin {
+	switch role {
+	case InstanceAdmin:
 		perms = append(perms,
 			ScopedPermission{ActionAdminLockout, instanceAll},
 			ScopedPermission{ActionAdminImpersonate, instanceAll},
@@ -71,7 +76,21 @@ func DefaultScopesForInstanceRole(role InstanceRole) ScopedPermissions {
 			// person belongs to, so it is deployment authority. The org-scoped
 			// siblings (members.write / members.delete) act on one membership only.
 			ScopedPermission{ActionAdminUsers, instanceAll},
+			// Reading the deployment's activity log spans tenants, so it is the same
+			// authority.
+			ScopedPermission{ActionAuditReadInstance, instanceAll},
 		)
+	case InstanceViewer:
+		// Read-only deployment authority. Deliberately no admin.* action: a viewer can see
+		// the deployment, not act on it.
+		perms = append(perms,
+			ScopedPermission{ActionAuditReadInstance, instanceAll},
+		)
+	case InstanceNone:
+		// No instance authority: only the org.list / org.create bootstrap granted above,
+		// which is what lets a brand-new account create its first organisation. Listing it
+		// explicitly (rather than falling to a default) makes the switch exhaustive, so a
+		// new role value fails to compile here instead of silently getting no branch.
 	}
 
 	return ExpandActionSets(perms)

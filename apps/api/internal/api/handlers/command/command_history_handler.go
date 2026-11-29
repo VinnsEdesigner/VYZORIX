@@ -58,8 +58,8 @@ func (h *HistoryHandler) GetHistory(c *gin.Context) {
 	ctx := c.Request.Context()
 
 	// Extract user for auth check.
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		_ = c.Error(apperrors.NewServerError(apperrors.CodeAuthTokenInvalid, "Operator context required"))
 		return
 	}

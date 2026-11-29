@@ -58,9 +58,13 @@ func (h *LogoutHandler) Handle(c *gin.Context) {
 	}
 
 	// Get user ID from the validated session already in context.
-	var userID string
+	var userID, actorEmail string
 	if sess := middleware.GetSession(c); sess != nil {
 		userID = sess.UserID
+	}
+	// The loaded user carries the email, so the logout entry names the person.
+	if u := middleware.GetUserFromContext(c); u != nil {
+		actorEmail = u.Email
 	}
 
 	// Attempt to logout - fail if session deletion fails.
@@ -75,7 +79,7 @@ func (h *LogoutHandler) Handle(c *gin.Context) {
 
 	// Log successful logout.
 	if userID != "" {
-		h.presenter.LogoutSuccess(c, userID)
+		h.presenter.LogoutSuccess(c, userID, actorEmail)
 	}
 
 	h.presenter.OK(c, openapi.MessageResult{Message: "logged out"})

@@ -6,8 +6,9 @@
   "sideEffects": false,
   "scripts": {
     "dev": "vite dev",
-    "build": "vite build",
-    "build:dev": "vite build --mode development",
+    "build": "npm run strip:comments && vite build",
+    "build:dev": "npm run strip:comments && vite build --mode development",
+    "strip:comments": "python3 ../../scripts/strip_comments.py src",
     "preview": "vite preview",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",

@@ -53,12 +53,12 @@ func (h *MFAHandler) SetAuditLogger(logger *audit.Logger) {
 // validated the (encrypted) session cookie and stored the user in context,
 // so we reuse that instead of passing the raw cookie ciphertext to ValidateSession.
 func (h *MFAHandler) getUserFromSession(c *gin.Context) (string, error) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		return "", application.ErrUnauthorized
 	}
 
-	return op.ID, nil
+	return user.ID, nil
 }
 
 // GetMFAStatus handles GET /v1/auth/mfa/status.

@@ -83,12 +83,12 @@ func clientCredToSchema(r *dto.ClientResponse) openapi.ClientCredential {
 // validated the (encrypted) session cookie and stored the user in context,
 // so we reuse that instead of passing the raw cookie ciphertext to ValidateSession.
 func (h *ClientCredentialsHandler) getUserFromSession(c *gin.Context) (string, error) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		return "", application.ErrUnauthorized
 	}
 
-	return op.ID, nil
+	return user.ID, nil
 }
 
 // Create handles POST /v1/auth/client-credentials.

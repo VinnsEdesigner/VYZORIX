@@ -33,8 +33,8 @@ func TestSavePreferencesRawInsertsTimestamps(t *testing.T) {
 
 	// user_settings has a FK to users, so the user must exist first.
 	if _, err := db.ExecContext(ctx,
-		`INSERT INTO users (id, email, name, password_hash, role, mfa_enabled, email_verified, instance_role, created_at, updated_at)
-		 VALUES ('u1','a@b.test','A','x','operator',0,1,'none',1,1)`); err != nil {
+		`INSERT INTO users (id, email, name, password_hash, mfa_enabled, email_verified, instance_role, created_at, updated_at)
+		 VALUES ('u1','a@b.test','A','x',0,1,'none',1,1)`); err != nil {
 		t.Fatalf("seed user: %v", err)
 	}
 

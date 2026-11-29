@@ -11,6 +11,7 @@ import {
 import {
   useGetAuthMeNotificationsSlackChannels,
   useGetAuthMeNotificationsHistory,
+  useGetAuthMeNotificationsDevices,
   usePostAuthMeNotificationsHistoryRead,
   usePostAuthMeNotificationsPushTest,
   getGetAuthMeNotificationsHistoryQueryKey,
@@ -57,6 +58,13 @@ export function useNotificationHistory(
   options?: Parameters<typeof useGetAuthMeNotificationsHistory>[1],
 ) {
   return useGetAuthMeNotificationsHistory(params, options);
+}
+
+export function useDeviceNotificationHistory(
+  params?: Parameters<typeof useGetAuthMeNotificationsDevices>[0],
+  options?: Parameters<typeof useGetAuthMeNotificationsDevices>[1],
+) {
+  return useGetAuthMeNotificationsDevices(params, options);
 }
 
 export function useMarkNotificationsRead() {

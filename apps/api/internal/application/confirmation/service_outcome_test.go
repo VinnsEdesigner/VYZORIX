@@ -22,7 +22,7 @@ func (r *failingConsumeRepo) Consume(_ context.Context, _ string, _ time.Time) (
 func seedToken(t *testing.T, repo *fakeRepo) *domainconfirmation.PendingConfirmation {
 	t.Helper()
 	svc := NewService(repo)
-	c, err := svc.RequestConfirmation(context.Background(), "op-1", "org-1", "device.reboot", "dev-1")
+	c, err := svc.RequestConfirmation(context.Background(), "op-1", "org-1", "PTY_SESSION_OPEN", "dev-1")
 	if err != nil {
 		t.Fatalf("seeding token: %v", err)
 	}
@@ -31,7 +31,7 @@ func seedToken(t *testing.T, repo *fakeRepo) *domainconfirmation.PendingConfirma
 
 func TestTypedConsumeUnknownTokenIsNotFound(t *testing.T) {
 	svc := NewService(newFakeRepo())
-	result := svc.ConsumeForCommandTyped(context.Background(), "nope", "op-1", "device.reboot", "dev-1")
+	result := svc.ConsumeForCommandTyped(context.Background(), "nope", "op-1", "PTY_SESSION_OPEN", "dev-1")
 	if result.Failure == nil {
 		t.Fatal("expected a failure")
 	}
@@ -45,7 +45,7 @@ func TestTypedConsumeSuccessHasNoFailure(t *testing.T) {
 	c := seedToken(t, repo)
 	svc := NewService(repo)
 
-	result := svc.ConsumeForCommandTyped(context.Background(), c.Token, "op-1", "device.reboot", "dev-1")
+	result := svc.ConsumeForCommandTyped(context.Background(), c.Token, "op-1", "PTY_SESSION_OPEN", "dev-1")
 	if result.Failure != nil {
 		t.Fatalf("unexpected failure: %v", result.Failure)
 	}
@@ -59,11 +59,11 @@ func TestTypedConsumeAlreadyConsumedIsCleanRejection(t *testing.T) {
 	c := seedToken(t, repo)
 	svc := NewService(repo)
 
-	if r := svc.ConsumeForCommandTyped(context.Background(), c.Token, "op-1", "device.reboot", "dev-1"); r.Failure != nil {
+	if r := svc.ConsumeForCommandTyped(context.Background(), c.Token, "op-1", "PTY_SESSION_OPEN", "dev-1"); r.Failure != nil {
 		t.Fatalf("first consume failed: %v", r.Failure)
 	}
 
-	second := svc.ConsumeForCommandTyped(context.Background(), c.Token, "op-1", "device.reboot", "dev-1")
+	second := svc.ConsumeForCommandTyped(context.Background(), c.Token, "op-1", "PTY_SESSION_OPEN", "dev-1")
 	if second.Failure == nil {
 		t.Fatal("expected a failure on reuse")
 	}
@@ -83,7 +83,7 @@ func TestTypedConsumeStoreFailureIsUncertain(t *testing.T) {
 	c := seedToken(t, repo.fakeRepo)
 	svc := NewService(repo)
 
-	result := svc.ConsumeForCommandTyped(context.Background(), c.Token, "op-1", "device.reboot", "dev-1")
+	result := svc.ConsumeForCommandTyped(context.Background(), c.Token, "op-1", "PTY_SESSION_OPEN", "dev-1")
 	if result.Failure == nil {
 		t.Fatal("expected a failure")
 	}
@@ -100,7 +100,7 @@ func TestTypedConsumeMismatchIsDenied(t *testing.T) {
 	c := seedToken(t, repo)
 	svc := NewService(repo)
 
-	result := svc.ConsumeForCommandTyped(context.Background(), c.Token, "op-2", "device.reboot", "dev-1")
+	result := svc.ConsumeForCommandTyped(context.Background(), c.Token, "op-2", "PTY_SESSION_OPEN", "dev-1")
 	if result.Failure == nil || !result.Failure.HasClass(outcome.ClassDenied) {
 		t.Fatalf("want denied, got %v", result.Failure)
 	}

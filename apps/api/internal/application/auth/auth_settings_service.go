@@ -9,8 +9,13 @@ import (
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/user"
 )
 
-// ErrValidationError is returned when validation fails.
-var ErrValidationError = &ValidationError{}
+// ErrValidationError is the sentinel returned when validation fails.
+//
+// It carries a message because it is used as a %w target across the preference
+// schema: an empty Error() renders as "" and every wrapped message then begins
+// with a stray ": ". The message is a fallback; callers that build a specific
+// error still get their own text.
+var ErrValidationError = &ValidationError{Message: "invalid value"}
 
 // ValidationError represents a validation error.
 type ValidationError struct {
@@ -32,29 +37,33 @@ type ClientSettingsInput struct {
 	SignalHistoryLimit *int    `json:"signalHistoryLimit,omitempty"`
 }
 
-// OrgThemeSource supplies an organisation's default theme id. Declared here as
-// an interface rather than importing application/organization, which already
-// imports this package (an import would be a cycle). The organisation settings
-// service satisfies it.
-type OrgThemeSource interface {
-	// OrgTheme returns the organisation's theme id, or "" when none is set.
-	OrgTheme(ctx context.Context, orgID string) (string, error)
-	// OrgPreferenceDefaults returns the organisation's default values for the
-	// inheritable preferences, keyed by preference name (theme, timezone,
-	// date_format, week_start). An unset value is absent or empty, so the caller
-	// falls through to the next tier.
-	OrgPreferenceDefaults(ctx context.Context, orgID string) (map[string]string, error)
+// OrgPreferenceSource supplies an organisation's preference options. Declared
+// here as an interface rather than importing application/organization, which
+// already imports this package (an import would be a cycle). The organisation
+// settings service satisfies it.
+type OrgPreferenceSource interface {
+	// OrgPreferenceDefaults returns the organisation's explicitly-set options,
+	// keyed by preference name. A key the organisation has not set is absent, so
+	// the caller falls through to the system default. Values are decoded from
+	// their stored JSON form, so a boolean, integer and string list survive
+	// exactly as a string does.
+	OrgPreferenceDefaults(ctx context.Context, orgID string) (map[string]any, error)
+
+	// OrgEnforcedPreferences returns the subset of keys the organisation has made
+	// binding. An enforced key overrides the member's own value, so the cascade
+	// consults it above the user tier.
+	OrgEnforcedPreferences(ctx context.Context, orgID string) (map[string]bool, error)
 }
 
 // ClientSettingsService handles client settings operations.
 type ClientSettingsService struct {
 	userRepo user.Repository
-	orgTheme OrgThemeSource
+	orgPrefs OrgPreferenceSource
 }
 
 // NewClientSettingsService creates a new ClientSettingsService.
-func NewClientSettingsService(repo user.Repository, orgTheme OrgThemeSource) *ClientSettingsService {
-	return &ClientSettingsService{userRepo: repo, orgTheme: orgTheme}
+func NewClientSettingsService(repo user.Repository, orgPrefs OrgPreferenceSource) *ClientSettingsService {
+	return &ClientSettingsService{userRepo: repo, orgPrefs: orgPrefs}
 }
 
 // GetSettings retrieves all settings for a user.
@@ -222,85 +231,125 @@ func copyDefaults() map[string]any {
 	return out
 }
 
-// ResolveTheme resolves the effective theme id for a user in an organisation.
-//
-// This is the cascade, highest precedence first:
-//
-//	user preference  >  organisation default  >  "dark"
-//
-// It is resolved server-side because a member cannot read the organisation's
-// settings (that endpoint requires admin), so the client cannot perform the
-// merge itself. An absent user theme means "inherit", not "dark": the theme is
-// deliberately kept out of defaultPreferences so an unset value stays unset.
-//
-// An empty orgID (no organisation selected) skips the org tier.
-func (s *ClientSettingsService) ResolveTheme(ctx context.Context, userID, orgID string) (string, error) {
-	prefs, err := s.GetPreferences(ctx, userID)
-	if err != nil {
-		return "", err
-	}
-	if v, ok := prefs["theme"]; ok {
-		if id, isString := v.(string); isString && id != "" {
-			return id, nil
-		}
-	}
+// PreferenceSource names the tier that supplied a resolved preference.
+type PreferenceSource string
 
-	if orgID != "" && s.orgTheme != nil {
-		orgTheme, err := s.orgTheme.OrgTheme(ctx, orgID)
-		if err != nil {
-			return "", err
-		}
-		if orgTheme != "" {
-			return orgTheme, nil
-		}
-	}
+const (
+	// SourceUser is a value the person set in their own preferences.
+	SourceUser PreferenceSource = "user"
+	// SourceOrganization is a value the organisation set and the person inherits.
+	SourceOrganization PreferenceSource = "organization"
+	// SourceSystem is the system default, the bottom of the cascade.
+	SourceSystem PreferenceSource = "system"
+)
 
-	return DefaultTheme, nil
+// ResolvedPreference is one effective preference value, the tier it came from,
+// and whether the organisation has made it binding.
+type ResolvedPreference struct {
+	Value    any              `json:"value"`
+	Source   PreferenceSource `json:"source"`
+	Enforced bool             `json:"enforced,omitempty"`
 }
 
-// InheritablePreferenceKeys are the preference keys resolved through the
-// user > organisation > system-default cascade.
-var InheritablePreferenceKeys = []string{"theme", "timezone", "date_format", "week_start"}
-
-// ResolvePreferences returns the effective value of every inheritable preference
-// for a user, applying user preference > organisation default > system default.
+// systemPreferenceDefaults is the bottom tier: the value a key resolves to when
+// neither the person nor the organisation has set it. A key absent here and
+// unset at both tiers resolves to nothing, which is a valid answer (the client
+// applies its own default).
 //
-// A key the user has not set (absent, or an empty string) falls through to the
-// organisation's default; a key the organisation has not set falls through to
-// the system default. The result always carries a value for `theme` (DefaultTheme
-// at the bottom of the cascade) so a caller never has to guess.
-func (s *ClientSettingsService) ResolvePreferences(ctx context.Context, userID, orgID string) (map[string]any, error) {
+// Theme is deliberately the only entry with a value: an absent theme means
+// "inherit" for every other key, so defaulting them here would make every user
+// look as though they had chosen it.
+var systemPreferenceDefaults = map[string]any{
+	"theme": DefaultTheme,
+}
+
+// ResolvePreferences returns the effective value of every preference key and
+// reports which tier supplied each value.
+//
+// The cascade is, per key, highest precedence first:
+//
+//	enforced organisation value  >  user value  >  organisation default  >  system default
+//
+// Resolution is per key, never per row: an organisation can set the timezone
+// without clobbering a person's theme. Every value kind the schema allows is
+// carried through unchanged, so a boolean or integer organisation default is
+// inherited exactly as a string is. An empty orgID (no organisation selected)
+// skips the org tiers rather than failing.
+//
+// It is resolved server-side because a member cannot read the organisation's
+// settings through the admin endpoint, so the client cannot merge the tiers.
+func (s *ClientSettingsService) ResolvePreferences(ctx context.Context, userID, orgID string) (map[string]ResolvedPreference, error) {
 	userPrefs, err := s.GetPreferences(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
 
-	orgDefaults := map[string]string{}
-	if orgID != "" && s.orgTheme != nil {
-		orgDefaults, err = s.orgTheme.OrgPreferenceDefaults(ctx, orgID)
+	orgDefaults := map[string]any{}
+	enforced := map[string]bool{}
+
+	if orgID != "" && s.orgPrefs != nil {
+		orgDefaults, err = s.orgPrefs.OrgPreferenceDefaults(ctx, orgID)
+		if err != nil {
+			return nil, err
+		}
+
+		enforced, err = s.orgPrefs.OrgEnforcedPreferences(ctx, orgID)
 		if err != nil {
 			return nil, err
 		}
 	}
 
-	resolved := make(map[string]any, len(InheritablePreferenceKeys))
-	for _, key := range InheritablePreferenceKeys {
-		if v, ok := userPrefs[key]; ok {
-			if str, isString := v.(string); isString && str != "" {
-				resolved[key] = str
-				continue
-			}
-		}
-		if v := orgDefaults[key]; v != "" {
-			resolved[key] = v
-		}
-	}
+	resolved := make(map[string]ResolvedPreference, len(preferenceSchema))
 
-	if _, ok := resolved["theme"]; !ok {
-		resolved["theme"] = DefaultTheme
+	for _, key := range PreferenceKeys() {
+		orgValue, hasOrgValue := orgDefaults[key]
+		hasOrgValue = hasOrgValue && !clearsPreference(orgValue)
+
+		// An enforced organisation value wins over the member's own choice. This
+		// is checked first, so the user tier below cannot shadow it.
+		if hasOrgValue && enforced[key] {
+			resolved[key] = ResolvedPreference{Value: orgValue, Source: SourceOrganization, Enforced: true}
+
+			continue
+		}
+
+		if v, ok := userPrefs[key]; ok && !clearsPreference(v) {
+			resolved[key] = ResolvedPreference{Value: v, Source: SourceUser}
+
+			continue
+		}
+
+		if hasOrgValue {
+			resolved[key] = ResolvedPreference{Value: orgValue, Source: SourceOrganization}
+
+			continue
+		}
+
+		if v, ok := systemPreferenceDefaults[key]; ok {
+			resolved[key] = ResolvedPreference{Value: v, Source: SourceSystem}
+		}
 	}
 
 	return resolved, nil
+}
+
+// ResolveTheme returns the effective theme id for a user in an organisation.
+//
+// This is ResolvePreferences narrowed to one key, so the theme can never
+// disagree with the rest of the cascade.
+func (s *ClientSettingsService) ResolveTheme(ctx context.Context, userID, orgID string) (string, error) {
+	resolved, err := s.ResolvePreferences(ctx, userID, orgID)
+	if err != nil {
+		return "", err
+	}
+
+	if theme, ok := resolved["theme"]; ok {
+		if id, isString := theme.Value.(string); isString && id != "" {
+			return id, nil
+		}
+	}
+
+	return DefaultTheme, nil
 }
 
 func (s *ClientSettingsService) UpdatePreferences(ctx context.Context, userID string, updates map[string]any) (map[string]any, error) {
@@ -308,16 +357,8 @@ func (s *ClientSettingsService) UpdatePreferences(ctx context.Context, userID st
 	// Without this an authenticated caller could store arbitrary keys and values
 	// in the user's preferences document. An absent key or an empty string is
 	// allowed: it clears the preference so the next tier in the cascade applies.
-	for k, v := range updates {
-		if clearsPreference(v) {
-			if !IsKnownPreferenceKey(k) {
-				return nil, fmt.Errorf("%w: unknown preference %q", ErrValidationError, k)
-			}
-			continue
-		}
-		if err := validatePreference(k, v); err != nil {
-			return nil, err
-		}
+	if err := ValidatePreferenceUpdate(updates); err != nil {
+		return nil, err
 	}
 
 	current, err := s.GetPreferences(ctx, userID)

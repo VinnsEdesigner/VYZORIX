@@ -4,7 +4,7 @@ package gqlcontext
 import (
 	"context"
 
-	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/user"
+	userdomain "github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/user"
 )
 
 type contextKey string
@@ -23,20 +23,20 @@ type RequestMetadata struct {
 }
 
 // WithUser adds the user to the context.
-func WithUser(ctx context.Context, op *user.User) context.Context {
-	return context.WithValue(ctx, userKey, op)
+func WithUser(ctx context.Context, user *userdomain.User) context.Context {
+	return context.WithValue(ctx, userKey, user)
 }
 
 // GetUser retrieves the user from context.
-func GetUser(ctx context.Context) (*user.User, bool) {
+func GetUser(ctx context.Context) (*userdomain.User, bool) {
 	val := ctx.Value(userKey)
 	if val == nil {
 		return nil, false
 	}
 
-	op, ok := val.(*user.User)
+	user, ok := val.(*userdomain.User)
 
-	return op, ok
+	return user, ok
 }
 
 // WithRequestMetadata adds request metadata to the context.

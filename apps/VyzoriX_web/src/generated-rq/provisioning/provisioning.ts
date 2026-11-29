@@ -98,7 +98,7 @@ export const getGetProvisioningConnectionsUrl = () => {
 }
 
 /**
- * Lists an organisation's stored git credentials. Token material is never returned.
+ * Lists an organisation's stored git credentials — the tokens a source reads the repository of app installs with. Token material is never returned.
  * @summary List provisioning connections
  */
 export const getProvisioningConnections = async ( options?: Parameters<typeof customAxios>[1]): Promise<ConnectionListJSON> => {
@@ -851,7 +851,7 @@ export const useDeleteProvisioningEvents = <TError = ErrorResponse,
 }
 
 /**
- * Reports whether a boot provisioning file is configured and how many GitOps repositories, resources, and connections exist.
+ * Reports whether a boot provisioning file is configured, and how many GitOps sources, application installs (resources) and credentials exist.
  * @summary Instance provisioning summary
  */
 export const getProvisioningInstance = async ( options?: Parameters<typeof customAxios>[1]): Promise<InstanceSummary> => {
@@ -960,7 +960,7 @@ export const getGetProvisioningRepositoriesUrl = () => {
 }
 
 /**
- * Lists an organisation's repositories with their sync state.
+ * Lists an organisation's sources — one branch of one repository whose device files install applications into device containers — with their sync state.
  * @summary List provisioning repositories
  */
 export const getProvisioningRepositories = async ( options?: Parameters<typeof customAxios>[1]): Promise<RepositoryListJSON> => {
@@ -1069,7 +1069,7 @@ export const getPostProvisioningRepositoriesUrl = () => {
 }
 
 /**
- * Validates the remote and branch against the provider before storing. An unreachable remote is rejected rather than stored as a permanently failing row.
+ * Validates the remote and branch against the provider before storing. An unreachable remote is rejected rather than stored as a source that installs applications for a permanently failing row.
  * @summary Create provisioning repository
  */
 export const postProvisioningRepositories = async (repositoryRequest: RepositoryRequest, options?: Parameters<typeof customAxios>[1]): Promise<RepositoryJSON> => {
@@ -1155,7 +1155,7 @@ export const usePostProvisioningRepositories = <TError = ErrorResponse,
 }
 
 /**
- * Returns one repository with its sync state.
+ * Returns one source with its sync state.
  * @summary Get provisioning repository
  */
 export const getProvisioningRepositoriesId = async (id: string, options?: Parameters<typeof customAxios>[1]): Promise<RepositoryJSON> => {
@@ -1272,7 +1272,7 @@ export const getDeleteProvisioningRepositoriesIdUrl = (id: string,
 }
 
 /**
- * Removes a repository. Its resources and job history are removed with it; devices keep the config they already run.
+ * Removes a source. Its resources and job history are removed with it; devices keep running the applications already installed in their containers.
  * @summary Delete provisioning repository
  */
 export const deleteProvisioningRepositoriesId = async (id: string,
@@ -1440,7 +1440,7 @@ export const usePatchProvisioningRepositoriesId = <TError = ErrorResponse,
 }
 
 /**
- * Lists every manifest the repository declares with the action a sync would take, plus the device directories it does not manage. Nothing is applied.
+ * Lists every device file the source declares with the action a sync would take to install its applications, plus the device directories it does not manage. Nothing is installed.
  * @summary Discover a repository's contents
  */
 export const getProvisioningRepositoriesIdDiscovery = async (id: string, options?: Parameters<typeof customAxios>[1]): Promise<DiscoveryJSON> => {
@@ -1557,7 +1557,7 @@ export const getGetProvisioningRepositoriesIdEventsUrl = (id: string,
 }
 
 /**
- * Lists who caused each action against this repository, newest first.
+ * Lists who caused each action against this source, newest first.
  * @summary List a repository's provisioning events
  */
 export const getProvisioningRepositoriesIdEvents = async (id: string,
@@ -2057,7 +2057,7 @@ export const getGetProvisioningRepositoriesIdJobsUrl = (id: string,
 }
 
 /**
- * Returns a repository's recent sync runs, newest first.
+ * Returns a source's recent sync runs, newest first.
  * @summary List sync jobs
  */
 export const getProvisioningRepositoriesIdJobs = async (id: string,
@@ -2175,7 +2175,7 @@ export const getGetProvisioningRepositoriesIdJobsJobIdUrl = (id: string,
 }
 
 /**
- * Returns one sync run with its per-manifest results.
+ * Returns one sync run with its per-file results.
  * @summary Get a sync job
  */
 export const getProvisioningRepositoriesIdJobsJobId = async (id: string,
@@ -2292,7 +2292,7 @@ export const getGetProvisioningRepositoriesIdResourcesUrl = (id: string,) => {
 }
 
 /**
- * Lists the manifests a repository owns, with each one's drift state.
+ * Lists the application installs the source owns, with each one's drift state.
  * @summary List provisioned resources
  */
 export const getProvisioningRepositoriesIdResources = async (id: string, options?: Parameters<typeof customAxios>[1]): Promise<ResourceListJSON> => {
@@ -2402,7 +2402,7 @@ export const getGetProvisioningRepositoriesIdResourcesResourceIdDocumentUrl = (i
 }
 
 /**
- * Returns the signed config the device currently holds, as text. This is the document this repository's manifest produced, not a rebuild.
+ * Returns the signed document the device currently holds, as text — the document this source's device file produced, which the container installs its applications from. Not a rebuild.
  * @summary Get a provisioned resource's signed document
  */
 export const getProvisioningRepositoriesIdResourcesResourceIdDocument = async (id: string,
@@ -2689,7 +2689,7 @@ export const usePostProvisioningRepositoriesIdResourcesResourceIdPush = <TError 
 }
 
 /**
- * Reads the names the device's current config declares and reports which are set. Never returns a value.
+ * Reads the secret names the apps installed in the device container declare, and reports which are set. Never returns a value.
  * @summary List a provisioned resource's declared secrets and whether each is set
  */
 export const getProvisioningRepositoriesIdResourcesResourceIdSecrets = async (id: string,
@@ -2815,7 +2815,7 @@ export const getPostProvisioningRepositoriesIdResourcesResourceIdSyncUrl = (id: 
 }
 
 /**
- * Fetches the branch and plans as a full sync does, then applies only this one resource. The job records the rest as skipped. The repository's sync state is not stamped, because the repository was not synced.
+ * Fetches the branch and plans as a full sync does, then installs only this one resource into its device container. The job records the rest as skipped. The source's sync state is not stamped, because the source was not synced.
  * @summary Sync a single provisioned resource
  */
 export const postProvisioningRepositoriesIdResourcesResourceIdSync = async (id: string,
@@ -2905,7 +2905,7 @@ export const usePostProvisioningRepositoriesIdResourcesResourceIdSync = <TError 
 }
 
 /**
- * Fetches the branch, discovers manifests, diffs them against the resources this repository owns, and applies the new or changed ones through the deploy service. With dry_run=true nothing is applied; the response is the preview.
+ * Fetches the branch, discovers device files, diffs them against the resources this source owns, and installs the new or changed applications into each device container through the deploy service. With dry_run=true nothing is installed; the response is the preview.
  * @summary Sync a provisioning repository
  */
 export const postProvisioningRepositoriesIdSync = async (id: string,
@@ -3111,7 +3111,7 @@ export const getGetProvisioningSchedulerUrl = () => {
 }
 
 /**
- * Reports whether the interval scheduler is running, its tick, which repositories are due now, and when the next one becomes due.
+ * Reports whether the interval scheduler is running, its tick, which sources are due now, and when the next one becomes due.
  * @summary Scheduler status
  */
 export const getProvisioningScheduler = async ( options?: Parameters<typeof customAxios>[1]): Promise<SchedulerJSON> => {

@@ -28,8 +28,8 @@ var _ openapi.SlackChannelsResult
 // @Failure      501  {object}  openapi.ErrorResponse  "Slack not configured"
 // @Router       /auth/me/notifications/slack/connect [get]
 func (h *OAuthHandler) SlackConnect(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
@@ -42,7 +42,7 @@ func (h *OAuthHandler) SlackConnect(c *gin.Context) {
 	state := hex.EncodeToString(stateBytes)
 
 	redirectURL := h.config.FrontendURL + "/profile?tab=notifications&slack=connected"
-	if _, err := h.oauthStateRepo.CreateForUser(c.Request.Context(), state, redirectURL, "slack", op.ID); err != nil {
+	if _, err := h.oauthStateRepo.CreateForUser(c.Request.Context(), state, redirectURL, "slack", user.ID); err != nil {
 		h.presenter.InternalError(c, "failed to create OAuth state")
 		return
 	}
@@ -113,12 +113,12 @@ func (h *OAuthHandler) SlackCallback(c *gin.Context) {
 // @Failure      401  {object}  openapi.ErrorResponse  "not authenticated"
 // @Router       /auth/me/notifications/slack/channels [get]
 func (h *OAuthHandler) SlackChannels(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
-	settings, err := h.settingsSvc.GetNotificationSettings(c.Request.Context(), op.ID)
+	settings, err := h.settingsSvc.GetNotificationSettings(c.Request.Context(), user.ID)
 	if err != nil {
 		h.presenter.InternalError(c, "failed to load notification settings")
 		return

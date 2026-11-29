@@ -21,12 +21,12 @@ export function GettingStartedSurface({ canWrite }: { canWrite: boolean }) {
         />
         <div className={styles.heroCopy}>
           <p className={styles.eyebrow}>Guides</p>
-          <h2 className={styles.heroTitle}>Your devices, described in git</h2>
+          <h2 className={styles.heroTitle}>Applications hosted inside your device containers</h2>
           <p className={styles.heroBody}>
-            Write each device&apos;s configuration as a file in a repository you control. VYZORIX
-            reads it, applies each file to the device it names, and tells you when a device no longer
-            matches. Pick a guide below — each is a few minutes and covers the mistakes that actually
-            happen.
+            Each device runs its own Linux container. Provisioning installs applications into those
+            containers from files in a git repository you control: you describe the app, VYZORIX reads it,
+            and the device installs and runs it — and tells you when a device no longer matches. Pick a
+            guide below — start with the first, then follow them in order.
           </p>
           <div className={styles.heroActions}>
             <Link to="/admin/provisioning" search={{ tab: 'providers' }} className={styles.plainLink}>
@@ -71,7 +71,7 @@ export function GettingStartedSurface({ canWrite }: { canWrite: boolean }) {
       {!canWrite ? (
         <p className={styles.note}>
           You can read everything here, but installing a provider and running syncs needs admin
-          authority — a provisioned source can rewrite any device&apos;s configuration.
+          authority — a provisioned source installs applications into the container on any device.
         </p>
       ) : null}
     </div>

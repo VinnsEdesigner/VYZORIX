@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 
@@ -399,7 +400,11 @@ func (r *EventRepository) scanEvents(rows *sql.Rows) ([]event.Event, error) {
 	for rows.Next() {
 		var evt event.Event
 		var dataBytes []byte
-		var timestamp time.Time
+		// The timestamp column is TEXT and holds whatever the writer passed. Older rows are
+		// a formatted datetime, newer ones are Unix milliseconds, so scanning straight into
+		// time.Time fails on real data ("unsupported Scan, storing driver.Value type string").
+		// Read it as text and parse both shapes.
+		var timestamp string
 
 		err := rows.Scan(
 			&evt.ID,
@@ -415,7 +420,7 @@ func (r *EventRepository) scanEvents(rows *sql.Rows) ([]event.Event, error) {
 			return nil, err
 		}
 
-		evt.Timestamp = timestamp
+		evt.Timestamp = parseEventTime(timestamp)
 
 		if len(dataBytes) > 0 {
 			if err := json.Unmarshal(dataBytes, &evt.Data); err != nil {
@@ -431,4 +436,33 @@ func (r *EventRepository) scanEvents(rows *sql.Rows) ([]event.Event, error) {
 	}
 
 	return events, nil
+}
+
+// parseEventTime reads the timestamp column's two historical shapes: Unix milliseconds
+// (the current writer) and a formatted datetime (rows written before it). An unreadable
+// value returns the zero time rather than failing the whole list — one bad row must not
+// make a device's history unreadable.
+func parseEventTime(raw string) time.Time {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return time.Time{}
+	}
+
+	if ms, err := strconv.ParseInt(raw, 10, 64); err == nil {
+		return time.UnixMilli(ms)
+	}
+
+	for _, layout := range []string{
+		time.RFC3339Nano,
+		time.RFC3339,
+		"2006-01-02 15:04:05.999999999-07:00",
+		"2006-01-02 15:04:05.999999999",
+		"2006-01-02 15:04:05",
+	} {
+		if parsed, err := time.Parse(layout, raw); err == nil {
+			return parsed
+		}
+	}
+
+	return time.Time{}
 }

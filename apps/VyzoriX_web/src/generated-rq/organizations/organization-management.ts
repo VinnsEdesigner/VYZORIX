@@ -33,6 +33,10 @@ import type {
   MessageResult,
   Organization,
   OrganizationListResult,
+  OrganizationPolicyResult,
+  OrganizationPolicyUpdateRequest,
+  OrganizationPreferencesResult,
+  OrganizationPreferencesUpdateRequest,
   OrganizationSettingsResult,
   ThresholdUpdateRequest,
   ThresholdsResult,
@@ -532,6 +536,272 @@ export const usePatchOrganizationsId = <TError = ErrorResponse,
       const backupQueryClient = useQueryClient();
       return useMutation(getPatchOrganizationsIdMutationOptions(queryClient ?? backupQueryClient, options), queryClient);
     }
+    export const getPostOrganizationsIdPauseUrl = (id: string,) => {
+
+
+
+
+  return `/organizations/${id}/pause`
+}
+
+/**
+ * Pauses an organization. Its members keep their membership but every org-scoped route refuses them until it is resumed, and the organization is no longer offered for selection. Requires super_admin.
+ * @summary Pause organization
+ */
+export const postOrganizationsIdPause = async (id: string, options?: Parameters<typeof customAxios>[1]): Promise<Organization> => {
+
+  return customAxios<Organization>(getPostOrganizationsIdPauseUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getPostOrganizationsIdPauseMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(queryClient: QueryClient, options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postOrganizationsIdPause>>, TError,{id: string}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
+): UseMutationOptions<Awaited<ReturnType<typeof postOrganizationsIdPause>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['postOrganizationsIdPause'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postOrganizationsIdPause>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  postOrganizationsIdPause(id,requestOptions)
+        }
+
+  const onSuccess = (data: Awaited<ReturnType<typeof postOrganizationsIdPause>>, variables: {id: string}, onMutateResult: TContext, context: MutationFunctionContext) => {
+        if (!options?.skipInvalidation) {
+        queryClient.invalidateQueries({ queryKey: getGetOrganizationsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthAdminUsersQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthAdminUsersStatsQueryKey() });
+        }
+        mutationOptions?.onSuccess?.(data, variables, onMutateResult, context);
+      };
+
+
+
+
+  return  { ...mutationOptions, mutationFn, onSuccess }}
+
+    export type PostOrganizationsIdPauseMutationResult = NonNullable<Awaited<ReturnType<typeof postOrganizationsIdPause>>>
+
+    export type PostOrganizationsIdPauseMutationError = ErrorResponse
+
+    /**
+ * @summary Pause organization
+ */
+export const usePostOrganizationsIdPause = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postOrganizationsIdPause>>, TError,{id: string}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postOrganizationsIdPause>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      const backupQueryClient = useQueryClient();
+      return useMutation(getPostOrganizationsIdPauseMutationOptions(queryClient ?? backupQueryClient, options), queryClient);
+    }
+    export const getGetOrganizationsIdPolicyUrl = (id: string,) => {
+
+
+
+
+  return `/organizations/${id}/policy`
+}
+
+/**
+ * Returns the organisation's explicit policy values plus the default for every known key. Readable by any member: a person is entitled to know the rules that apply to them.
+ * @summary Get organization policy
+ */
+export const getOrganizationsIdPolicy = async (id: string, options?: Parameters<typeof customAxios>[1]): Promise<OrganizationPolicyResult> => {
+
+  return customAxios<OrganizationPolicyResult>(getGetOrganizationsIdPolicyUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOrganizationsIdPolicyQueryKey = (id: string,) =>
+    organizationScopedQueryKey({ id }, { url: `/organizations/${id}/policy` });
+
+
+export const useGetOrganizationsIdPolicyQueryOptions = <TData = Awaited<ReturnType<typeof getOrganizationsIdPolicy>>, TError = ErrorResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrganizationsIdPolicy>>, TError, TData>>, request?: SecondParameter<typeof customAxios>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  organizationScopedQueryKey({ id }, { url: `/organizations/${id}/policy`, queryOptions });
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOrganizationsIdPolicy>>> = ({ signal }) => getOrganizationsIdPolicy(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOrganizationsIdPolicy>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetOrganizationsIdPolicyQueryResult = NonNullable<Awaited<ReturnType<typeof getOrganizationsIdPolicy>>>
+export type GetOrganizationsIdPolicyQueryError = ErrorResponse
+
+
+export function useGetOrganizationsIdPolicy<TData = Awaited<ReturnType<typeof getOrganizationsIdPolicy>>, TError = ErrorResponse>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrganizationsIdPolicy>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOrganizationsIdPolicy>>,
+          TError,
+          Awaited<ReturnType<typeof getOrganizationsIdPolicy>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetOrganizationsIdPolicy<TData = Awaited<ReturnType<typeof getOrganizationsIdPolicy>>, TError = ErrorResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrganizationsIdPolicy>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOrganizationsIdPolicy>>,
+          TError,
+          Awaited<ReturnType<typeof getOrganizationsIdPolicy>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetOrganizationsIdPolicy<TData = Awaited<ReturnType<typeof getOrganizationsIdPolicy>>, TError = ErrorResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrganizationsIdPolicy>>, TError, TData>>, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get organization policy
+ */
+
+export function useGetOrganizationsIdPolicy<TData = Awaited<ReturnType<typeof getOrganizationsIdPolicy>>, TError = ErrorResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrganizationsIdPolicy>>, TError, TData>>, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = useGetOrganizationsIdPolicyQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+/**
+ * @summary Get organization policy
+ */
+export const invalidateGetOrganizationsIdPolicy = async (
+ queryClient: QueryClient, id: string, options?: InvalidateOptions
+  ): Promise<QueryClient> => {
+
+  await queryClient.invalidateQueries({ queryKey: organizationScopedQueryKey({ id }, { url: `/organizations/${id}/policy` }) }, options);
+
+  return queryClient;
+}
+
+
+
+
+export const getPatchOrganizationsIdPolicyUrl = (id: string,) => {
+
+
+
+
+  return `/organizations/${id}/policy`
+}
+
+/**
+ * Upserts each key in a flat map. A null value clears the key, returning it to its default. Every key and value is validated against the policy schema; an unknown key or an out-of-range value is 400.
+ * @summary Update organization policy
+ */
+export const patchOrganizationsIdPolicy = async (id: string,
+    organizationPolicyUpdateRequest: OrganizationPolicyUpdateRequest, options?: Parameters<typeof customAxios>[1]): Promise<OrganizationPolicyResult> => {
+
+    const getHeaders = (h?: HeadersInit | Headers): Record<string, string> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return customAxios<OrganizationPolicyResult>(getPatchOrganizationsIdPolicyUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(organizationPolicyUpdateRequest)
+  }
+);}
+
+
+
+
+
+export const getPatchOrganizationsIdPolicyMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof patchOrganizationsIdPolicy>>, TError,{id: string;data: OrganizationPolicyUpdateRequest}, TContext>, request?: SecondParameter<typeof customAxios>}
+): UseMutationOptions<Awaited<ReturnType<typeof patchOrganizationsIdPolicy>>, TError,{id: string;data: OrganizationPolicyUpdateRequest}, TContext> => {
+
+const mutationKey = ['patchOrganizationsIdPolicy'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof patchOrganizationsIdPolicy>>, {id: string;data: OrganizationPolicyUpdateRequest}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  patchOrganizationsIdPolicy(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PatchOrganizationsIdPolicyMutationResult = NonNullable<Awaited<ReturnType<typeof patchOrganizationsIdPolicy>>>
+    export type PatchOrganizationsIdPolicyMutationBody = OrganizationPolicyUpdateRequest
+    export type PatchOrganizationsIdPolicyMutationError = ErrorResponse
+
+    /**
+ * @summary Update organization policy
+ */
+export const usePatchOrganizationsIdPolicy = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof patchOrganizationsIdPolicy>>, TError,{id: string;data: OrganizationPolicyUpdateRequest}, TContext>, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof patchOrganizationsIdPolicy>>,
+        TError,
+        {id: string;data: OrganizationPolicyUpdateRequest},
+        TContext
+      > => {
+      return useMutation(getPatchOrganizationsIdPolicyMutationOptions(options), queryClient);
+    }
     export const getGetOrganizationsIdPreferencesUrl = (id: string,) => {
 
 
@@ -541,12 +811,12 @@ export const usePatchOrganizationsId = <TError = ErrorResponse,
 }
 
 /**
- * Returns the organisation's inheritable preference defaults. Readable by any member (they inherit these), unlike the full settings which are admin-only.
+ * Returns the organisation's explicit preference values as a flat map — only what it has set, never system defaults. Readable by any member (they inherit these), unlike the full settings which are admin-only.
  * @summary Get organization preference defaults
  */
-export const getOrganizationsIdPreferences = async (id: string, options?: Parameters<typeof customAxios>[1]): Promise<OrganizationSettingsResult> => {
+export const getOrganizationsIdPreferences = async (id: string, options?: Parameters<typeof customAxios>[1]): Promise<OrganizationPreferencesResult> => {
 
-  return customAxios<OrganizationSettingsResult>(getGetOrganizationsIdPreferencesUrl(id),
+  return customAxios<OrganizationPreferencesResult>(getGetOrganizationsIdPreferencesUrl(id),
   {
     ...options,
     method: 'GET'
@@ -641,7 +911,164 @@ export const invalidateGetOrganizationsIdPreferences = async (
 
 
 
-export const getGetOrganizationsIdSettingsUrl = (id: string,) => {
+export const getPatchOrganizationsIdPreferencesUrl = (id: string,) => {
+
+
+
+
+  return `/organizations/${id}/preferences`
+}
+
+/**
+ * Upserts each key in a flat map. A null or empty-string value clears the option so the next tier applies. Every key is validated against the same schema the user-preference endpoint uses; an unknown key is 400.
+ * @summary Update organization preference defaults
+ */
+export const patchOrganizationsIdPreferences = async (id: string,
+    organizationPreferencesUpdateRequest: OrganizationPreferencesUpdateRequest, options?: Parameters<typeof customAxios>[1]): Promise<OrganizationPreferencesResult> => {
+
+    const getHeaders = (h?: HeadersInit | Headers): Record<string, string> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return customAxios<OrganizationPreferencesResult>(getPatchOrganizationsIdPreferencesUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(organizationPreferencesUpdateRequest)
+  }
+);}
+
+
+
+
+
+export const getPatchOrganizationsIdPreferencesMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof patchOrganizationsIdPreferences>>, TError,{id: string;data: OrganizationPreferencesUpdateRequest}, TContext>, request?: SecondParameter<typeof customAxios>}
+): UseMutationOptions<Awaited<ReturnType<typeof patchOrganizationsIdPreferences>>, TError,{id: string;data: OrganizationPreferencesUpdateRequest}, TContext> => {
+
+const mutationKey = ['patchOrganizationsIdPreferences'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof patchOrganizationsIdPreferences>>, {id: string;data: OrganizationPreferencesUpdateRequest}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  patchOrganizationsIdPreferences(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PatchOrganizationsIdPreferencesMutationResult = NonNullable<Awaited<ReturnType<typeof patchOrganizationsIdPreferences>>>
+    export type PatchOrganizationsIdPreferencesMutationBody = OrganizationPreferencesUpdateRequest
+    export type PatchOrganizationsIdPreferencesMutationError = ErrorResponse
+
+    /**
+ * @summary Update organization preference defaults
+ */
+export const usePatchOrganizationsIdPreferences = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof patchOrganizationsIdPreferences>>, TError,{id: string;data: OrganizationPreferencesUpdateRequest}, TContext>, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof patchOrganizationsIdPreferences>>,
+        TError,
+        {id: string;data: OrganizationPreferencesUpdateRequest},
+        TContext
+      > => {
+      return useMutation(getPatchOrganizationsIdPreferencesMutationOptions(options), queryClient);
+    }
+    export const getPostOrganizationsIdResumeUrl = (id: string,) => {
+
+
+
+
+  return `/organizations/${id}/resume`
+}
+
+/**
+ * Resumes a paused organization, restoring access for its members. Requires super_admin.
+ * @summary Resume organization
+ */
+export const postOrganizationsIdResume = async (id: string, options?: Parameters<typeof customAxios>[1]): Promise<Organization> => {
+
+  return customAxios<Organization>(getPostOrganizationsIdResumeUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getPostOrganizationsIdResumeMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(queryClient: QueryClient, options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postOrganizationsIdResume>>, TError,{id: string}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
+): UseMutationOptions<Awaited<ReturnType<typeof postOrganizationsIdResume>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['postOrganizationsIdResume'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postOrganizationsIdResume>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  postOrganizationsIdResume(id,requestOptions)
+        }
+
+  const onSuccess = (data: Awaited<ReturnType<typeof postOrganizationsIdResume>>, variables: {id: string}, onMutateResult: TContext, context: MutationFunctionContext) => {
+        if (!options?.skipInvalidation) {
+        queryClient.invalidateQueries({ queryKey: getGetOrganizationsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthAdminUsersQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthAdminUsersStatsQueryKey() });
+        }
+        mutationOptions?.onSuccess?.(data, variables, onMutateResult, context);
+      };
+
+
+
+
+  return  { ...mutationOptions, mutationFn, onSuccess }}
+
+    export type PostOrganizationsIdResumeMutationResult = NonNullable<Awaited<ReturnType<typeof postOrganizationsIdResume>>>
+
+    export type PostOrganizationsIdResumeMutationError = ErrorResponse
+
+    /**
+ * @summary Resume organization
+ */
+export const usePostOrganizationsIdResume = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postOrganizationsIdResume>>, TError,{id: string}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postOrganizationsIdResume>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      const backupQueryClient = useQueryClient();
+      return useMutation(getPostOrganizationsIdResumeMutationOptions(queryClient ?? backupQueryClient, options), queryClient);
+    }
+    export const getGetOrganizationsIdSettingsUrl = (id: string,) => {
 
 
 

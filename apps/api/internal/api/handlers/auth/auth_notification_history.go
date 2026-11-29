@@ -18,6 +18,17 @@ const (
 	historyMaxLimit     = 100
 )
 
+// deviceEventTypes are the events the Device notifications page owns. They are excluded
+// from the history feed so a device coming online is not reported in two places: the two
+// pages answer different questions, and a duplicate is a page nobody trusts. The device
+// page covers these on every channel, so nothing is lost by hiding them here.
+var deviceEventTypes = []string{
+	"device_online",
+	"device_offline",
+	"registration_request",
+	"command_failed",
+}
+
 // NotificationHistoryHandler serves a user's own notification audit trail.
 type NotificationHistoryHandler struct {
 	repo      *infranotification.Repository
@@ -43,8 +54,8 @@ func NewNotificationHistoryHandler(repo *infranotification.Repository, userRepo 
 // @Failure      401  {object}  openapi.ErrorResponse  "not authenticated"
 // @Router       /auth/me/notifications/history [get]
 func (h *NotificationHistoryHandler) List(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
@@ -64,23 +75,23 @@ func (h *NotificationHistoryHandler) List(c *gin.Context) {
 		success = &value
 	}
 
-	entries, err := h.repo.ListByUser(c.Request.Context(), op.ID, channel, success, limit, offset)
+	entries, err := h.repo.ListByUser(c.Request.Context(), user.ID, channel, success, deviceEventTypes, limit, offset)
 	if err != nil {
 		h.presenter.InternalError(c, "failed to load notification history")
 		return
 	}
-	total, err := h.repo.CountByUser(c.Request.Context(), op.ID, channel, success)
+	total, err := h.repo.CountByUser(c.Request.Context(), user.ID, channel, success, deviceEventTypes)
 	if err != nil {
 		h.presenter.InternalError(c, "failed to count notification history")
 		return
 	}
 
-	readAt, err := h.userRepo.GetNotificationsReadAt(c.Request.Context(), op.ID)
+	readAt, err := h.userRepo.GetNotificationsReadAt(c.Request.Context(), user.ID)
 	if err != nil {
 		h.presenter.InternalError(c, "failed to load notification read state")
 		return
 	}
-	unread, err := h.repo.CountByUserSince(c.Request.Context(), op.ID, readAt)
+	unread, err := h.repo.CountByUserSince(c.Request.Context(), user.ID, readAt)
 	if err != nil {
 		h.presenter.InternalError(c, "failed to count unread notifications")
 		return
@@ -117,13 +128,13 @@ func (h *NotificationHistoryHandler) List(c *gin.Context) {
 // @Failure      401  {object}  openapi.ErrorResponse  "not authenticated"
 // @Router       /auth/me/notifications/history/read [post]
 func (h *NotificationHistoryHandler) MarkRead(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
 
-	if err := h.userRepo.SetNotificationsReadAt(c.Request.Context(), op.ID, time.Now().UnixMilli()); err != nil {
+	if err := h.userRepo.SetNotificationsReadAt(c.Request.Context(), user.ID, time.Now().UnixMilli()); err != nil {
 		h.presenter.InternalError(c, "failed to mark notifications read")
 		return
 	}
@@ -149,4 +160,51 @@ func clampInt(value string, fallback, low, high int) int {
 	}
 
 	return parsed
+}
+
+// ListDeviceEvents handles GET /v1/auth/me/notifications/devices.
+// @Summary      List device notifications
+// @Description  Returns the current user's device-lifecycle notifications on every channel. These are excluded from the general history so a device event is reported in exactly one place; this is that place.
+// @Tags         notifications
+// @Produce      json
+// @Param        limit   query int false "page size (max 100)"
+// @Param        offset  query int false "page offset"
+// @Success      200  {object}  openapi.NotificationHistoryResult  "device notifications"
+// @Failure      401  {object}  openapi.ErrorResponse  "not authenticated"
+// @Router       /auth/me/notifications/devices [get]
+func (h *NotificationHistoryHandler) ListDeviceEvents(c *gin.Context) {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
+		h.presenter.Unauthorized(c, "authentication required")
+		return
+	}
+
+	limit := clampInt(c.Query("limit"), historyDefaultLimit, 1, historyMaxLimit)
+	offset := clampInt(c.Query("offset"), 0, 0, 1<<30)
+
+	entries, err := h.repo.ListForUserByEventTypes(c.Request.Context(), user.ID, deviceEventTypes, limit, offset)
+	if err != nil {
+		h.presenter.InternalError(c, "failed to load device notifications")
+		return
+	}
+
+	result := openapi.NotificationHistoryResult{
+		Entries: make([]openapi.NotificationHistoryEntry, 0, len(entries)),
+		Total:   len(entries),
+		Limit:   limit,
+		Offset:  offset,
+	}
+	for _, entry := range entries {
+		result.Entries = append(result.Entries, openapi.NotificationHistoryEntry{
+			ID:        entry.ID,
+			EventType: entry.EventType,
+			Channel:   entry.Channel,
+			DeviceID:  entry.DeviceID,
+			ErrorMsg:  entry.ErrorMsg,
+			SentAt:    entry.SentAt.UnixMilli(),
+			Success:   entry.Success,
+		})
+	}
+
+	h.presenter.OK(c, result)
 }

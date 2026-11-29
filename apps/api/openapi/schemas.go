@@ -946,6 +946,10 @@ type MessageResult struct {
 	Message string `json:"message"`
 }
 
+type MemberActionRequest struct {
+	Reason string `json:"reason,omitempty"`
+}
+
 type MeResult struct {
 	AvatarURL            string             `json:"avatar_url,omitempty"`
 	Email                string             `json:"email"`
@@ -1279,10 +1283,37 @@ type ThresholdsResult struct {
 	Thresholds *UserThresholds `json:"thresholds,omitempty"`
 }
 
+type PreferenceValue struct {
+	Source   string `json:"source"`
+	Value    any    `json:"value"`
+	Enforced bool   `json:"enforced,omitempty"`
+}
+
 type PreferencesResult struct {
-	Preferences map[string]any    `json:"preferences"`
-	Resolved    map[string]string `json:"resolved,omitempty"`
-	Theme       string            `json:"theme"`
+	Preferences map[string]any             `json:"preferences"`
+	Resolved    map[string]string          `json:"resolved,omitempty"`
+	Sources     map[string]PreferenceValue `json:"sources,omitempty"`
+	Theme       string                     `json:"theme"`
+}
+
+type OrganizationPreferencesResult struct {
+	Preferences map[string]any `json:"preferences"`
+	Enforced    []string       `json:"enforced"`
+}
+
+type OrganizationPreferencesUpdateRequest struct {
+	Preferences    map[string]any `json:"preferences"`
+	EnforcedKeys   []string       `json:"enforcedKeys,omitempty"`
+	UnenforcedKeys []string       `json:"unenforcedKeys,omitempty"`
+}
+
+type OrganizationPolicyResult struct {
+	Defaults map[string]any `json:"defaults"`
+	Policy   map[string]any `json:"policy"`
+}
+
+type OrganizationPolicyUpdateRequest struct {
+	Policy map[string]any `json:"policy"`
 }
 
 type WebhookTestResult struct {
@@ -1332,6 +1363,7 @@ type Organization struct {
 	CreatedBy   string `json:"created_by"`
 	Description string `json:"description,omitempty"`
 	ID          string `json:"id"`
+	Lifecycle   string `json:"lifecycle"`
 	Name        string `json:"name"`
 	UpdatedAt   *int64 `json:"updated_at,omitempty"`
 	CreatedAt   int64  `json:"created_at"`
@@ -1376,6 +1408,29 @@ type UpdateOrganizationSettingsRequest struct {
 	Timezone             string          `json:"timezone,omitempty"`
 	WeekStart            string          `json:"weekStart,omitempty"`
 	AlertCooldownMinutes int             `json:"alertCooldownMinutes,omitempty"`
+}
+
+type UpdateInstanceRoleRequest struct {
+	Role string `json:"role"`
+}
+
+type InstanceUser struct {
+	Email        string `json:"email"`
+	ID           string `json:"id"`
+	InstanceRole string `json:"instance_role"`
+	Name         string `json:"name"`
+	Disabled     bool   `json:"disabled"`
+}
+
+type InstanceUserListResult struct {
+	Users []InstanceUser `json:"users"`
+}
+
+type GrantInstanceRoleRequest struct {
+	Reason     string `json:"reason,omitempty"`
+	Role       string `json:"role"`
+	UserID     string `json:"user_id"`
+	TtlMinutes int    `json:"ttl_minutes,omitempty"`
 }
 
 type UpdateOrganizationRequest struct {

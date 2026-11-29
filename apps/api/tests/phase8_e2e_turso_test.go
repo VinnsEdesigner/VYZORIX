@@ -285,7 +285,7 @@ func (s *phase8State) insertVerifiedUser(t *testing.T) string {
 
 	// Insert the verified user.
 	s.execSQL(t, fmt.Sprintf(
-		`INSERT INTO users (id, email, name, password_hash, role, mfa_enabled, email_verified, created_at, updated_at) VALUES ('%s', '%s', '%s', '%s', 'operator', 0, 1, %d, %d)`,
+		`INSERT INTO users (id, email, name, password_hash, mfa_enabled, email_verified, created_at, updated_at) VALUES ('%s', '%s', '%s', '%s', 0, 1, %d, %d)`,
 		userID, phase8TestEmail, phase8TestName, hash, nowMs, nowMs))
 
 	s.userID = userID

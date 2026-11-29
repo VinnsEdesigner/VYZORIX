@@ -536,7 +536,7 @@ func (r *Resolver) RemoveMember(p graphql.ResolveParams) (interface{}, error) {
 		return nil, r.Presenter.ForbiddenError("insufficient permissions to remove members")
 	}
 
-	err = r.MemberService.RemoveMember(ctx, orgID, memberID, op.ID)
+	err = r.MemberService.RemoveMember(ctx, orgID, memberID, op.ID, "")
 	if err != nil {
 		return nil, r.Presenter.InternalError("failed to remove member")
 	}
@@ -971,7 +971,7 @@ func (r *Resolver) SuspendMember(p graphql.ResolveParams) (interface{}, error) {
 		return nil, r.Presenter.ForbiddenError("insufficient permissions to suspend member")
 	}
 
-	err = r.MemberService.SuspendMember(ctx, orgID, memberID, op.ID)
+	err = r.MemberService.SuspendMember(ctx, orgID, memberID, op.ID, "")
 	if err != nil {
 		if err == orgdomain.ErrMemberNotFound {
 			return nil, r.Presenter.NotFoundError("member not found")
@@ -1027,7 +1027,7 @@ func (r *Resolver) ReinstateMember(p graphql.ResolveParams) (interface{}, error)
 		return nil, r.Presenter.ForbiddenError("insufficient permissions to reinstate member")
 	}
 
-	err = r.MemberService.ReinstateMember(ctx, orgID, memberID, op.ID)
+	err = r.MemberService.ReinstateMember(ctx, orgID, memberID, op.ID, "")
 	if err != nil {
 		if err == orgdomain.ErrMemberNotFound {
 			return nil, r.Presenter.NotFoundError("member not found")

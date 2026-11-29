@@ -9,6 +9,7 @@ import (
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/client"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/keys"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/audit"
+	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/user"
 	cryptohmac "github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/crypto"
 	infraauth "github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/security"
 
@@ -18,6 +19,7 @@ import (
 // MiddlewareConfig contains all dependencies needed by middleware factory.
 type MiddlewareConfig struct {
 	APIKeyService    *keys.APIKeyService
+	UserRepo         user.Repository
 	SessionManager   *infraauth.SessionManager
 	AuthService      *auth.AuthService
 	ClientService    *client.Service
@@ -91,6 +93,11 @@ func WireMiddleware(cfg MiddlewareConfig) *MiddlewareSet {
 	// Wire API key middleware if service is available.
 	if cfg.APIKeyService != nil && cfg.AuditLogger != nil {
 		ms.TenantAPIKeyAuth = middleware.NewTenantAPIKeyAuth(cfg.APIKeyService, cfg.AuditLogger)
+		if cfg.UserRepo != nil {
+			// An instance-scoped guard reads the caller's stored role, so the real account
+			// must be loaded rather than a bare id.
+			ms.TenantAPIKeyAuth.WithUserLookup(cfg.UserRepo)
+		}
 		ms.APIKeyRateLimiter = middleware.NewInMemoryRateLimiter(100, time.Minute)
 	}
 

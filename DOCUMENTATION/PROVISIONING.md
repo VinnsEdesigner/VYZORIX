@@ -1,15 +1,27 @@
-# Provisioning
+# Provisioning — the boot seed
 
-Provisioning lets you declare what a server should contain in a single file, and
-have the server create it at boot. Organizations, users, groups, API keys,
-permission grants, contact points, alert rules, service accounts, annotations —
-all of it, from one YAML or JSON document.
-
-It's how you go from "a fresh database" to "a working install" without clicking
-through the dashboard. Point `PROVISIONING_FILE` at a file and restart; the
-server reads it once and creates what's missing.
+> **This is not the feature that installs applications into device containers.** That is GitOps
+> provisioning, documented in `documents/PROVISIONING.md`. This document covers the *boot seed*:
+> the one file the server reads at startup to create an instance's organisations, users, keys, and
+> alerting.
+>
+> **Applies to:** Self-hosters who want a fresh deployment to come up already configured.
 
 ---
+
+## What this is
+
+The boot seed lets you declare what an *instance* should contain in a single file, and have
+the server create it at boot. Organizations, users, groups, API keys, permission grants,
+contact points, alert rules, service accounts, annotations — all of it, from one YAML or JSON
+document.
+
+It is how you go from "a fresh database" to "a working install" without clicking through the
+dashboard. Point `PROVISIONING_FILE` at a file and restart; the server reads it once and creates
+what's missing.
+
+It provisions the **instance** — an organisation, a user, a key. It does not install applications
+into a device's container; that is the GitOps feature, and the two coexist.
 
 ## How it runs
 

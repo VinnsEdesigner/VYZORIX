@@ -1,21 +1,13 @@
-/**
- * vyzorix-proxy-test.cjs
- *
- * Self-contained test suite for the Vyzorix proxy server.
- * Tests signing logic, session store, auth interception, config routing, and
- * end-to-end request proxying (if the Go API is running).
- *
- * Run with: node vyzorix-proxy-test.cjs
- *
- * If the Go API is running on localhost:3000, integration tests run too.
- * Otherwise, only unit tests run.
- */
-
 'use strict';
 
 const http = require('node:http');
 const crypto = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const { URL } = require('node:url');
+
+var proxyServer = require('./vyzorix-proxy-server.cjs');
 
 var signing = require('./vyzorix-proxy-signing.cjs');
 var sessionStore = require('./vyzorix-proxy-session-store.cjs');
@@ -84,10 +76,6 @@ function section(title) {
   console.log('\n' + logger.pc.cyan(logger.pc.bold('  ▸ ' + title)));
 }
 
-// ═══════════════════════════════════════════════════════════════
-//  Signing Tests
-// ═══════════════════════════════════════════════════════════════
-
 section('Signing Logic');
 
 test('signRequest returns three X-Vyzorix-* headers', function () {
@@ -110,7 +98,7 @@ test('signRequest nonce is 32 hex chars', function () {
 });
 
 test('computeSignature matches Go server canonical format', function () {
-  // Verify the canonical string format: METHOD\nPATH\nNONCE\nTIMESTAMP\n + BODY
+
   var method = 'POST';
   var path = '/v1/organizations';
   var nonce = 'abc123nonce';
@@ -120,7 +108,6 @@ test('computeSignature matches Go server canonical format', function () {
 
   var sig = computeSignature(method, path, nonce, timestamp, body, key);
 
-  // Manually compute expected signature using the same canonical format.
   var crypto = require('node:crypto');
   var canonical = 'POST\n/v1/organizations\nabc123nonce\n1700000000000\n';
   var hmac = crypto.createHmac('sha512', key);
@@ -134,7 +121,7 @@ test('computeSignature matches Go server canonical format', function () {
 test('signRequest is deterministic for same inputs', function () {
   var h1 = signRequest('POST', '/v1/test', Buffer.from('body'), 'key');
   var h2 = signRequest('POST', '/v1/test', Buffer.from('body'), 'key');
-  // Nonce and timestamp differ (random/time-based), but signature format is same.
+
   assert(h1['X-Vyzorix-Signature'] !== h2['X-Vyzorix-Signature'], 'Signatures differ due to nonce/timestamp');
 });
 
@@ -157,10 +144,10 @@ test('deriveAPIKeySigningSecret produces 128 hex chars (full SHA-512)', function
 });
 
 test('deriveAPIKeySigningSecret matches Go server hex(sha512(fullKey))', function () {
-  // Cross-checked against Go: crypto/sha512.Sum512 → hex.EncodeToString
+
   var apiKey = 'vxyz_testkey';
   var secret = deriveAPIKeySigningSecret(apiKey);
-  // Deterministic: same input → same output
+
   var secret2 = deriveAPIKeySigningSecret(apiKey);
   assertEqual(secret, secret2, 'Derivation is deterministic');
   assert(secret.length === 128, 'Full SHA-512 hex length (128 chars)');
@@ -170,10 +157,6 @@ test('deriveAPIKeySigningSecret works for any string (no format requirement)', f
   var secret = deriveAPIKeySigningSecret('short-key');
   assert(/^[0-9a-f]{128}$/.test(secret), 'Any string produces 128 hex chars');
 });
-
-// ═══════════════════════════════════════════════════════════════
-//  Session Store Tests
-// ═══════════════════════════════════════════════════════════════
 
 section('Session Store');
 
@@ -237,10 +220,6 @@ test('destroySession removes session', function () {
   var sess2 = getSession(cookie);
   assertEqual(sess2, null, 'Session destroyed');
 });
-
-// ═══════════════════════════════════════════════════════════════
-//  Auth Interceptor Tests
-// ═══════════════════════════════════════════════════════════════
 
 section('Auth Interceptor');
 
@@ -335,8 +314,6 @@ test('a defunct session can never be resumed', function () {
 
   assertEqual(getSession(cookie), null, 'getSession refuses a defunct record');
 
-  // The cookie is still in the browser until the Set-Cookie clears it, so a
-  // request that arrives first must not resurrect the session.
   var resumed = getOrCreateSession(cookie);
   assertEqual(resumed.id !== sess.id, true, 'getOrCreateSession issues a new session');
   assertEqual(resumed.defunctAt, null, 'the new session is live');
@@ -362,7 +339,6 @@ test('a defunct record survives persistence and stays unusable after reload', fu
   destroySession(cookie);
   sessionStore.flushSessions();
 
-  // The record is on disk for audit...
   var raw = require('node:fs').readFileSync(cfg.config.sessionFile, 'utf8');
   var onDisk = JSON.parse(raw).filter(function (r) { return r.id === sess.id; });
   assertEqual(onDisk.length, 1, 'defunct record is persisted');
@@ -370,14 +346,12 @@ test('a defunct record survives persistence and stays unusable after reload', fu
   assertEqual(onDisk[0].signingKey, null, 'persisted record carries no signing key');
   assertEqual(onDisk[0].apiSessionCookie, null, 'persisted record carries no API cookie');
 
-  // ...and it cannot come back to life on the next load.
   sessionStore.loadSessions();
   assertEqual(getSession(cookie), null, 'a reloaded defunct record is still refused');
 });
 
 test('interceptAuthResponse does not strip credentials on logout', function () {
-  // Stripping is destroySession's job, invoked by the caller once the upstream
-  // logout succeeds. Two owners for one invariant is how the record survived.
+
   var sess = getOrCreateSession(undefined);
   sess.signingKey = 'some-key';
   sess.accessToken = 'some-token';
@@ -415,10 +389,6 @@ test('interceptAuthResponse captures Go session cookie from Set-Cookie', functio
   assertEqual(sess.apiSessionCookie, 'go-session-id-abc', 'Go session cookie captured');
 });
 
-// ═══════════════════════════════════════════════════════════════
-//  Config / Routing Tests
-// ═══════════════════════════════════════════════════════════════
-
 section('Config & Routing');
 
 test('shouldProxyToApi identifies REST API paths', function () {
@@ -440,6 +410,192 @@ test('shouldProxyToApi rejects non-API paths', function () {
   assert(!shouldProxyToApi('/index.html'), 'index.html is not API path');
   assert(!shouldProxyToApi('/assets/main.js'), '/assets/main.js is not API path');
   assert(!shouldProxyToApi('/dashboard'), '/dashboard is not API path');
+});
+
+section('Document Routing (SSR vs static)');
+
+var routeStaticDir = path.join(os.tmpdir(), 'vyz-proxy-route-' + process.pid);
+
+function fakeReq(accept, method) {
+  return { method: method || 'GET', headers: accept === null ? {} : { accept: accept } };
+}
+
+function withStaticDir(dir, fn) {
+  var originalWebAppDir = process.env.WEB_APP_DIR;
+  var originalStatic = cfg.config.webStaticDir;
+
+  if (dir === null) {
+    delete process.env.WEB_APP_DIR;
+  } else {
+    process.env.WEB_APP_DIR = dir;
+  }
+
+  cfg.config.webStaticDir = dir === null ? originalStatic : path.join(dir, 'dist', 'client');
+
+  try {
+    fn();
+  } finally {
+    cfg.config.webStaticDir = originalStatic;
+
+    if (originalWebAppDir === undefined) delete process.env.WEB_APP_DIR;
+    else process.env.WEB_APP_DIR = originalWebAppDir;
+  }
+}
+
+function withSsrReady(ready, fn) {
+  var ssr = require('./vyzorix-proxy-ssr.cjs');
+  var original = ssr.isReady;
+  ssr.isReady = function () {
+    return ready;
+  };
+
+  try {
+    fn();
+  } finally {
+    ssr.isReady = original;
+  }
+}
+
+function withSite(fn) {
+  fs.rmSync(routeStaticDir, { recursive: true, force: true });
+
+  var clientDir = path.join(routeStaticDir, 'dist', 'client');
+  fs.mkdirSync(path.join(clientDir, 'assets'), { recursive: true });
+  fs.mkdirSync(path.join(clientDir, 'docs'), { recursive: true });
+
+  fs.writeFileSync(path.join(clientDir, 'sw.js'), 'self.addEventListener("install",()=>{});');
+  fs.writeFileSync(path.join(clientDir, 'assets', 'index-abc123.js'), 'console.log(1);');
+  fs.writeFileSync(path.join(clientDir, 'docs', 'index.html'), '<h1>static docs</h1>');
+
+  try {
+    withStaticDir(routeStaticDir, fn);
+  } finally {
+    fs.rmSync(routeStaticDir, { recursive: true, force: true });
+  }
+}
+
+test('a navigation is rendered whatever exact Accept it sends', function () {
+  withSite(function () {
+    var accepts = [
+      'text/html',
+      'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      '*/*',
+      null,
+    ];
+
+    withSsrReady(true, function () {
+      for (var i = 0; i < accepts.length; i++) {
+        assert(
+          proxyServer.shouldRender('/', fakeReq(accepts[i])),
+          'GET / renders for Accept=' + JSON.stringify(accepts[i]),
+        );
+      }
+    });
+  });
+});
+
+test('nothing is rendered until the SSR entry has loaded', function () {
+  withSite(function () {
+    withSsrReady(false, function () {
+      assert(
+        !proxyServer.shouldRender('/', fakeReq('text/html')),
+        'falls back to static before SSR is ready',
+      );
+    });
+  });
+});
+
+test('a real file in dist/client is served statically, not rendered', function () {
+  withSite(function () {
+    withSsrReady(true, function () {
+      assert(!proxyServer.shouldRender('/sw.js', fakeReq('*/*')), 'sw.js is a file');
+      assert(
+        !proxyServer.shouldRender('/assets/index-abc123.js', fakeReq('text/html')),
+        'a hashed asset is a file',
+      );
+    });
+  });
+});
+
+test('a real directory with an index.html is served statically', function () {
+  withSite(function () {
+    withSsrReady(true, function () {
+      assert(!proxyServer.shouldRender('/docs', fakeReq('text/html')), 'docs/ has an index.html');
+      assert(!proxyServer.shouldRender('/docs/', fakeReq('text/html')), 'docs/ has an index.html');
+    });
+  });
+});
+
+test('capability routes use slugs, so they never look like files', function () {
+  withSite(function () {
+    withSsrReady(true, function () {
+      var slugs = ['/settings/capabilities/terminal', '/settings/capabilities/app-hosting'];
+
+      for (var i = 0; i < slugs.length; i++) {
+        assert(
+          proxyServer.shouldRender(slugs[i], fakeReq('text/html')),
+          'slug route renders: ' + slugs[i],
+        );
+      }
+    });
+  });
+});
+
+test('a path ending in an asset extension is served statically even when absent', function () {
+  withSite(function () {
+    withSsrReady(true, function () {
+      var assets = ['/main.js', '/app.css', '/logo.svg', '/font.woff2', '/data.json', '/app.wasm'];
+
+      for (var i = 0; i < assets.length; i++) {
+        assert(
+          !proxyServer.shouldRender(assets[i], fakeReq('*/*')),
+          'asset path is not rendered: ' + assets[i],
+        );
+      }
+    });
+  });
+});
+
+test('an unknown non-asset extension still falls through to the app', function () {
+  withSite(function () {
+    withSsrReady(true, function () {
+      assert(
+        proxyServer.shouldRender('/settings/capabilities/not-a-real-slug', fakeReq('text/html')),
+        'an unknown slug renders, and the app answers 404 itself',
+      );
+    });
+  });
+});
+
+test('an unknown route is rendered, so the app can answer 404 itself', function () {
+  withSite(function () {
+    withSsrReady(true, function () {
+      assert(proxyServer.shouldRender('/no/such/page', fakeReq('text/html')), 'unknown route renders');
+    });
+  });
+});
+
+test('a missing asset stays on the static path, as it always did', function () {
+  withSite(function () {
+    withSsrReady(true, function () {
+      assert(
+        !proxyServer.shouldRender('/assets/missing-xyz.js', fakeReq('*/*')),
+        'a missing .js is a static 404, not an SSR render',
+      );
+    });
+  });
+});
+
+test('a write method is never rendered, even with an html Accept', function () {
+  withSite(function () {
+    withSsrReady(true, function () {
+      assert(!proxyServer.shouldRender('/', fakeReq('text/html', 'POST')), 'POST is not rendered');
+      assert(
+        !proxyServer.shouldRender('/settings', fakeReq('text/html', 'DELETE')),
+        'DELETE is not rendered',
+      );
+    });
+  });
 });
 
 test('isAuthEndpoint identifies auth endpoints', function () {
@@ -501,10 +657,6 @@ test('isGraphQLPath identifies org-scoped GraphQL', function () {
   assert(!isGraphQLPath('/graphql'), '/graphql without org prefix is not GraphQL');
 });
 
-// ═══════════════════════════════════════════════════════════════
-//  Integration Tests (require Go API on localhost:3000)
-// ═══════════════════════════════════════════════════════════════
-
 async function checkGoApiRunning() {
   return new Promise(function (resolve) {
     var req = http.request(
@@ -529,23 +681,18 @@ async function runIntegrationTests() {
 
   section('Integration Tests (Go API running)');
 
-  // Start the proxy server on a test port.
   process.env.PROXY_PORT = '3099';
   var proxyPort = 3099;
 
-  // Re-require config to pick up the new port.
   delete require.cache[require.resolve('./vyzorix-proxy-config.cjs')];
   var cfgLocal = require('./vyzorix-proxy-config.cjs');
-  // Note: the proxy server process will read PROXY_PORT=3099 from env directly.
 
-  // Start proxy server in a child process.
   var { spawn } = require('node:child_process');
   var proxyProcess = spawn('node', ['vyzorix-proxy-server.cjs'], {
     env: Object.assign({}, process.env, { PROXY_PORT: '3099', PROXY_VERBOSE: 'false' }),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 
-  // Wait for proxy to be ready.
   await new Promise(function (resolve) {
     proxyProcess.stdout.on('data', function (data) {
       if (data.toString().includes('ready')) {
@@ -571,7 +718,6 @@ async function runIntegrationTests() {
     assert(res.status === 200 || res.status === 404, 'CSRF endpoint reachable');
   });
 
-  // Clean up.
   proxyProcess.kill('SIGTERM');
   await new Promise(function (resolve) { setTimeout(resolve, 1000); });
 }
@@ -605,13 +751,8 @@ function proxyFetch(port, path, method, body, headers) {
   });
 }
 
-// ═══════════════════════════════════════════════════════════════
-//  Document security headers (CSP)
-// ═══════════════════════════════════════════════════════════════
-
 test('document CSP permits WebAssembly compilation', function () {
-  // Without this the browser refuses to compile a wasm module, so the local
-  // database silently fails to start.
+
   assert(
     webServer.DOCUMENT_CSP.indexOf("'wasm-unsafe-eval'") !== -1,
     "document CSP must include 'wasm-unsafe-eval'"
@@ -653,10 +794,6 @@ test('wasm is served with the application/wasm MIME type', function () {
   );
 });
 
-// ═══════════════════════════════════════════════════════════════
-//  Inline script nonce (server-rendered documents)
-// ═══════════════════════════════════════════════════════════════
-
 test('cspWithNonce adds the nonce to script-src only', function () {
   var csp = webServer.cspWithNonce('abc123');
   assert(csp.indexOf("'nonce-abc123'") !== -1, 'nonce present');
@@ -664,15 +801,14 @@ test('cspWithNonce adds the nonce to script-src only', function () {
     csp.indexOf("script-src 'self' 'wasm-unsafe-eval' 'nonce-abc123'") !== -1,
     'nonce appended to script-src'
   );
-  // The nonce must not leak into other directives.
+
   assert(csp.indexOf("style-src 'self' 'unsafe-inline' 'nonce-") === -1, 'nonce not in style-src');
   assert(csp.indexOf("default-src 'self' 'nonce-") === -1, 'nonce not in default-src');
 });
 
 test('cspWithNonce keeps the policy strict', function () {
   var csp = webServer.cspWithNonce('abc123');
-  // A nonce is what lets us avoid 'unsafe-inline'; if it crept in, the nonce is
-  // doing nothing.
+
   assert(csp.indexOf("script-src 'self' 'wasm-unsafe-eval' 'unsafe-inline'") === -1, 'no unsafe-inline');
 });
 
@@ -703,22 +839,14 @@ test('injectScriptNonce leaves html with no scripts alone', function () {
   assertEqual(webServer.injectScriptNonce(html, 'n1'), html, 'unchanged');
 });
 
-// ═══════════════════════════════════════════════════════════════
-//  Run All Tests
-// ═══════════════════════════════════════════════════════════════
-
 async function runAll() {
   console.log('\n' + logger.pc.magenta(logger.pc.bold('  Vyzorix Proxy Server — Test Suite')));
   console.log('  ' + logger.pc.gray('═'.repeat(56)));
 
-  // Unit tests run synchronously above via test() calls.
-  // Wait for any async tests.
   await new Promise(function (resolve) { setTimeout(resolve, 100); });
 
-  // Integration tests.
   await runIntegrationTests();
 
-  // Summary.
   console.log('\n  ' + logger.pc.gray('═'.repeat(56)));
   var total = passed + failed;
   console.log(
@@ -737,10 +865,8 @@ async function runAll() {
   process.exit(failed > 0 ? 1 : 0);
 }
 
-// Export for individual testing + auto-run.
 module.exports = { runAll, test, asyncTest, assert, assertEqual };
 
-// Auto-run if executed directly.
 if (require.main === module) {
   runAll();
 }

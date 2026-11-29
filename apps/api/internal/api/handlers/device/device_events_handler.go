@@ -81,8 +81,8 @@ func (h *EventsHandler) GetEvents(c *gin.Context) {
 	ctx := c.Request.Context()
 
 	// Extract user for auth check.
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		_ = c.Error(apperrors.NewServerError(apperrors.CodeAuthTokenInvalid, "Operator context required"))
 		return
 	}
@@ -186,8 +186,8 @@ func (h *EventsHandler) GetEvents(c *gin.Context) {
 func (h *EventsHandler) GetEventsByType(c *gin.Context) {
 	ctx := c.Request.Context()
 
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		_ = c.Error(apperrors.NewServerError(apperrors.CodeAuthTokenInvalid, "Operator context required"))
 		return
 	}
@@ -244,8 +244,8 @@ func (h *EventsHandler) GetEventsByType(c *gin.Context) {
 func (h *EventsHandler) GetRecentEvents(c *gin.Context) {
 	ctx := c.Request.Context()
 
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		_ = c.Error(apperrors.NewServerError(apperrors.CodeAuthTokenInvalid, "Operator context required"))
 		return
 	}
@@ -287,8 +287,8 @@ func (h *EventsHandler) GetRecentEvents(c *gin.Context) {
 func (h *EventsHandler) GetEventByID(c *gin.Context) {
 	ctx := c.Request.Context()
 
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		_ = c.Error(apperrors.NewServerError(apperrors.CodeAuthTokenInvalid, "Operator context required"))
 		return
 	}

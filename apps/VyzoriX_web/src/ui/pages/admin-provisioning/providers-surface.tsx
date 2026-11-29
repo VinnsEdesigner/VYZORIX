@@ -44,7 +44,7 @@ export function ProvidersSurface({ canWrite }: { canWrite: boolean }) {
                   size="sm"
                   icon={installable ? 'plus' : 'lock'}
                   disabled={!installable}
-                  title={installable ? undefined : 'The server has no GitLab OAuth handler yet'}
+                  title={installable ? undefined : 'The system has no GitLab OAuth handler yet'}
                   onClick={() => {
                     window.location.assign(providerRoute(provider.id));
                   }}

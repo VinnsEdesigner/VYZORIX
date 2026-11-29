@@ -61,8 +61,8 @@ func NewInvitationHandler(
 // @Failure      500  {object}  openapi.ErrorResponse  "internal error"
 // @Router       /invitations [post]
 func (h *InvitationHandler) Create(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
@@ -109,7 +109,7 @@ func (h *InvitationHandler) Create(c *gin.Context) {
 	inv, err := h.invitationService.CreateInvitation(
 		c.Request.Context(),
 		orgID,
-		op.ID,
+		user.ID,
 		req.Email,
 		invRole,
 		req.Notes,
@@ -135,9 +135,23 @@ func (h *InvitationHandler) Create(c *gin.Context) {
 			h.presenter.BadRequest(c, "cannot invite yourself")
 			return
 		}
+		// M3: the organisation restricts invitations to its own domains.
+		if errors.Is(err, appOrganization.ErrInvitationDomainNotAllowed) {
+			h.presenter.BadRequest(c, err.Error())
+			return
+		}
+		if errors.Is(err, appOrganization.ErrInvalidInvitationEmail) {
+			h.presenter.BadRequest(c, err.Error())
+			return
+		}
 		h.presenter.InternalError(c, "failed to create invitation")
 		return
 	}
+
+	h.presenter.AdminAction(c, user.ID, "member_invited", "organization_member", inv.Email, map[string]string{
+		"role": string(inv.Role),
+		"id":   inv.ID,
+	})
 
 	h.presenter.Created(c, openapi.Invitation{
 		ID:             inv.ID,
@@ -166,8 +180,8 @@ func (h *InvitationHandler) Create(c *gin.Context) {
 // @Failure      500  {object}  openapi.ErrorResponse  "internal error"
 // @Router       /organizations/{id}/invitations [get]
 func (h *InvitationHandler) ListByOrganization(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
@@ -243,13 +257,13 @@ func (h *InvitationHandler) ListByOrganization(c *gin.Context) {
 // @Failure      500  {object}  openapi.ErrorResponse  "internal error"
 // @Router       /invitations [get]
 func (h *InvitationHandler) ListByInviter(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
 
-	invitations, err := h.invitationService.ListInvitationsByInviter(c.Request.Context(), op.ID)
+	invitations, err := h.invitationService.ListInvitationsByInviter(c.Request.Context(), user.ID)
 	if err != nil {
 		h.presenter.InternalError(c, "failed to list invitations")
 		return
@@ -338,8 +352,8 @@ func (h *InvitationHandler) GetByToken(c *gin.Context) {
 // @Failure      500  {object}  openapi.ErrorResponse  "internal error"
 // @Router       /invite/{token}/accept [post]
 func (h *InvitationHandler) Accept(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
@@ -362,8 +376,8 @@ func (h *InvitationHandler) Accept(c *gin.Context) {
 	_, err := h.invitationService.AcceptInvitation(
 		c.Request.Context(),
 		token,
-		op.ID,
-		op.Email,
+		user.ID,
+		user.Email,
 		req.Notes,
 	)
 	if err != nil {
@@ -395,6 +409,10 @@ func (h *InvitationHandler) Accept(c *gin.Context) {
 		return
 	}
 
+	h.presenter.AdminAction(c, user.ID, "member_joined", "organization_member", user.Email, map[string]string{
+		"invitation": token,
+	})
+
 	h.presenter.OK(c, openapi.MessageResult{
 		Message: "invitation accepted",
 	})
@@ -414,8 +432,8 @@ func (h *InvitationHandler) Accept(c *gin.Context) {
 // @Failure      500  {object}  openapi.ErrorResponse  "internal error"
 // @Router       /invite/{token}/reject [post]
 func (h *InvitationHandler) Reject(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
@@ -437,8 +455,8 @@ func (h *InvitationHandler) Reject(c *gin.Context) {
 	err := h.invitationService.RejectInvitation(
 		c.Request.Context(),
 		token,
-		op.ID,
-		op.Email,
+		user.ID,
+		user.Email,
 		req.Notes,
 	)
 	if err != nil {
@@ -474,13 +492,13 @@ func (h *InvitationHandler) Reject(c *gin.Context) {
 // @Failure      500  {object}  openapi.ErrorResponse  "internal error"
 // @Router       /me/invitations [get]
 func (h *InvitationHandler) ListPendingForEmail(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
 
-	invitations, err := h.invitationService.ListPendingInvitationsForEmail(c.Request.Context(), op.Email)
+	invitations, err := h.invitationService.ListPendingInvitationsForEmail(c.Request.Context(), user.Email)
 	if err != nil {
 		h.presenter.InternalError(c, "failed to list invitations")
 		return
@@ -525,8 +543,8 @@ func (h *InvitationHandler) ListPendingForEmail(c *gin.Context) {
 // @Failure      500  {object}  openapi.ErrorResponse  "internal error"
 // @Router       /invitations/{id} [delete]
 func (h *InvitationHandler) Delete(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
@@ -549,13 +567,13 @@ func (h *InvitationHandler) Delete(c *gin.Context) {
 	}
 
 	// Only inviter or org admin can delete.
-	isInviter := inv.InvitedBy == op.ID
+	isInviter := inv.InvitedBy == user.ID
 	isOrgAdmin := false
 	if isInviter {
 		isOrgAdmin = true // Inviter can always delete.
 	} else {
 		// Check if user is org admin.
-		member, err := h.memberService.GetMembership(c.Request.Context(), op.ID, inv.OrganizationID)
+		member, err := h.memberService.GetMembership(c.Request.Context(), user.ID, inv.OrganizationID)
 		if err == nil && member.Role.CanManageMembers() {
 			isOrgAdmin = true
 		}

@@ -138,13 +138,13 @@ func newDeployFixture(t *testing.T) *deployFixture {
 
 // engineFor builds a router whose tenant group is the real deploy registration,
 // with the authenticated principal injected ahead of it.
-func (f *deployFixture) engineFor(op *user.User, orgID string) *gin.Engine {
+func (f *deployFixture) engineFor(user *user.User, orgID string) *gin.Engine {
 
 	r := gin.New()
 	tenant := r.Group("/v1")
 	tenant.Use(func(c *gin.Context) {
-		if op != nil {
-			c.Set(middleware.ContextKeyUser, op)
+		if user != nil {
+			c.Set(middleware.ContextKeyUser, user)
 		}
 
 		if orgID != "" {
@@ -161,12 +161,12 @@ func (f *deployFixture) engineFor(op *user.User, orgID string) *gin.Engine {
 
 // memberUser is an active user in the fixture org with the given role.
 func memberUser(role organization.OrganizationRole) *user.User {
-	op := &user.User{ID: deployOp}
-	op.Memberships = []*organization.OrganizationMember{
+	user := &user.User{ID: deployOp}
+	user.Memberships = []*organization.OrganizationMember{
 		organization.NewMember("mem_01H", deployOrg, deployOp, role),
 	}
 
-	return op
+	return user
 }
 
 // grantDeploy writes the device.deploy grant a user needs. A super-admin
@@ -225,12 +225,12 @@ func TestDeployRouteTakesTheDeviceFromTheManifest(t *testing.T) {
 	}
 
 	var got struct {
-		Version      int    `json:"version"`
 		AuthorizedBy string `json:"authorizedBy"`
 		Apps         []struct {
 			Name   string `json:"name"`
 			Custom bool   `json:"custom"`
 		} `json:"apps"`
+		Version int `json:"version"`
 	}
 
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
@@ -771,8 +771,8 @@ func TestSchemaRouteIsPublicAndCoexistsWithTheDeviceRoute(t *testing.T) {
 
 // recordingPusher records the devices a deploy pushed a config to.
 type recordingPusher struct {
-	mu      sync.Mutex
 	devices []string
+	mu      sync.Mutex
 }
 
 func (p *recordingPusher) PushConfig(_ context.Context, deviceID string) bool {

@@ -15,8 +15,8 @@ import (
 // recordingAudit captures deploy audit events so a test can assert which actions a
 // request produced.
 type recordingAudit struct {
-	mu     sync.Mutex
 	events []audit.DeployEvent
+	mu     sync.Mutex
 }
 
 func (r *recordingAudit) Deploy(_ context.Context, e audit.DeployEvent) {

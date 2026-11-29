@@ -138,6 +138,83 @@ interface CodeBlockProps {
   className?: string;
 }
 
+const GRAMMAR_LOADERS: Record<string, () => Promise<unknown>> = {
+  toml: () => import('shiki/langs/toml.mjs'),
+  json: () => import('shiki/langs/json.mjs'),
+  jsonc: () => import('shiki/langs/jsonc.mjs'),
+  json5: () => import('shiki/langs/json5.mjs'),
+  yaml: () => import('shiki/langs/yaml.mjs'),
+  ini: () => import('shiki/langs/ini.mjs'),
+  dotenv: () => import('shiki/langs/dotenv.mjs'),
+  markdown: () => import('shiki/langs/markdown.mjs'),
+  mdx: () => import('shiki/langs/mdx.mjs'),
+  shellscript: () => import('shiki/langs/shellscript.mjs'),
+  dockerfile: () => import('shiki/langs/dockerfile.mjs'),
+  nginx: () => import('shiki/langs/nginx.mjs'),
+  hcl: () => import('shiki/langs/hcl.mjs'),
+  terraform: () => import('shiki/langs/terraform.mjs'),
+  diff: () => import('shiki/langs/diff.mjs'),
+  makefile: () => import('shiki/langs/makefile.mjs'),
+  go: () => import('shiki/langs/go.mjs'),
+  python: () => import('shiki/langs/python.mjs'),
+  javascript: () => import('shiki/langs/javascript.mjs'),
+  typescript: () => import('shiki/langs/typescript.mjs'),
+  jsx: () => import('shiki/langs/jsx.mjs'),
+  tsx: () => import('shiki/langs/tsx.mjs'),
+  java: () => import('shiki/langs/java.mjs'),
+  kotlin: () => import('shiki/langs/kotlin.mjs'),
+  c: () => import('shiki/langs/c.mjs'),
+  cpp: () => import('shiki/langs/cpp.mjs'),
+  csharp: () => import('shiki/langs/csharp.mjs'),
+  rust: () => import('shiki/langs/rust.mjs'),
+  ruby: () => import('shiki/langs/ruby.mjs'),
+  php: () => import('shiki/langs/php.mjs'),
+  swift: () => import('shiki/langs/swift.mjs'),
+  dart: () => import('shiki/langs/dart.mjs'),
+  scala: () => import('shiki/langs/scala.mjs'),
+  groovy: () => import('shiki/langs/groovy.mjs'),
+  lua: () => import('shiki/langs/lua.mjs'),
+  perl: () => import('shiki/langs/perl.mjs'),
+  r: () => import('shiki/langs/r.mjs'),
+  haskell: () => import('shiki/langs/haskell.mjs'),
+  elixir: () => import('shiki/langs/elixir.mjs'),
+  erlang: () => import('shiki/langs/erlang.mjs'),
+  clojure: () => import('shiki/langs/clojure.mjs'),
+  powershell: () => import('shiki/langs/powershell.mjs'),
+  bat: () => import('shiki/langs/bat.mjs'),
+  sql: () => import('shiki/langs/sql.mjs'),
+  graphql: () => import('shiki/langs/graphql.mjs'),
+  proto: () => import('shiki/langs/proto.mjs'),
+  xml: () => import('shiki/langs/xml.mjs'),
+  html: () => import('shiki/langs/html.mjs'),
+  css: () => import('shiki/langs/css.mjs'),
+  scss: () => import('shiki/langs/scss.mjs'),
+  sass: () => import('shiki/langs/sass.mjs'),
+  less: () => import('shiki/langs/less.mjs'),
+  vue: () => import('shiki/langs/vue.mjs'),
+  svelte: () => import('shiki/langs/svelte.mjs'),
+  astro: () => import('shiki/langs/astro.mjs'),
+  'objective-c': () => import('shiki/langs/objective-c.mjs'),
+};
+
+async function loadGrammar(lang: string): Promise<never> {
+  const loader = GRAMMAR_LOADERS[lang];
+
+  if (!loader) throw new Error(`no grammar for ${lang}`);
+
+  return (await loader()) as never;
+}
+
+async function loadTheme(theme: string): Promise<never> {
+
+  const loaded =
+    theme === 'github-light'
+      ? await import('shiki/themes/github-light.mjs')
+      : await import('shiki/themes/github-dark.mjs');
+
+  return loaded as never;
+}
+
 export function CodeBlock({ code, language, className }: CodeBlockProps) {
   const styles = useStyles2(getStyles);
   const theme = useTheme2();
@@ -153,12 +230,24 @@ export function CodeBlock({ code, language, className }: CodeBlockProps) {
 
     void (async () => {
       try {
-        const { codeToHtml } = await import('shiki');
-        const rendered = await codeToHtml(code, { lang, theme: shikiTheme });
+
+        const [{ createHighlighterCore }, { createOnigurumaEngine }] = await Promise.all([
+          import('shiki/core'),
+          import('shiki/engine/oniguruma'),
+        ]);
+
+        const grammar = await loadGrammar(lang);
+        const theme = await loadTheme(shikiTheme);
+        const highlighter = await createHighlighterCore({
+          themes: [theme],
+          langs: [grammar],
+          engine: createOnigurumaEngine(() => import('shiki/wasm')),
+        });
+
+        const rendered = highlighter.codeToHtml(code, { lang, theme: shikiTheme });
 
         if (!cancelled) setHtml(rendered);
       } catch {
-
         if (!cancelled) setFailed(true);
       }
     })();

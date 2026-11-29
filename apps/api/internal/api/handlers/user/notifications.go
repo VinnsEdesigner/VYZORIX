@@ -6,7 +6,7 @@ import (
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/middleware"
 	appuser "github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/user"
 	apperrors "github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/errors"
-	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/user"
+	userdomain "github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/user"
 	infrawebhook "github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/webhook"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/openapi"
 
@@ -29,13 +29,13 @@ func NewNotificationHandler(svc *appuser.NotificationService, wh *infrawebhook.C
 
 // GetNotifications handles GET /v1/auth/me/notifications.
 func (h *NotificationHandler) GetNotifications(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		_ = c.Error(apperrors.NewServerError(apperrors.CodeAuthTokenInvalid, "unauthorized"))
 		return
 	}
 
-	notifications, err := h.service.GetNotifications(c.Request.Context(), op.ID)
+	notifications, err := h.service.GetNotifications(c.Request.Context(), user.ID)
 	if err != nil {
 		_ = c.Error(apperrors.NewServerError(apperrors.CodeInternalServerError, "failed to get notifications"))
 		return
@@ -46,19 +46,19 @@ func (h *NotificationHandler) GetNotifications(c *gin.Context) {
 
 // PatchNotifications handles PATCH /v1/auth/me/notifications.
 func (h *NotificationHandler) PatchNotifications(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		_ = c.Error(apperrors.NewServerError(apperrors.CodeAuthTokenInvalid, "unauthorized"))
 		return
 	}
 
-	var req user.NotificationInput
+	var req userdomain.NotificationInput
 	if err := c.ShouldBindJSON(&req); err != nil {
 		_ = c.Error(apperrors.NewServerError(apperrors.CodeValidationFailed, "invalid request"))
 		return
 	}
 
-	notifications, err := h.service.UpdateNotifications(c.Request.Context(), op.ID, &req)
+	notifications, err := h.service.UpdateNotifications(c.Request.Context(), user.ID, &req)
 	if err != nil {
 		_ = c.Error(apperrors.NewServerError(apperrors.CodeInternalServerError, "failed to update notifications"))
 		return
@@ -69,8 +69,8 @@ func (h *NotificationHandler) PatchNotifications(c *gin.Context) {
 
 // TestWebhook handles POST /v1/auth/me/notifications/webhook/test.
 func (h *NotificationHandler) TestWebhook(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		_ = c.Error(apperrors.NewServerError(apperrors.CodeAuthTokenInvalid, "unauthorized"))
 		return
 	}
@@ -104,13 +104,13 @@ func (h *NotificationHandler) TestWebhook(c *gin.Context) {
 
 // RotateWebhookSecret handles POST /v1/auth/me/notifications/webhook/rotate.
 func (h *NotificationHandler) RotateWebhookSecret(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		_ = c.Error(apperrors.NewServerError(apperrors.CodeAuthTokenInvalid, "unauthorized"))
 		return
 	}
 
-	secret, err := h.service.RotateWebhookSecret(c.Request.Context(), op.ID)
+	secret, err := h.service.RotateWebhookSecret(c.Request.Context(), user.ID)
 	if err != nil {
 		_ = c.Error(apperrors.NewServerError(apperrors.CodeInternalServerError, "failed to rotate webhook secret"))
 		return

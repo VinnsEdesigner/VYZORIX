@@ -61,14 +61,14 @@ func (r *fakeRepo) DeleteExpired(_ context.Context) (int64, error) { return 0, n
 
 func TestService_RequestConfirmation_IssuesTokenWithTTL(t *testing.T) {
 	svc := NewService(newFakeRepo())
-	c, err := svc.RequestConfirmation(context.Background(), "op-1", "org-1", "device.reboot", "imei-1")
+	c, err := svc.RequestConfirmation(context.Background(), "op-1", "org-1", "SHELL_EXEC", "imei-1")
 	if err != nil {
 		t.Fatalf("RequestConfirmation: %v", err)
 	}
 	if c.Token == "" {
 		t.Error("token must be set")
 	}
-	if c.UserID != "op-1" || c.Command != "device.reboot" || c.DeviceID != "imei-1" {
+	if c.UserID != "op-1" || c.Command != "SHELL_EXEC" || c.DeviceID != "imei-1" {
 		t.Errorf("unexpected confirmation: %+v", c)
 	}
 	if c.RiskTier != "high" {
@@ -92,9 +92,9 @@ func TestService_RequestConfirmation_RejectsEmptyInputs(t *testing.T) {
 func TestService_ConsumeForCommand_Success(t *testing.T) {
 	repo := newFakeRepo()
 	svc := NewService(repo)
-	c, _ := svc.RequestConfirmation(context.Background(), "op-1", "org-1", "device.reboot", "imei-1")
+	c, _ := svc.RequestConfirmation(context.Background(), "op-1", "org-1", "SHELL_EXEC", "imei-1")
 
-	consumed, err := svc.ConsumeForCommand(context.Background(), c.Token, "op-1", "device.reboot", "imei-1")
+	consumed, err := svc.ConsumeForCommand(context.Background(), c.Token, "op-1", "SHELL_EXEC", "imei-1")
 	if err != nil {
 		t.Fatalf("ConsumeForCommand: %v", err)
 	}
@@ -108,9 +108,9 @@ func TestService_ConsumeForCommand_Success(t *testing.T) {
 
 func TestService_ConsumeForCommand_RejectsMismatch(t *testing.T) {
 	svc := NewService(newFakeRepo())
-	c, _ := svc.RequestConfirmation(context.Background(), "op-1", "org-1", "device.reboot", "imei-1")
+	c, _ := svc.RequestConfirmation(context.Background(), "op-1", "org-1", "SHELL_EXEC", "imei-1")
 
-	_, err := svc.ConsumeForCommand(context.Background(), c.Token, "op-2", "device.reboot", "imei-1")
+	_, err := svc.ConsumeForCommand(context.Background(), c.Token, "op-2", "PTY_SESSION_OPEN", "imei-1")
 	if !errors.Is(err, domainconfirmation.ErrMismatch) {
 		t.Errorf("expected ErrMismatch, got %v", err)
 	}
@@ -118,7 +118,7 @@ func TestService_ConsumeForCommand_RejectsMismatch(t *testing.T) {
 
 func TestService_ConsumeForCommand_RejectsUnknownToken(t *testing.T) {
 	svc := NewService(newFakeRepo())
-	_, err := svc.ConsumeForCommand(context.Background(), "no-such-token", "op-1", "device.reboot", "imei-1")
+	_, err := svc.ConsumeForCommand(context.Background(), "no-such-token", "op-1", "PTY_SESSION_OPEN", "imei-1")
 	if !errors.Is(err, domainconfirmation.ErrNotFound) {
 		t.Errorf("expected ErrNotFound, got %v", err)
 	}
@@ -129,12 +129,12 @@ func TestService_ConsumeForCommand_RejectsExpired(t *testing.T) {
 	svc := NewService(repo)
 	// Manually insert an already-expired confirmation.
 	c := &domainconfirmation.PendingConfirmation{
-		Token: "expired", UserID: "op-1", Command: "device.reboot", DeviceID: "imei-1",
+		Token: "expired", UserID: "op-1", Command: "PTY_SESSION_OPEN", DeviceID: "imei-1",
 		CreatedAt: time.Now().Add(-time.Hour), ExpiresAt: time.Now().Add(-time.Minute),
 	}
 	_ = repo.Create(context.Background(), c)
 
-	_, err := svc.ConsumeForCommand(context.Background(), "expired", "op-1", "device.reboot", "imei-1")
+	_, err := svc.ConsumeForCommand(context.Background(), "expired", "op-1", "PTY_SESSION_OPEN", "imei-1")
 	if !errors.Is(err, domainconfirmation.ErrExpired) {
 		t.Errorf("expected ErrExpired, got %v", err)
 	}
@@ -142,12 +142,12 @@ func TestService_ConsumeForCommand_RejectsExpired(t *testing.T) {
 
 func TestService_ConsumeForCommand_SingleUse(t *testing.T) {
 	svc := NewService(newFakeRepo())
-	c, _ := svc.RequestConfirmation(context.Background(), "op-1", "org-1", "device.reboot", "imei-1")
+	c, _ := svc.RequestConfirmation(context.Background(), "op-1", "org-1", "SHELL_EXEC", "imei-1")
 
-	if _, err := svc.ConsumeForCommand(context.Background(), c.Token, "op-1", "device.reboot", "imei-1"); err != nil {
+	if _, err := svc.ConsumeForCommand(context.Background(), c.Token, "op-1", "SHELL_EXEC", "imei-1"); err != nil {
 		t.Fatalf("first consume: %v", err)
 	}
-	_, err := svc.ConsumeForCommand(context.Background(), c.Token, "op-1", "device.reboot", "imei-1")
+	_, err := svc.ConsumeForCommand(context.Background(), c.Token, "op-1", "SHELL_EXEC", "imei-1")
 	if !errors.Is(err, domainconfirmation.ErrAlreadyConsumed) {
 		t.Errorf("second consume expected ErrAlreadyConsumed, got %v", err)
 	}

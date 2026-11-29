@@ -1,6 +1,5 @@
 import { createVyzorStore } from '@/lib/state';
 import {
-  initConnectivityMonitor,
   getConnectivityMonitor,
   type NetworkState,
   type QueuedRequest,
@@ -16,13 +15,14 @@ export interface ConnectivityStoreState extends NetworkState {
   clearQueue: () => void;
 }
 
-const monitor = initConnectivityMonitor();
+const monitor = getConnectivityMonitor();
 
 export const useConnectivityStore = createVyzorStore<ConnectivityStoreState>('ConnectivityStore', (set) => {
   const sync = (state: NetworkState) => {
     const m = getConnectivityMonitor();
     set({
       isOnline: state.isOnline,
+      checked: state.checked,
       wasOnline: state.wasOnline,
       lastChecked: state.lastChecked,
       effectiveType: state.effectiveType,
@@ -34,10 +34,10 @@ export const useConnectivityStore = createVyzorStore<ConnectivityStoreState>('Co
   };
 
   monitor.subscribe(sync);
-  sync(monitor.getState());
 
   return {
     isOnline: monitor.getState().isOnline,
+    checked: monitor.getState().checked,
     wasOnline: monitor.getState().wasOnline,
     lastChecked: monitor.getState().lastChecked,
     effectiveType: monitor.getState().effectiveType,

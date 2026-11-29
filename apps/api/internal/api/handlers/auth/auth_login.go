@@ -30,12 +30,69 @@ var (
 	_ openapi.ErrorResponse
 )
 
+// defaultLockoutThreshold is how many consecutive failed logins lock an account
+// when the organisation has set no policy of its own.
+const defaultLockoutThreshold = 5
+
+// LockoutPolicySource supplies the organisation policy the login lockout
+// honours: how many failures to allow, and the organisation whose membership is
+// suspended when the limit is reached.
+type LockoutPolicySource interface {
+	// LockoutThreshold returns the organisation's failed-login threshold, or 0 when
+	// it has set none.
+	LockoutThreshold(ctx context.Context, orgID string) (int, error)
+}
+
 // LoginHandler handles POST /v1/auth/login.
 type LoginHandler struct {
 	authService  *auth.AuthService
 	presenter    *response.Presenter
 	emailService *emailService.Service
 	lockout      *LoginLockout
+	// lockoutPolicy is optional. When set, an organisation chooses its own
+	// failed-login threshold, and that threshold locks access to that organisation
+	// for the lockout window rather than locking the whole account.
+	lockoutPolicy LockoutPolicySource
+}
+
+// SetLockoutPolicySource wires the organisation lockout policy reader.
+func (h *LoginHandler) SetLockoutPolicySource(source LockoutPolicySource) {
+	h.lockoutPolicy = source
+}
+
+// WithLockoutPolicy is the fluent form used by the handler set, so the wiring
+// reads as one expression rather than a statement before the literal.
+func (h *LoginHandler) WithLockoutPolicy(source LockoutPolicySource) *LoginHandler {
+	h.lockoutPolicy = source
+
+	return h
+}
+
+// lockoutScopeFor resolves the organisation this attempt is counted against and
+// the failure threshold that applies to it.
+//
+// The organisation is looked up before authentication, so an attacker cannot pick
+// the threshold by choosing a different organisation. When the address does not
+// exist, or belongs to zero or several organisations, there is no single org to
+// scope to: the attempt is tracked against the account and the deployment default
+// applies. A stricter per-org policy must not become a way to tell one account from
+// another.
+func (h *LoginHandler) lockoutScopeFor(ctx context.Context, email string) (string, int) {
+	if h.lockoutPolicy == nil {
+		return "", defaultLockoutThreshold
+	}
+
+	orgID := h.authService.SoleOrganizationIDByEmail(ctx, email)
+	if orgID == "" {
+		return "", defaultLockoutThreshold
+	}
+
+	threshold, err := h.lockoutPolicy.LockoutThreshold(ctx, orgID)
+	if err != nil || threshold <= 0 {
+		return orgID, defaultLockoutThreshold
+	}
+
+	return orgID, threshold
 }
 
 // LoginLockout provides login attempt tracking with device fingerprinting.
@@ -62,6 +119,19 @@ const lockoutSweepInterval = 10 * time.Minute
 const lockoutEntryTTL = 1 * time.Hour
 
 // LoginAttemptInfo tracks login attempts with device fingerprint.
+// loginAttemptKey scopes a failed-attempt record. When the caller has a single
+// organisation we track the attempt per organisation, so reaching that
+// organisation's threshold locks access to *it* for a period rather than locking
+// the account out of every organisation it belongs to. Without an organisation
+// there is nothing to scope to, so the key is the address alone.
+func loginAttemptKey(email, orgID string) string {
+	if orgID == "" {
+		return email
+	}
+
+	return email + "|" + orgID
+}
+
 type LoginAttemptInfo struct {
 	FirstAt     time.Time
 	LockedUntil *time.Time
@@ -119,8 +189,14 @@ func (l *LoginLockout) evictStaleLocked() {
 	l.lastCleanup = now
 }
 
-// RecordFailed records a failed login attempt.
-func (l *LoginLockout) RecordFailed(email, ip, userAgent string) bool {
+// RecordFailed records a failed login attempt. threshold is how many consecutive
+// failures lock the account: the organisation's policy when it set one, otherwise
+// the deployment default of 5.
+func (l *LoginLockout) RecordFailed(email, orgID, ip, userAgent string, threshold int) bool {
+	if threshold <= 0 {
+		threshold = defaultLockoutThreshold
+	}
+
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
@@ -128,11 +204,13 @@ func (l *LoginLockout) RecordFailed(email, ip, userAgent string) bool {
 	// unauthenticated spray of unique emails would otherwise grow it without limit.
 	l.evictStaleLocked()
 
-	info, exists := l.attempts[email]
+	key := loginAttemptKey(email, orgID)
+
+	info, exists := l.attempts[key]
 	now := time.Now()
 
 	if !exists {
-		l.attempts[email] = &LoginAttemptInfo{
+		l.attempts[key] = &LoginAttemptInfo{
 			Count:     1,
 			FirstAt:   now,
 			LastIP:    ip,
@@ -155,10 +233,11 @@ func (l *LoginLockout) RecordFailed(email, ip, userAgent string) bool {
 	info.LastIP = ip
 	info.UserAgent = userAgent
 
-	// Lock after 5 failed attempts.
-	if info.Count >= 5 {
-		lockDuration := time.Hour
-		lockedUntil := now.Add(lockDuration)
+	// Lock at the threshold the caller supplied: the organisation's policy, or the
+	// deployment default when it set none. The lock is time-boxed, not a suspension:
+	// it denies access for the lockout window, then lifts on its own.
+	if info.Count >= threshold {
+		lockedUntil := now.Add(lockoutEntryTTL)
 		info.LockedUntil = &lockedUntil
 		return false // Now locked.
 	}
@@ -167,11 +246,11 @@ func (l *LoginLockout) RecordFailed(email, ip, userAgent string) bool {
 }
 
 // IsLocked checks if an account is locked.
-func (l *LoginLockout) IsLocked(email string) bool {
+func (l *LoginLockout) IsLocked(email, orgID string) bool {
 	l.mu.RLock()
 	defer l.mu.RUnlock()
 
-	info, exists := l.attempts[email]
+	info, exists := l.attempts[loginAttemptKey(email, orgID)]
 	if !exists || info.LockedUntil == nil {
 		return false
 	}
@@ -179,35 +258,43 @@ func (l *LoginLockout) IsLocked(email string) bool {
 }
 
 // Clear clears failed attempts for successful login.
-func (l *LoginLockout) Clear(email string) {
+func (l *LoginLockout) Clear(email, orgID string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
 	delete(l.attempts, email)
 }
 
-// GetAttemptsRemaining returns remaining attempts before lockout.
-func (l *LoginLockout) GetAttemptsRemaining(email string) int {
+// GetAttemptsRemaining reports how many more failures are allowed before the lock.
+// threshold is the organisation's value, so the count reflects the policy actually
+// in force rather than the deployment default.
+func (l *LoginLockout) GetAttemptsRemaining(email, orgID string, threshold int) int {
+	if threshold <= 0 {
+		threshold = defaultLockoutThreshold
+	}
+
 	l.mu.RLock()
 	defer l.mu.RUnlock()
 
-	info, exists := l.attempts[email]
+	info, exists := l.attempts[loginAttemptKey(email, orgID)]
 	if !exists {
-		return 5
+		return threshold
 	}
-	remaining := 5 - info.Count
+
+	remaining := threshold - info.Count
 	if remaining < 0 {
 		return 0
 	}
+
 	return remaining
 }
 
 // RetryAfter returns time until lockout expires.
-func (l *LoginLockout) RetryAfter(email string) time.Duration {
+func (l *LoginLockout) RetryAfter(email, orgID string) time.Duration {
 	l.mu.RLock()
 	defer l.mu.RUnlock()
 
-	info, exists := l.attempts[email]
+	info, exists := l.attempts[loginAttemptKey(email, orgID)]
 	if !exists || info.LockedUntil == nil {
 		return 0
 	}
@@ -256,10 +343,15 @@ func (h *LoginHandler) Handle(c *gin.Context) {
 	userAgent := c.GetHeader("User-Agent")
 	deviceFingerprint := h.generateDeviceFingerprint(c, req.Email)
 
+	// The organisation this attempt counts against, and its threshold. Resolved
+	// before the check so one organisation's failures lock that organisation, not
+	// the whole account.
+	lockOrg, lockThreshold := h.lockoutScopeFor(c.Request.Context(), req.Email)
+
 	// Check lockout BEFORE any expensive operations.
-	if h.lockout.IsLocked(req.Email) {
-		retryAfter := h.lockout.RetryAfter(req.Email)
-		h.presenter.OK(c, openapi.LoginResult{Error: "account_locked", Message: "Too many failed attempts. Account temporarily locked.", RetryAfter: int64Ptr(int64(retryAfter.Seconds())), LockedUntil: int64Ptr(time.Now().Add(retryAfter).UnixMilli())})
+	if h.lockout.IsLocked(req.Email, lockOrg) {
+		retryAfter := h.lockout.RetryAfter(req.Email, lockOrg)
+		h.presenter.OK(c, openapi.LoginResult{Error: "account_locked", Message: "Too many failed attempts. Access is temporarily locked.", RetryAfter: int64Ptr(int64(retryAfter.Seconds())), LockedUntil: int64Ptr(time.Now().Add(retryAfter).UnixMilli())})
 		return
 	}
 
@@ -285,7 +377,7 @@ func (h *LoginHandler) Handle(c *gin.Context) {
 
 	if err != nil {
 		// Record failed attempt.
-		h.lockout.RecordFailed(req.Email, ipAddress, userAgent)
+		h.lockout.RecordFailed(req.Email, lockOrg, ipAddress, userAgent, lockThreshold)
 
 		switch {
 		case errors.Is(err, application.ErrInvalidCredentials):
@@ -294,7 +386,7 @@ func (h *LoginHandler) Handle(c *gin.Context) {
 			h.presenter.Unauthorized(c, "please verify your email address before logging in")
 		case errors.Is(err, application.ErrMFARequired):
 			// Clear lockout on successful credential verification.
-			h.lockout.Clear(req.Email)
+			h.lockout.Clear(req.Email, lockOrg)
 			h.presenter.OK(c, openapi.LoginResult{
 				RequiresMFA: true,
 				UserID:      result.UserID,
@@ -317,7 +409,7 @@ func (h *LoginHandler) Handle(c *gin.Context) {
 	}
 
 	// Clear failed attempts on successful login.
-	h.lockout.Clear(req.Email)
+	h.lockout.Clear(req.Email, lockOrg)
 
 	// Send login notification for NEW device/IP (not for remembered devices).
 	if h.authService.ShouldNotifyLogin(ctx, result.UserID, ipAddress, userAgent, deviceFingerprint) {
@@ -353,7 +445,7 @@ func (h *LoginHandler) Handle(c *gin.Context) {
 	}
 
 	// Audit successful login (recorded to audit_logs with trace_id correlation).
-	h.presenter.LoginSuccess(c, result.UserID)
+	h.presenter.LoginSuccess(c, result.UserID, result.Email)
 
 	h.presenter.OK(c, result)
 }
@@ -390,10 +482,15 @@ func (h *LoginHandler) HandleWithTokens(c *gin.Context) {
 	// matching the cookie login path (the profile page reads them).
 	ipAddress := c.ClientIP()
 	userAgent := c.GetHeader("User-Agent")
+
+	// Same org-scoped threshold as the cookie path, so the two logins agree about
+	// who is locked out of what.
+	lockOrg, lockThreshold := h.lockoutScopeFor(c.Request.Context(), req.Email)
+
 	// Check lockout BEFORE any expensive operations.
-	if h.lockout.IsLocked(req.Email) {
-		retryAfter := h.lockout.RetryAfter(req.Email)
-		h.presenter.OK(c, openapi.LoginWithTokensResult{Error: "account_locked", Message: "Too many failed attempts. Account temporarily locked.", RetryAfter: int64Ptr(int64(retryAfter.Seconds())), LockedUntil: int64Ptr(time.Now().Add(retryAfter).UnixMilli())})
+	if h.lockout.IsLocked(req.Email, lockOrg) {
+		retryAfter := h.lockout.RetryAfter(req.Email, lockOrg)
+		h.presenter.OK(c, openapi.LoginWithTokensResult{Error: "account_locked", Message: "Too many failed attempts. Access is temporarily locked.", RetryAfter: int64Ptr(int64(retryAfter.Seconds())), LockedUntil: int64Ptr(time.Now().Add(retryAfter).UnixMilli())})
 		return
 	}
 
@@ -422,7 +519,7 @@ func (h *LoginHandler) HandleWithTokens(c *gin.Context) {
 				MFAEnabled:  true,
 			})
 		case errors.Is(err, application.ErrInvalidCredentials):
-			h.lockout.RecordFailed(req.Email, c.ClientIP(), c.GetHeader("User-Agent"))
+			h.lockout.RecordFailed(req.Email, lockOrg, c.ClientIP(), c.GetHeader("User-Agent"), lockThreshold)
 			h.presenter.Unauthorized(c, "Invalid email or password")
 		case errors.Is(err, application.ErrUserDisabled):
 			h.presenter.Forbidden(c, "this account has been disabled")
@@ -433,7 +530,7 @@ func (h *LoginHandler) HandleWithTokens(c *gin.Context) {
 	}
 
 	// Clear lockout on successful login.
-	h.lockout.Clear(req.Email)
+	h.lockout.Clear(req.Email, lockOrg)
 
 	// Return tokens (no cookie set - this is for API clients).
 	h.presenter.OK(c, result)

@@ -41,10 +41,10 @@ function ProvisioningRoute() {
 
   if (!capabilities.isLoading && !capabilities.can('provisioning.read')) {
     return (
-      <Page title="Provisioning" subTitle="Keep your device configuration in a git repository">
+      <Page title="Provisioning" subTitle="Install applications into your device containers, from a git repository">
         <EmptyState
           icon="lock"
-          message="Provisioning is for administrators. A provisioned source can rewrite any device's configuration, so reading it needs admin authority."
+          message="Provisioning is for administrators. A provisioned source installs applications into the container on any device, so reading it needs admin authority."
         />
       </Page>
     );
@@ -53,7 +53,7 @@ function ProvisioningRoute() {
   const Surface = SURFACES[active.id] ?? OverviewSurface;
 
   return (
-    <Page title="Provisioning" subTitle={active.subTitle || 'Keep your device configuration in a git repository'}>
+    <Page title="Provisioning" subTitle={active.subTitle || 'Install applications into your device containers, from a git repository'}>
       <Surface canWrite={capabilities.can('provisioning.write')} />
     </Page>
   );

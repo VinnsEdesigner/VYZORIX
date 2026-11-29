@@ -160,7 +160,7 @@ describe('ResourcesSurface', () => {
     renderSurface(<ResourcesSurface canWrite />);
 
     await waitFor(() => expect(screen.getByText('living-room')).toBeInTheDocument());
-    // The fixture's device resource is online; the org file has no device and shows no presence.
+
     expect(screen.getAllByText('Online').length).toBeGreaterThan(0);
   });
 
@@ -244,8 +244,8 @@ describe('OverviewSurface', () => {
 
     renderSurface(<OverviewSurface canWrite />);
 
-    await waitFor(() => expect(screen.getByText('Sources that are failing')).toBeInTheDocument());
-    expect(screen.getByText('Devices that drifted from their source')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('Sources whose app installs are failing')).toBeInTheDocument());
+    expect(screen.getByText('Devices whose apps drifted from their source')).toBeInTheDocument();
     expect(screen.getByText(/the remote is unreachable/)).toBeInTheDocument();
   });
 
@@ -271,7 +271,7 @@ describe('OverviewSurface', () => {
     renderSurface(<OverviewSurface canWrite />);
 
     await waitFor(() =>
-      expect(screen.getByText('Every source is syncing, and nothing has drifted.')).toBeInTheDocument(),
+      expect(screen.getByText('Every source is syncing, and no installed app has drifted.')).toBeInTheDocument(),
     );
   });
 
@@ -282,6 +282,6 @@ describe('OverviewSurface', () => {
 
     renderSurface(<OverviewSurface canWrite />);
 
-    await waitFor(() => expect(screen.getByText('Provisioning is not set up')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('No applications installed from git yet')).toBeInTheDocument());
   });
 });

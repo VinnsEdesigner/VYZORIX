@@ -86,6 +86,8 @@ import {
   Users,
   X,
   XCircle,
+  Wifi,
+  WifiOff,
   Zap,
   type LucideIcon,
 } from 'lucide-react';
@@ -178,6 +180,8 @@ export const iconRegistry = {
   users: Users,
   x: X,
   'x-circle': XCircle,
+  wifi: Wifi,
+  'wifi-off': WifiOff,
   zap: Zap,
 } as const satisfies Record<string, LucideIcon>;
 

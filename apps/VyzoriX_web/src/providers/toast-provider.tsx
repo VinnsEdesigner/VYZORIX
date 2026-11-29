@@ -39,7 +39,7 @@ function ToastItem({ toast }: { toast: Toast }) {
   }, [toast.id, toast.severity, remove]);
 
   return (
-    <Alert title={toast.title} severity={toast.severity} onRemove={() => remove(toast.id)}>
+    <Alert title={toast.title} severity={toast.severity} onRemove={() => remove(toast.id)} solid>
       {toast.text ? <span>{toast.text}</span> : null}
     </Alert>
   );

@@ -127,7 +127,7 @@ export function ResourceDetail({ repositoryId, resource, canWrite, repositorySyn
         {secrets.isError ? (
           <p className={styles.hint}>
             {isDevice
-              ? 'This device has no configuration yet, so it declares no secrets.'
+              ? 'No apps are installed on this device yet, so it declares no app secrets.'
               : 'An organisation file declares no device secrets.'}
           </p>
         ) : null}
@@ -138,7 +138,7 @@ export function ResourceDetail({ repositoryId, resource, canWrite, repositorySyn
         <section className={styles.section}>
           <h3 className={styles.sectionTitle}>Signed document</h3>
           {document.isPending ? <LoadingPlaceholder text="Reading the signed document…" /> : null}
-          {document.isError ? <p className={styles.hint}>This device has no signed configuration yet.</p> : null}
+          {document.isError ? <p className={styles.hint}>No apps are installed on this device yet, so it has no signed document.</p> : null}
           {document.data ? <pre className={styles.document}>{document.data}</pre> : null}
         </section>
       ) : null}
@@ -153,13 +153,13 @@ function StateFor({ resource }: { resource: ProvisionedResource }) {
     case 'pending':
       return (
         <ResourcePending
-          detail={resource.lastError || 'The config is signed and stored; the device has not confirmed it yet.'}
+          detail={resource.lastError || 'The install is signed and stored; the device has not confirmed it yet.'}
         />
       );
     case 'drifted':
-      return <ResourceDrifted detail="The device was changed outside this source. Re-sync to converge it." />;
+      return <ResourceDrifted detail="The device changed outside this source. Re-sync to converge it." />;
     case 'missing':
-      return <ResourceMissing detail="The file was removed from the repository. The device keeps what it runs." />;
+      return <ResourceMissing detail="The file was removed from the repository. The apps the device runs keep running." />;
     case 'error':
       return <ResourceError detail={resource.lastError || undefined} />;
     case 'ignored':

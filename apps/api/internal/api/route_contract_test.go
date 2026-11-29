@@ -189,10 +189,10 @@ func TestCapabilitiesEndpointReportsThreeStores(t *testing.T) {
 	}
 
 	var got struct {
+		InstanceRole string   `json:"instance_role"`
 		Personal     []string `json:"personal"`
 		Instance     []string `json:"instance"`
 		Org          []string `json:"org"`
-		InstanceRole string   `json:"instance_role"`
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
 		t.Fatalf("decode: %v", err)

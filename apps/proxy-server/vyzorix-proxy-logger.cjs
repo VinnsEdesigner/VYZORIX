@@ -1,17 +1,10 @@
-/**
- * vyzorix-proxy-logger.cjs
- *
- * Structured logging for the proxy server.
- * Colorized output for dev, plain for prod.
- */
-
 'use strict';
 
 let pc = null;
 try {
   pc = require('picocolors');
 } catch {
-  // picocolors not available — create a no-op color shim.
+
   pc = function (s) { return s; };
   pc.dim = pc.cyan = pc.yellow = pc.red = pc.green = pc.magenta = pc.bold = pc.gray = pc.white = function (s) { return s; };
 }

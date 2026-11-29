@@ -20,9 +20,9 @@ describe('describeError', () => {
     expect(describeError(err)).toMatch(/not permitted/i);
   });
 
-  it('explains a 500 as a server failure, not the user\u2019s fault', () => {
+  it('explains a 500 as a system failure, not the user\u2019s fault', () => {
     const err = Object.assign(new Error('boom'), { statusCode: 500 });
-    expect(describeError(err)).toMatch(/server failed/i);
+    expect(describeError(err)).toMatch(/system failed/i);
     expect(describeError(err)).toMatch(/500/);
   });
 

@@ -222,7 +222,7 @@ func actorFrom(c *gin.Context) domain.Actor {
 
 // Sync handles POST /v1/provisioning/repositories/:id/sync.
 // @Summary      Sync a provisioning repository
-// @Description  Fetches the branch, discovers manifests, diffs them against the resources this repository owns, and applies the new or changed ones through the deploy service. With dry_run=true nothing is applied; the response is the preview.
+// @Description  Fetches the branch, discovers device files, diffs them against the resources this source owns, and installs the new or changed applications into each device container through the deploy service. With dry_run=true nothing is installed; the response is the preview.
 // @Tags         provisioning
 // @Accept       json
 // @Produce      json
@@ -295,7 +295,7 @@ func (h *SyncHandler) Sync(c *gin.Context) {
 
 // SyncResource handles POST /v1/provisioning/repositories/:id/resources/:resourceId/sync.
 // @Summary      Sync a single provisioned resource
-// @Description  Fetches the branch and plans as a full sync does, then applies only this one resource. The job records the rest as skipped. The repository's sync state is not stamped, because the repository was not synced.
+// @Description  Fetches the branch and plans as a full sync does, then installs only this one resource into its device container. The job records the rest as skipped. The source's sync state is not stamped, because the source was not synced.
 // @Tags         provisioning
 // @Accept       json
 // @Produce      json
@@ -369,7 +369,7 @@ type secretReadinessJSON struct {
 // GetResourceSecrets handles
 // GET /v1/provisioning/repositories/:id/resources/:resourceId/secrets.
 // @Summary      List a provisioned resource's declared secrets and whether each is set
-// @Description  Reads the names the device's current config declares and reports which are set. Never returns a value.
+// @Description  Reads the secret names the apps installed in the device container declare, and reports which are set. Never returns a value.
 // @Tags         provisioning
 // @Produce      json
 // @Param        X-Organization-ID  header  string  true  "Organization ID"
@@ -442,7 +442,7 @@ func (h *SyncHandler) GetResourceSecrets(c *gin.Context) {
 
 // GetResourceDocument handles GET /v1/provisioning/repositories/:id/resources/:resourceId/document.
 // @Summary      Get a provisioned resource's signed document
-// @Description  Returns the signed config the device currently holds, as text. This is the document this repository's manifest produced, not a rebuild.
+// @Description  Returns the signed document the device currently holds, as text — the document this source's device file produced, which the container installs its applications from. Not a rebuild.
 // @Tags         provisioning
 // @Produce      text/plain
 // @Param        X-Organization-ID  header  string  true  "Organization ID"
@@ -524,7 +524,7 @@ type InstanceSummary struct {
 
 // InstanceProvisioning handles GET /v1/provisioning/instance.
 // @Summary      Instance provisioning summary
-// @Description  Reports whether a boot provisioning file is configured and how many GitOps repositories, resources, and connections exist.
+// @Description  Reports whether a boot provisioning file is configured, and how many GitOps sources, application installs (resources) and credentials exist.
 // @Tags         provisioning
 // @Produce      json
 // @Param        X-Organization-ID  header  string  true  "Organization ID"
@@ -589,7 +589,7 @@ type schedulerJSON struct {
 
 // SchedulerStatus reports what the interval scheduler is doing.
 // @Summary      Scheduler status
-// @Description  Reports whether the interval scheduler is running, its tick, which repositories are due now, and when the next one becomes due.
+// @Description  Reports whether the interval scheduler is running, its tick, which sources are due now, and when the next one becomes due.
 // @Tags         provisioning
 // @Produce      json
 // @Param        X-Organization-ID  header  string  true  "Organization ID"
@@ -783,7 +783,7 @@ type EventDismisser interface {
 
 // ListResourceEvents handles GET /v1/provisioning/repositories/:id/events.
 // @Summary      List a repository's provisioning events
-// @Description  Lists who caused each action against this repository, newest first.
+// @Description  Lists who caused each action against this source, newest first.
 // @Tags         provisioning
 // @Produce      json
 // @Param        X-Organization-ID  header  string  true  "Organization ID"
@@ -947,7 +947,7 @@ type discoveryJSON struct {
 
 // Discover handles GET /v1/provisioning/repositories/:id/discovery.
 // @Summary      Discover a repository's contents
-// @Description  Lists every manifest the repository declares with the action a sync would take, plus the device directories it does not manage. Nothing is applied.
+// @Description  Lists every device file the source declares with the action a sync would take to install its applications, plus the device directories it does not manage. Nothing is installed.
 // @Tags         provisioning
 // @Produce      json
 // @Param        X-Organization-ID  header  string  true  "Organization ID"
@@ -1019,7 +1019,7 @@ func toDiscoveryItemJSON(item *svc.PlanItem) discoveryItemJSON {
 
 // ListResources handles GET /v1/provisioning/repositories/:id/resources.
 // @Summary      List provisioned resources
-// @Description  Lists the manifests a repository owns, with each one's drift state.
+// @Description  Lists the application installs the source owns, with each one's drift state.
 // @Tags         provisioning
 // @Accept       json
 // @Produce      json
@@ -1096,7 +1096,7 @@ func (h *SyncHandler) presenceFor(ctx context.Context, orgID string, resources [
 
 // GetJob handles GET /v1/provisioning/repositories/:id/jobs/:jobId.
 // @Summary      Get a sync job
-// @Description  Returns one sync run with its per-manifest results.
+// @Description  Returns one sync run with its per-file results.
 // @Tags         provisioning
 // @Accept       json
 // @Produce      json
@@ -1212,7 +1212,7 @@ type jobListJSON struct {
 
 // ListJobs handles GET /v1/provisioning/repositories/:id/jobs.
 // @Summary      List sync jobs
-// @Description  Returns a repository's recent sync runs, newest first.
+// @Description  Returns a source's recent sync runs, newest first.
 // @Tags         provisioning
 // @Accept       json
 // @Produce      json

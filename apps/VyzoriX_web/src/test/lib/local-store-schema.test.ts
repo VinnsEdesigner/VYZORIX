@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { rowsPerStatement, MAX_BOUND_VARIABLES } from '@/lib/local-store/protocol';
-import { tableDefinition, TABLES, schemaStatements } from '@/lib/local-store/schema';
+import { tableDefinition, TABLES, schemaStatements, LOCAL_STORE_SCHEMA_VERSION } from '@/lib/local-store/schema';
 
 async function loadSchemaVersion(envValue: string | undefined): Promise<number> {
   vi.resetModules();
@@ -79,6 +79,12 @@ describe('schema', () => {
     expect(tableDefinition('devices')?.pk).toBe('id');
     expect(tableDefinition('does_not_exist')).toBeUndefined();
   });
+
+  it('keys the organisation policy cache by organisation', () => {
+    const table = tableDefinition('org_policy');
+    expect(table?.pk).toBe('organization_id');
+    expect(table?.columns).toContain('fetched_at');
+  });
 });
 
 describe('schema version from the environment', () => {
@@ -91,20 +97,20 @@ describe('schema version from the environment', () => {
   });
 
   it('falls back to the default when unset', async () => {
-    expect(await loadSchemaVersion(undefined)).toBe(2);
+    expect(await loadSchemaVersion(undefined)).toBe(LOCAL_STORE_SCHEMA_VERSION);
   });
 
   it('falls back when the value is not a number', async () => {
 
-    expect(await loadSchemaVersion('latest')).toBe(2);
+    expect(await loadSchemaVersion('latest')).toBe(LOCAL_STORE_SCHEMA_VERSION);
   });
 
   it('falls back when the value is zero or negative', async () => {
-    expect(await loadSchemaVersion('0')).toBe(2);
-    expect(await loadSchemaVersion('-3')).toBe(2);
+    expect(await loadSchemaVersion('0')).toBe(LOCAL_STORE_SCHEMA_VERSION);
+    expect(await loadSchemaVersion('-3')).toBe(LOCAL_STORE_SCHEMA_VERSION);
   });
 
   it('falls back when the value is fractional', async () => {
-    expect(await loadSchemaVersion('1.5')).toBe(2);
+    expect(await loadSchemaVersion('1.5')).toBe(LOCAL_STORE_SCHEMA_VERSION);
   });
 });

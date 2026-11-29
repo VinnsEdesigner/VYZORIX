@@ -333,13 +333,13 @@ func readAndRestoreBody(r *http.Request) ([]byte, error) {
 // requireStrictHMAC checks the user's strictHmac setting and enforces HMAC.
 func (s *Server) requireStrictHMAC() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		op := middleware.GetUserFromContext(c)
-		if op == nil {
+		user := middleware.GetUserFromContext(c)
+		if user == nil {
 			c.Next()
 			return
 		}
 
-		if !op.ClientSettings.StrictHmac {
+		if !user.ClientSettings.StrictHmac {
 			c.Next()
 			return
 		}

@@ -8,11 +8,14 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"html"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	webpush "github.com/SherClockHolmes/webpush-go"
+	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/organization"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/push"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/user"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/email"
@@ -31,41 +34,105 @@ const (
 	EventTypeCommandFailed       EventType = "command_failed"
 	EventTypeRegistrationRequest EventType = "registration_request"
 	EventTypeError               EventType = "error"
+	// EventTypeMemberAccessChanged tells a member their own access was suspended,
+	// reinstated, removed or re-roled, and why. It is a direct message to one person,
+	// not a fleet alert, so it is delivered on every channel they enabled.
+	EventTypeMemberAccessChanged EventType = "member_access_changed"
 )
 
 // EventData contains the data for a notification event.
 type EventData struct {
-	Timestamp     time.Time
-	AlertType     string
-	Threshold     string
-	UserID        string
-	UserEmail     string
-	UserName      string
-	EventType     EventType
-	CurrentValue  string
-	DeviceName    string
-	CommandName   string
-	FailureReason string
-	UpdateVersion string
-	RequesterName string
-	ErrorMessage  string
-	DeviceID      string
+	Timestamp      time.Time
+	AlertType      string
+	Threshold      string
+	UserID         string
+	UserEmail      string
+	UserName       string
+	EventType      EventType
+	CurrentValue   string
+	DeviceName     string
+	CommandName    string
+	FailureReason  string
+	UpdateVersion  string
+	RequesterName  string
+	ErrorMessage   string
+	DeviceID       string
+	OrganizationID string
+}
+
+// SeverityFloorSource supplies an organisation's notification severity floor.
+// Declared as an interface so this package does not import application/organization.
+type SeverityFloorSource interface {
+	// NotificationSeverityFloor returns the organisation's floor, or "" when it has
+	// set none (deliver everything).
+	NotificationSeverityFloor(ctx context.Context, orgID string) (string, error)
 }
 
 // Service handles sending notifications based on user preferences.
 type Service struct {
+	pushRepo        push.Repository
+	severityFloor   SeverityFloorSource
 	userRepo        user.Repository
 	emailService    *email.Service
 	webhookClient   *webhook.Client
 	auditRepo       *infranotification.Repository
 	logger          *slog.Logger
-	baseURL         string
-	slackWebhookURL string
 	httpClient      *http.Client
-	pushRepo        push.Repository
+	slackWebhookURL string
 	vapidPublicKey  string
 	vapidPrivateKey string
 	vapidSubject    string
+	baseURL         string
+}
+
+// SetSeverityFloorSource wires the organisation notification floor reader.
+func (s *Service) SetSeverityFloorSource(source SeverityFloorSource) {
+	s.severityFloor = source
+}
+
+// passesSeverityFloor reports whether the event clears the organisation's floor.
+// No floor, or no organisation on the event, means deliver.
+func (s *Service) passesSeverityFloor(ctx context.Context, data EventData) bool {
+	floor := s.severityFloorFor(ctx, data.OrganizationID)
+	if floor == "" {
+		return true
+	}
+
+	eventSeverity := organization.EventSeverity(string(data.EventType))
+	if organization.MeetsSeverityFloor(eventSeverity, floor) {
+		return true
+	}
+
+	s.logger.Debug("notification suppressed by organisation severity floor",
+		"userID", data.UserID,
+		"eventType", data.EventType,
+		"severity", eventSeverity,
+		"floor", floor)
+
+	return false
+}
+
+// severityFloorFor returns the organisation's severity floor for this event.
+//
+// A read error falls back to no floor rather than blocking delivery: a
+// notification is a best-effort channel, and dropping an alert because the policy
+// table was briefly unreadable is worse than delivering one below the floor. This
+// is the opposite of the MFA and retention paths, which fail closed — there the
+// cost of admitting is a security decision, here it is a missed alert.
+func (s *Service) severityFloorFor(ctx context.Context, orgID string) string {
+	if s.severityFloor == nil || orgID == "" {
+		return ""
+	}
+
+	floor, err := s.severityFloor.NotificationSeverityFloor(ctx, orgID)
+	if err != nil {
+		s.logger.Warn("failed to read notification severity floor; delivering",
+			"orgID", orgID, "error", err)
+
+		return ""
+	}
+
+	return floor
 }
 
 // NewService creates a new notification service.
@@ -124,6 +191,12 @@ func (s *Service) http() *http.Client {
 
 // SendNotification sends a notification based on user preferences and event type.
 func (s *Service) SendNotification(ctx context.Context, data EventData) error {
+	// A caller that does not stamp the event would otherwise produce a notification dated
+	// year one, which is not a fact anyone meant. Default it to now.
+	if data.Timestamp.IsZero() {
+		data.Timestamp = time.Now()
+	}
+
 	// Get user's notification settings if not provided.
 	if data.UserEmail == "" || data.UserName == "" {
 		op, err := s.userRepo.FindByID(ctx, data.UserID)
@@ -150,12 +223,27 @@ func (s *Service) SendNotification(ctx context.Context, data EventData) error {
 		return nil
 	}
 
-	// Send email if the channel is on AND the event type is enabled. The channels
-	// list is the gate; shouldSendEmail is the per-event filter.
+	// The organisation's severity floor is applied before any channel is chosen, so
+	// it suppresses email, Slack, push and webhook alike. Applying it per channel
+	// would let a channel added later forget the check — which is exactly the kind
+	// of gap a floor exists to close.
+	if !s.passesSeverityFloor(ctx, data) {
+		return nil
+	}
+
+	s.dispatch(ctx, data, settings)
+
+	return nil
+}
+
+// dispatch sends to every channel that is switched on and carries this event.
+//
+// Each channel is attempted independently: a failure on one must not stop the
+// others, because a notification that reaches any channel has done its job.
+func (s *Service) dispatch(ctx context.Context, data EventData, settings *user.NotificationSettings) {
 	if s.channelEnabled(settings, "email") && s.eventEnabled(settings, data.EventType) {
 		if err := s.sendEmail(ctx, data, settings); err != nil {
 			s.logger.Error("failed to send email notification", "error", err, "userID", data.UserID)
-			// Don't return error - try the other channels even if email fails.
 		}
 	}
 
@@ -180,10 +268,7 @@ func (s *Service) SendNotification(ctx context.Context, data EventData) error {
 	// Send webhook if configured.
 	if err := s.sendWebhook(ctx, data, settings); err != nil {
 		s.logger.Error("failed to send webhook notification", "error", err, "userID", data.UserID)
-		// Don't return error for webhook failures.
 	}
-
-	return nil
 }
 
 // channelEnabled reports whether a delivery channel is switched on for the user.
@@ -295,6 +380,11 @@ func (s *Service) sendEmail(ctx context.Context, data EventData, settings *user.
 		err = s.emailService.SendRegistrationRequestEmail(ctx, to, emailData)
 	case EventTypeError:
 		err = s.emailService.SendErrorAlertEmail(ctx, to, emailData)
+	case EventTypeMemberAccessChanged:
+		// The generic sender takes the subject and body already rendered, because an
+		// access change has no device, metric or command to fill a template with —
+		// only the sentence the member needs.
+		err = s.emailService.SendNotificationEmail(ctx, to, data.AlertType, renderMemberAccessBodyHTML(data.ErrorMessage))
 	default:
 		s.logger.Warn("unknown event type for email", "eventType", data.EventType)
 		return nil
@@ -576,4 +666,23 @@ func generateID() string {
 	b := make([]byte, 8)
 	rand.Read(b)
 	return "audit_" + hex.EncodeToString(b)
+}
+
+// renderMemberAccessBodyHTML turns the plain body of an access-change message into the
+// minimal HTML the email template expects. It escapes the text first: the reason and the
+// actor were typed by an administrator, so they are untrusted input rendered into a
+// message another person will read.
+func renderMemberAccessBodyHTML(body string) string {
+	if body == "" {
+		return ""
+	}
+
+	var out strings.Builder
+	for _, para := range strings.Split(body, "\n\n") {
+		out.WriteString("<p>")
+		out.WriteString(html.EscapeString(para))
+		out.WriteString("</p>")
+	}
+
+	return out.String()
 }

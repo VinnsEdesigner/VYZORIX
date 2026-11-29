@@ -27,7 +27,7 @@ export function ActivityEmpty() {
     <EmptySurface
       illustration="activity"
       title="Nothing has happened yet"
-      detail="Every credential, source, and sync action is recorded here with who caused it — a person, a service account, the scheduler, or a git push."
+      detail="Every credential, source, and sync is recorded here with who caused it — a person, a service account, the scheduler or a git push — so you can see who installed or changed an app."
     />
   );
 }
@@ -56,8 +56,8 @@ export function OverviewEmpty({ onAdd }: { onAdd?: () => void }) {
   return (
     <EmptySurface
       illustration="overview"
-      title="Provisioning is not set up"
-      detail="Install a git provider first. That authorises VYZORIX to read the repositories your device configuration lives in."
+      title="No applications installed from git yet"
+      detail="Provisioning installs applications into the container on each device, from files in a git repository. Install a git provider first, so VYZORIX can read the repository that declares them."
       actions={
         onAdd ? (
           <Button variant="primary" size="sm" icon="plus" onClick={onAdd}>

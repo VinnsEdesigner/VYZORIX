@@ -7,6 +7,7 @@
  */
 import type {
   GetOrganizationsIdMembersParams,
+  MemberActionRequest,
   MessageResult,
   OrganizationMember,
   OrganizationMemberListResult,
@@ -67,9 +68,12 @@ const deleteOrganizationsIdMembersMemberId = (
 const postOrganizationsIdMembersMemberIdReinstate = (
     id: string,
     memberId: string,
+    memberActionRequest?: MemberActionRequest,
  options?: SecondParameter<typeof customAxios<MessageResult>>,) => {
       return customAxios<MessageResult>(
-      {url: `/organizations/${id}/members/${memberId}/reinstate`, method: 'POST'
+      {url: `/organizations/${id}/members/${memberId}/reinstate`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: memberActionRequest
     },
       options);
     }
@@ -96,9 +100,12 @@ const patchOrganizationsIdMembersMemberIdRole = (
 const postOrganizationsIdMembersMemberIdSuspend = (
     id: string,
     memberId: string,
+    memberActionRequest?: MemberActionRequest,
  options?: SecondParameter<typeof customAxios<MessageResult>>,) => {
       return customAxios<MessageResult>(
-      {url: `/organizations/${id}/members/${memberId}/suspend`, method: 'POST'
+      {url: `/organizations/${id}/members/${memberId}/suspend`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: memberActionRequest
     },
       options);
     }

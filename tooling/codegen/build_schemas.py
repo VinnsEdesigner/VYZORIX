@@ -109,7 +109,7 @@ def parse_cue_file(filepath):
 
             # A map: {[string]: <value type>} with an optional `& <constraint>`
             # on the value. The constraint cannot contain `}`.
-            map_match = re.match(r"^\{\[string\]:\s*(\w+|_)(?:\s*&\s*(.+?))?\}$", type_expr)
+            map_match = re.match(r"^\{\[string\]:\s*(#?\w+|_)(?:\s*&\s*(.+?))?\}$", type_expr)
             if map_match:
                 fields.append({
                     "name": fname,
@@ -202,7 +202,12 @@ def to_go_struct(schema):
     for field in schema["fields"]:
         if field["type"] == "map":
             mv = field.get("map_value", "_")
-            go_type = f"map[string]{CUE_TO_GO.get(mv, mv)}" if mv != "_" else "map[string]any"
+            if mv == "_":
+                go_type = "map[string]any"
+            elif mv.startswith("#"):
+                go_type = f"map[string]{mv[1:]}"
+            else:
+                go_type = f"map[string]{CUE_TO_GO.get(mv, mv)}"
         elif field["type"] == "any":
             go_type = "any"
         elif field.get("is_nested"):

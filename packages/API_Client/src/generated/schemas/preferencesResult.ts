@@ -7,9 +7,11 @@
  */
 import type { PreferencesResultPreferences } from './preferencesResultPreferences';
 import type { PreferencesResultResolved } from './preferencesResultResolved';
+import type { PreferencesResultSources } from './preferencesResultSources';
 
 export interface PreferencesResult {
   preferences?: PreferencesResultPreferences;
   resolved?: PreferencesResultResolved;
+  sources?: PreferencesResultSources;
   theme?: string;
 }

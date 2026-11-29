@@ -334,6 +334,123 @@ definitions:
           shipping a new APK.
         type: integer
     type: object
+  internal_api_handlers_logs.entryJSON:
+    properties:
+      action:
+        type: string
+      actor:
+        type: string
+      actor_type:
+        type: string
+      created_at:
+        type: integer
+      id:
+        type: string
+      ip_address:
+        type: string
+      message:
+        description: |-
+          Message is the human-readable sentence, so a client shows "Deleted user jane" rather
+          than "admin_action". The action stays for filtering.
+        type: string
+      metadata:
+        additionalProperties:
+          type: string
+        type: object
+      new_value:
+        type: string
+      old_value:
+        description: |-
+          OldValue/NewValue are the before/after state of a mutated resource, JSON-encoded.
+          They are what makes an entry an explanation rather than a note.
+        type: string
+      org_id:
+        type: string
+      resource_id:
+        type: string
+      resource_type:
+        type: string
+      result:
+        type: string
+      risk_tier:
+        description: |-
+          RiskTier classifies how dangerous the audited operation was, when the writer set it
+          (command execution and other high-risk paths). Empty means "not classified".
+        type: string
+      trace_id:
+        type: string
+      user_agent:
+        type: string
+      user_id:
+        type: string
+    type: object
+  internal_api_handlers_logs.facetJSON:
+    properties:
+      count:
+        type: integer
+      value:
+        type: string
+    type: object
+  internal_api_handlers_logs.facetsJSON:
+    properties:
+      actions:
+        items:
+          $ref: '#/definitions/internal_api_handlers_logs.facetJSON'
+        type: array
+      results:
+        items:
+          $ref: '#/definitions/internal_api_handlers_logs.facetJSON'
+        type: array
+      scope:
+        type: string
+    type: object
+  internal_api_handlers_logs.listJSON:
+    properties:
+      entries:
+        items:
+          $ref: '#/definitions/internal_api_handlers_logs.entryJSON'
+        type: array
+      has_more:
+        type: boolean
+      next_before:
+        type: integer
+      scope:
+        type: string
+    type: object
+  internal_api_handlers_logs.volumeBucketJSON:
+    properties:
+      counts:
+        additionalProperties:
+          type: integer
+        type: object
+      end:
+        type: integer
+      start:
+        type: integer
+      total:
+        type: integer
+    type: object
+  internal_api_handlers_logs.volumeJSON:
+    properties:
+      bucket_ms:
+        type: integer
+      buckets:
+        items:
+          $ref: '#/definitions/internal_api_handlers_logs.volumeBucketJSON'
+        type: array
+      by:
+        type: string
+      max:
+        type: integer
+      scope:
+        type: string
+      series:
+        items:
+          type: string
+        type: array
+      total:
+        type: integer
+    type: object
   internal_api_handlers_provisioning.InstanceSummary:
     properties:
       boot_seed_configured:
@@ -2090,6 +2207,17 @@ definitions:
       total_users:
         type: integer
     type: object
+  openapi.GrantInstanceRoleRequest:
+    properties:
+      reason:
+        type: string
+      role:
+        type: string
+      ttl_minutes:
+        type: integer
+      user_id:
+        type: string
+    type: object
   openapi.InboxAckRequest:
     properties:
       action:
@@ -2199,6 +2327,26 @@ definitions:
         type: string
       status:
         type: string
+    type: object
+  openapi.InstanceUser:
+    properties:
+      disabled:
+        type: boolean
+      email:
+        type: string
+      id:
+        type: string
+      instance_role:
+        type: string
+      name:
+        type: string
+    type: object
+  openapi.InstanceUserListResult:
+    properties:
+      users:
+        items:
+          $ref: '#/definitions/openapi.InstanceUser'
+        type: array
     type: object
   openapi.Invitation:
     properties:
@@ -2498,6 +2646,11 @@ definitions:
       selected_organization:
         $ref: '#/definitions/openapi.OrganizationInfo'
     type: object
+  openapi.MemberActionRequest:
+    properties:
+      reason:
+        type: string
+    type: object
   openapi.MessageResult:
     properties:
       message:
@@ -2660,6 +2813,8 @@ definitions:
         type: string
       is_active:
         type: boolean
+      lifecycle:
+        type: string
       max_members:
         type: integer
       member_count:
@@ -2721,6 +2876,45 @@ definitions:
           $ref: '#/definitions/openapi.OrganizationMember'
         type: array
     type: object
+  openapi.OrganizationPolicyResult:
+    properties:
+      defaults:
+        additionalProperties: {}
+        type: object
+      policy:
+        additionalProperties: {}
+        type: object
+    type: object
+  openapi.OrganizationPolicyUpdateRequest:
+    properties:
+      policy:
+        additionalProperties: {}
+        type: object
+    type: object
+  openapi.OrganizationPreferencesResult:
+    properties:
+      enforced:
+        items:
+          type: string
+        type: array
+      preferences:
+        additionalProperties: {}
+        type: object
+    type: object
+  openapi.OrganizationPreferencesUpdateRequest:
+    properties:
+      enforcedKeys:
+        items:
+          type: string
+        type: array
+      preferences:
+        additionalProperties: {}
+        type: object
+      unenforcedKeys:
+        items:
+          type: string
+        type: array
+    type: object
   openapi.OrganizationSettingsResult:
     properties:
       alertCooldownMinutes:
@@ -2764,6 +2958,14 @@ definitions:
       status:
         type: string
     type: object
+  openapi.PreferenceValue:
+    properties:
+      enforced:
+        type: boolean
+      source:
+        type: string
+      value: {}
+    type: object
   openapi.PreferencesResult:
     properties:
       preferences:
@@ -2772,6 +2974,10 @@ definitions:
       resolved:
         additionalProperties:
           type: string
+        type: object
+      sources:
+        additionalProperties:
+          $ref: '#/definitions/openapi.PreferenceValue'
         type: object
       theme:
         type: string
@@ -3396,6 +3602,11 @@ definitions:
       notes:
         type: string
       status:
+        type: string
+    type: object
+  openapi.UpdateInstanceRoleRequest:
+    properties:
+      role:
         type: string
     type: object
   openapi.UpdateLatestVersionInfo:
@@ -5512,6 +5723,54 @@ paths:
       summary: Forgot password
       tags:
       - auth
+  /auth/github:
+    get:
+      consumes:
+      - application/json
+      description: Initiates GitHub OAuth flow with a 307 redirect to GitHub
+      parameters:
+      - description: post-OAuth redirect URL
+        in: query
+        name: redirect_url
+        type: string
+      produces:
+      - application/json
+      responses:
+        "307":
+          description: redirect to GitHub consent screen
+          schema:
+            type: string
+        "501":
+          description: GitHub OAuth is not configured on this server
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+      summary: GitHub OAuth login
+      tags:
+      - auth
+  /auth/google:
+    get:
+      consumes:
+      - application/json
+      description: Initiates Google OAuth flow with a 307 redirect to Google
+      parameters:
+      - description: post-OAuth redirect URL
+        in: query
+        name: redirect_url
+        type: string
+      produces:
+      - application/json
+      responses:
+        "307":
+          description: redirect to Google consent screen
+          schema:
+            type: string
+        "501":
+          description: Google OAuth is not configured on this server
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+      summary: Google OAuth login
+      tags:
+      - auth
   /auth/lockout/status:
     get:
       consumes:
@@ -5710,6 +5969,34 @@ paths:
       summary: Upload avatar
       tags:
       - auth
+  /auth/me/notifications/devices:
+    get:
+      description: Returns the current user's device-lifecycle notifications on every
+        channel. These are excluded from the general history so a device event is
+        reported in exactly one place; this is that place.
+      parameters:
+      - description: page size (max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: device notifications
+          schema:
+            $ref: '#/definitions/openapi.NotificationHistoryResult'
+        "401":
+          description: not authenticated
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+      summary: List device notifications
+      tags:
+      - notifications
   /auth/me/notifications/history:
     get:
       description: Returns the current user's delivered and failed notifications,
@@ -6153,54 +6440,6 @@ paths:
       summary: Verify MFA setup
       tags:
       - mfa
-  /auth/oauth/github:
-    post:
-      consumes:
-      - application/json
-      description: Initiates GitHub OAuth flow with a 307 redirect to GitHub
-      parameters:
-      - description: post-OAuth redirect URL
-        in: query
-        name: redirect_url
-        type: string
-      produces:
-      - application/json
-      responses:
-        "307":
-          description: redirect to GitHub consent screen
-          schema:
-            type: string
-        "500":
-          description: internal error
-          schema:
-            $ref: '#/definitions/openapi.ErrorResponse'
-      summary: GitHub OAuth login
-      tags:
-      - auth
-  /auth/oauth/google:
-    post:
-      consumes:
-      - application/json
-      description: Initiates Google OAuth flow with a 307 redirect to Google
-      parameters:
-      - description: post-OAuth redirect URL
-        in: query
-        name: redirect_url
-        type: string
-      produces:
-      - application/json
-      responses:
-        "307":
-          description: redirect to Google consent screen
-          schema:
-            type: string
-        "500":
-          description: internal error
-          schema:
-            $ref: '#/definitions/openapi.ErrorResponse'
-      summary: Google OAuth login
-      tags:
-      - auth
   /auth/organizations:
     get:
       consumes:
@@ -9369,6 +9608,69 @@ paths:
       summary: Read a device's update download progress
       tags:
       - updater
+  /instance/admins:
+    get:
+      consumes:
+      - application/json
+      description: Instance admin only. Returns the accounts that currently hold instance
+        authority — administrators only, never the deployment's full roster of users.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: administrators
+          schema:
+            $ref: '#/definitions/openapi.InstanceUserListResult'
+        "401":
+          description: not authenticated
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "403":
+          description: instance admin required
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+      summary: List instance administrators
+      tags:
+      - instance
+    post:
+      consumes:
+      - application/json
+      description: Instance admin only. Grants instance_admin or instance_viewer to
+        a user. With a ttl_minutes value the grant is a just-in-time elevation that
+        lapses on its own.
+      parameters:
+      - description: grant
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/openapi.GrantInstanceRoleRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: granted
+          schema:
+            $ref: '#/definitions/openapi.SuccessResult'
+        "400":
+          description: bad role or ttl
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "401":
+          description: not authenticated
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "403":
+          description: instance admin required, or self-grant refused
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "404":
+          description: user not found
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+      summary: Grant instance authority, optionally time-boxed
+      tags:
+      - instance
   /instance/lockout/unlock/{user_id}:
     post:
       consumes:
@@ -9533,6 +9835,98 @@ paths:
           schema:
             $ref: '#/definitions/openapi.ErrorResponse'
       summary: Re-enable an account
+      tags:
+      - instance
+  /instance/users/{id}/instance-role:
+    put:
+      consumes:
+      - application/json
+      description: Sets a user's instance role (instance_admin or none). Refuses self-changes
+        and refuses to remove the last instance admin.
+      parameters:
+      - description: user ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: role
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/openapi.UpdateInstanceRoleRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: role changed
+          schema:
+            $ref: '#/definitions/openapi.SuccessResult'
+        "400":
+          description: user id or role missing, or unknown role
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "401":
+          description: not authenticated
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "403":
+          description: instance admin required, or self-change refused
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "404":
+          description: user not found
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "409":
+          description: would remove the last instance admin
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+      summary: Grant or revoke deployment-wide authority
+      tags:
+      - instance
+  /instance/users/lookup:
+    get:
+      consumes:
+      - application/json
+      description: Instance admin only. Resolves a single account by its email AND
+        display name. Returns it only when the pair matches a verified, existing account;
+        otherwise a 404 whose message is the same regardless of which part was wrong.
+      parameters:
+      - description: account email
+        in: query
+        name: email
+        required: true
+        type: string
+      - description: account display name
+        in: query
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: the account
+          schema:
+            $ref: '#/definitions/openapi.InstanceUser'
+        "400":
+          description: email and name are both required
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "401":
+          description: not authenticated
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "403":
+          description: instance admin required
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "404":
+          description: no verified account matches that email and name
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+      summary: Look up one account by email and name
       tags:
       - instance
   /invitations:
@@ -9766,6 +10160,148 @@ paths:
       summary: Reject invitation
       tags:
       - invitations
+  /logs:
+    get:
+      description: Instance admin only. Returns the caller's own activity (scope=personal)
+        or their current organisation's (scope=organization, needs an org context).
+      parameters:
+      - description: personal (default) or organization
+        in: query
+        name: scope
+        type: string
+      - description: page size, max 200
+        in: query
+        name: limit
+        type: integer
+      - description: 'cursor: return rows older than this epoch-millis'
+        in: query
+        name: before
+        type: integer
+      - description: filter by action
+        in: query
+        name: action
+        type: string
+      - description: filter by result
+        in: query
+        name: result
+        type: string
+      - description: match action, resource, trace or actor
+        in: query
+        name: search
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: entries
+          schema:
+            $ref: '#/definitions/internal_api_handlers_logs.listJSON'
+        "400":
+          description: bad scope or missing org context
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "401":
+          description: authentication required
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "403":
+          description: instance admin required
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+      summary: List activity log entries
+      tags:
+      - logs
+  /logs/facets:
+    get:
+      description: Instance admin only. Action and result counts for the same scope
+        and window as the list, so the filter rail cannot disagree with the table.
+      parameters:
+      - description: personal (default) or organization
+        in: query
+        name: scope
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: counts
+          schema:
+            $ref: '#/definitions/internal_api_handlers_logs.facetsJSON'
+        "400":
+          description: bad scope or missing org context
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "401":
+          description: authentication required
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "403":
+          description: instance admin required
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+      summary: Activity log facet counts
+      tags:
+      - logs
+  /logs/volume:
+    get:
+      description: Instance admin only. Buckets the log into a time histogram, split
+        by one dimension (result, action, actor or resource_type). Covers the whole
+        window, not one page.
+      parameters:
+      - description: personal (default) or organization
+        in: query
+        name: scope
+        type: string
+      - description: result (default), action, actor or resource_type
+        in: query
+        name: by
+        type: string
+      - description: window start, epoch-millis
+        in: query
+        name: from
+        type: integer
+      - description: window end, epoch-millis
+        in: query
+        name: to
+        type: integer
+      - description: bucket width in ms; omit to size to the window
+        in: query
+        name: bucket
+        type: integer
+      - description: filter by action
+        in: query
+        name: action
+        type: string
+      - description: filter by result
+        in: query
+        name: result
+        type: string
+      - description: match action, resource, trace or actor
+        in: query
+        name: search
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: histogram
+          schema:
+            $ref: '#/definitions/internal_api_handlers_logs.volumeJSON'
+        "400":
+          description: bad scope, dimension or missing org context
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "401":
+          description: authentication required
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "403":
+          description: instance admin required
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+      summary: Activity volume histogram
+      tags:
+      - logs
   /me/capabilities:
     get:
       consumes:
@@ -10756,6 +11292,11 @@ paths:
         name: memberId
         required: true
         type: string
+      - description: reason for the change
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/openapi.MemberActionRequest'
       produces:
       - application/json
       responses:
@@ -10864,6 +11405,11 @@ paths:
         name: memberId
         required: true
         type: string
+      - description: reason for the change
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/openapi.MemberActionRequest'
       produces:
       - application/json
       responses:
@@ -10945,12 +11491,154 @@ paths:
       summary: Transfer ownership
       tags:
       - members
+  /organizations/{id}/pause:
+    post:
+      consumes:
+      - application/json
+      description: Pauses an organization. Its members keep their membership but every
+        org-scoped route refuses them until it is resumed, and the organization is
+        no longer offered for selection. Requires super_admin.
+      parameters:
+      - description: Organization ID
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
+      - description: organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: paused organization
+          schema:
+            $ref: '#/definitions/openapi.Organization'
+        "400":
+          description: organization id required
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "401":
+          description: authentication required
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "403":
+          description: access denied
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "404":
+          description: organization not found
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "409":
+          description: organization already paused or deleted
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+      summary: Pause organization
+      tags:
+      - organizations
+  /organizations/{id}/policy:
+    get:
+      consumes:
+      - application/json
+      description: 'Returns the organisation''s explicit policy values plus the default
+        for every known key. Readable by any member: a person is entitled to know
+        the rules that apply to them.'
+      parameters:
+      - description: Organization ID
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
+      - description: organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: organization policy
+          schema:
+            $ref: '#/definitions/openapi.OrganizationPolicyResult'
+        "400":
+          description: org id required
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "401":
+          description: authentication required
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "403":
+          description: not a member
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "500":
+          description: internal error
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+      summary: Get organization policy
+      tags:
+      - organizations
+    patch:
+      consumes:
+      - application/json
+      description: Upserts each key in a flat map. A null value clears the key, returning
+        it to its default. Every key and value is validated against the policy schema;
+        an unknown key or an out-of-range value is 400.
+      parameters:
+      - description: Organization ID
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
+      - description: organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: policy updates
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/openapi.OrganizationPolicyUpdateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: updated organization policy
+          schema:
+            $ref: '#/definitions/openapi.OrganizationPolicyResult'
+        "400":
+          description: org id required / invalid policy
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "401":
+          description: authentication required
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "403":
+          description: access denied
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "500":
+          description: internal error
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+      summary: Update organization policy
+      tags:
+      - organizations
   /organizations/{id}/preferences:
     get:
       consumes:
       - application/json
-      description: Returns the organisation's inheritable preference defaults. Readable
-        by any member (they inherit these), unlike the full settings which are admin-only.
+      description: Returns the organisation's explicit preference values as a flat
+        map — only what it has set, never system defaults. Readable by any member
+        (they inherit these), unlike the full settings which are admin-only.
       parameters:
       - description: Organization ID
         in: header
@@ -10968,7 +11656,7 @@ paths:
         "200":
           description: organization preference defaults
           schema:
-            $ref: '#/definitions/openapi.OrganizationSettingsResult'
+            $ref: '#/definitions/openapi.OrganizationPreferencesResult'
         "400":
           description: org id required
           schema:
@@ -10986,6 +11674,102 @@ paths:
           schema:
             $ref: '#/definitions/openapi.ErrorResponse'
       summary: Get organization preference defaults
+      tags:
+      - organizations
+    patch:
+      consumes:
+      - application/json
+      description: Upserts each key in a flat map. A null or empty-string value clears
+        the option so the next tier applies. Every key is validated against the same
+        schema the user-preference endpoint uses; an unknown key is 400.
+      parameters:
+      - description: Organization ID
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
+      - description: organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: preference updates
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/openapi.OrganizationPreferencesUpdateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: updated preference defaults
+          schema:
+            $ref: '#/definitions/openapi.OrganizationPreferencesResult'
+        "400":
+          description: org id required / invalid preference
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "401":
+          description: authentication required
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "403":
+          description: access denied
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "500":
+          description: internal error
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+      summary: Update organization preference defaults
+      tags:
+      - organizations
+  /organizations/{id}/resume:
+    post:
+      consumes:
+      - application/json
+      description: Resumes a paused organization, restoring access for its members.
+        Requires super_admin.
+      parameters:
+      - description: Organization ID
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
+      - description: organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: resumed organization
+          schema:
+            $ref: '#/definitions/openapi.Organization'
+        "400":
+          description: organization id required
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "401":
+          description: authentication required
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "403":
+          description: access denied
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "404":
+          description: organization not found
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "409":
+          description: organization is not paused
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+      summary: Resume organization
       tags:
       - organizations
   /organizations/{id}/settings:
@@ -11174,8 +11958,8 @@ paths:
     get:
       consumes:
       - application/json
-      description: Lists an organisation's stored git credentials. Token material
-        is never returned.
+      description: Lists an organisation's stored git credentials — the tokens a source
+        reads the repository of app installs with. Token material is never returned.
       parameters:
       - description: Organization ID
         in: header
@@ -11479,8 +12263,8 @@ paths:
       - provisioning
   /provisioning/instance:
     get:
-      description: Reports whether a boot provisioning file is configured and how
-        many GitOps repositories, resources, and connections exist.
+      description: Reports whether a boot provisioning file is configured, and how
+        many GitOps sources, application installs (resources) and credentials exist.
       parameters:
       - description: Organization ID
         in: header
@@ -11509,7 +12293,9 @@ paths:
     get:
       consumes:
       - application/json
-      description: Lists an organisation's repositories with their sync state.
+      description: Lists an organisation's sources — one branch of one repository
+        whose device files install applications into device containers — with their
+        sync state.
       parameters:
       - description: Organization ID
         in: header
@@ -11538,8 +12324,8 @@ paths:
       consumes:
       - application/json
       description: Validates the remote and branch against the provider before storing.
-        An unreachable remote is rejected rather than stored as a permanently failing
-        row.
+        An unreachable remote is rejected rather than stored as a source that installs
+        applications for a permanently failing row.
       parameters:
       - description: Organization ID
         in: header
@@ -11582,8 +12368,8 @@ paths:
     delete:
       consumes:
       - application/json
-      description: Removes a repository. Its resources and job history are removed
-        with it; devices keep the config they already run.
+      description: Removes a source. Its resources and job history are removed with
+        it; devices keep running the applications already installed in their containers.
       parameters:
       - description: Organization ID
         in: header
@@ -11624,7 +12410,7 @@ paths:
     get:
       consumes:
       - application/json
-      description: Returns one repository with its sync state.
+      description: Returns one source with its sync state.
       parameters:
       - description: Organization ID
         in: header
@@ -11712,9 +12498,9 @@ paths:
       - provisioning
   /provisioning/repositories/{id}/discovery:
     get:
-      description: Lists every manifest the repository declares with the action a
-        sync would take, plus the device directories it does not manage. Nothing is
-        applied.
+      description: Lists every device file the source declares with the action a sync
+        would take to install its applications, plus the device directories it does
+        not manage. Nothing is installed.
       parameters:
       - description: Organization ID
         in: header
@@ -11754,7 +12540,7 @@ paths:
       - provisioning
   /provisioning/repositories/{id}/events:
     get:
-      description: Lists who caused each action against this repository, newest first.
+      description: Lists who caused each action against this source, newest first.
       parameters:
       - description: Organization ID
         in: header
@@ -11925,7 +12711,7 @@ paths:
     get:
       consumes:
       - application/json
-      description: Returns a repository's recent sync runs, newest first.
+      description: Returns a source's recent sync runs, newest first.
       parameters:
       - description: Organization ID
         in: header
@@ -11963,7 +12749,7 @@ paths:
     get:
       consumes:
       - application/json
-      description: Returns one sync run with its per-manifest results.
+      description: Returns one sync run with its per-file results.
       parameters:
       - description: Organization ID
         in: header
@@ -12006,7 +12792,8 @@ paths:
     get:
       consumes:
       - application/json
-      description: Lists the manifests a repository owns, with each one's drift state.
+      description: Lists the application installs the source owns, with each one's
+        drift state.
       parameters:
       - description: Organization ID
         in: header
@@ -12042,8 +12829,9 @@ paths:
       - provisioning
   /provisioning/repositories/{id}/resources/{resourceId}/document:
     get:
-      description: Returns the signed config the device currently holds, as text.
-        This is the document this repository's manifest produced, not a rebuild.
+      description: Returns the signed document the device currently holds, as text
+        — the document this source's device file produced, which the container installs
+        its applications from. Not a rebuild.
       parameters:
       - description: Organization ID
         in: header
@@ -12200,8 +12988,8 @@ paths:
       - provisioning
   /provisioning/repositories/{id}/resources/{resourceId}/secrets:
     get:
-      description: Reads the names the device's current config declares and reports
-        which are set. Never returns a value.
+      description: Reads the secret names the apps installed in the device container
+        declare, and reports which are set. Never returns a value.
       parameters:
       - description: Organization ID
         in: header
@@ -12245,9 +13033,10 @@ paths:
     post:
       consumes:
       - application/json
-      description: Fetches the branch and plans as a full sync does, then applies
-        only this one resource. The job records the rest as skipped. The repository's
-        sync state is not stamped, because the repository was not synced.
+      description: Fetches the branch and plans as a full sync does, then installs
+        only this one resource into its device container. The job records the rest
+        as skipped. The source's sync state is not stamped, because the source was
+        not synced.
       parameters:
       - description: Organization ID
         in: header
@@ -12298,10 +13087,10 @@ paths:
     post:
       consumes:
       - application/json
-      description: Fetches the branch, discovers manifests, diffs them against the
-        resources this repository owns, and applies the new or changed ones through
-        the deploy service. With dry_run=true nothing is applied; the response is
-        the preview.
+      description: Fetches the branch, discovers device files, diffs them against
+        the resources this source owns, and installs the new or changed applications
+        into each device container through the deploy service. With dry_run=true nothing
+        is installed; the response is the preview.
       parameters:
       - description: Organization ID
         in: header
@@ -12391,7 +13180,7 @@ paths:
   /provisioning/scheduler:
     get:
       description: Reports whether the interval scheduler is running, its tick, which
-        repositories are due now, and when the next one becomes due.
+        sources are due now, and when the next one becomes due.
       parameters:
       - description: Organization ID
         in: header

@@ -43,7 +43,7 @@ describe('source list states', () => {
   it('teaches what a source is when there are none', () => {
     renderThemed(<SourceListEmpty />);
     expect(screen.getByText('No sources yet')).toBeInTheDocument();
-    expect(screen.getByText(/git repository whose manifests describe your devices/)).toBeInTheDocument();
+    expect(screen.getByText(/git repository whose files install applications into your device containers/)).toBeInTheDocument();
   });
 
   it('offers an add action only when the caller can write', () => {
@@ -158,7 +158,7 @@ describe('device presence', () => {
   });
 
   it('never calls an unknown device offline', () => {
-    // A null presence is "we could not read it", which is not the same as "it is down".
+
     renderThemed(<DevicePresenceLine online={null} />);
     expect(screen.getByText('Reachability unknown')).toBeInTheDocument();
     expect(screen.queryByText('Offline')).not.toBeInTheDocument();
@@ -179,10 +179,10 @@ describe('sync states', () => {
 
   it('reports the applied count with correct pluralisation', () => {
     const { rerender } = renderThemed(<SyncSucceeded applied={1} />);
-    expect(screen.getByText('Applied 1 manifest')).toBeInTheDocument();
+    expect(screen.getByText('Installed 1 app')).toBeInTheDocument();
 
     rerender(<SyncSucceeded applied={3} />);
-    expect(screen.getByText('Applied 3 manifests')).toBeInTheDocument();
+    expect(screen.getByText('Installed 3 apps')).toBeInTheDocument();
   });
 
   it('says everything was already up to date when nothing applied', () => {
@@ -208,7 +208,7 @@ describe('sync states', () => {
 
   it('renders the phase through one component rather than an inline chain', () => {
     const { rerender } = renderThemed(<SyncOutcome phase="succeeded" applied={4} />);
-    expect(screen.getByText('Applied 4 manifests')).toBeInTheDocument();
+    expect(screen.getByText('Installed 4 apps')).toBeInTheDocument();
 
     rerender(<SyncOutcome phase="partial" applied={4} failed={2} />);
     expect(screen.getByText('Applied 4, failed 2')).toBeInTheDocument();

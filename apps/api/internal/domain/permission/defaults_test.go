@@ -326,3 +326,74 @@ func TestSuperAdminReachesTheWholeUnrootedCatalog(t *testing.T) {
 		t.Error("usb_nodes is rooted-only and must not be in an unrooted allowlist")
 	}
 }
+
+// grantableActions is every action that has a resource scope, i.e. every action
+// a scoped grant can express. An action with no entry in actionScope is
+// instance- or personal-scoped and is deliberately not in this set.
+func grantableActions(t *testing.T) []string {
+	t.Helper()
+
+	out := make([]string, 0, 64)
+	for _, action := range permission.OrgScopedActions() {
+		out = append(out, string(action))
+	}
+	// OrgScopedActions covers org-scoped actions only; the device, updates,
+	// telemetry, diagnostics and inbox scopes are granted the same way, so the
+	// completeness check must span them too.
+	for _, action := range []permission.Action{
+		permission.ActionDeviceRead, permission.ActionDeviceWrite,
+		permission.ActionDeviceDelete, permission.ActionDeviceAssign,
+		permission.ActionCommand, permission.ActionShell, permission.ActionUsb,
+		permission.ActionDeviceDeploy,
+		permission.ActionAppsRead, permission.ActionAppsWrite,
+		permission.ActionTelemetryRead, permission.ActionTelemetryWrite,
+		permission.ActionDiagnosticsRead,
+		permission.ActionEventsRead, permission.ActionLogsRead,
+		permission.ActionConnectionsRead,
+		permission.ActionInboxRead, permission.ActionInboxWrite,
+		permission.ActionUpdateRead, permission.ActionUpdateWrite,
+		permission.ActionUpdateDelete,
+	} {
+		out = append(out, string(action))
+	}
+	return out
+}
+
+// TestSuperAdminHoldsEveryGrantableAction is the invariant the organisation's
+// owner rests on: super_admin is the top of the org ladder, so an action it
+// cannot hold is an action nobody in the organisation can hold. A new grantable
+// action added without a super_admin default therefore fails here rather than
+// shipping as a capability only a hand-written custom grant could reach.
+func TestSuperAdminHoldsEveryGrantableAction(t *testing.T) {
+	perms := permission.DefaultScopesForRole("super_admin")
+
+	for _, name := range grantableActions(t) {
+		action := permission.Action(name)
+		scopePrefix := permission.RequiredScope(action)
+		if scopePrefix == "" {
+			t.Errorf("%s has no resource scope; it cannot be granted", name)
+			continue
+		}
+
+		if !perms.Grants(action, permission.WildcardScope(scopePrefix)) {
+			t.Errorf("super_admin must hold %s on %s:*, but does not", name, scopePrefix)
+		}
+	}
+}
+
+// TestDeployIsSuperAdminOnly pins the one action that separates super_admin from
+// admin. Deploying applications is the organisation owner's capability; an admin
+// does not get it merely by being an admin.
+func TestDeployIsSuperAdminOnly(t *testing.T) {
+	devicesAll := permission.WildcardScope(permission.ScopeDevices)
+
+	admin := permission.DefaultScopesForRole("admin")
+	if admin.Grants(permission.ActionDeviceDeploy, devicesAll) {
+		t.Error("admin must not hold device.deploy; it is super_admin's")
+	}
+
+	superAdmin := permission.DefaultScopesForRole("super_admin")
+	if !superAdmin.Grants(permission.ActionDeviceDeploy, devicesAll) {
+		t.Error("super_admin must hold device.deploy on devices:*")
+	}
+}

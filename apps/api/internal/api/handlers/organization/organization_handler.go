@@ -57,8 +57,8 @@ func NewOrganizationHandler(
 // @Failure      500  {object}  openapi.ErrorResponse  "internal error"
 // @Router       /organizations [post]
 func (h *OrganizationHandler) Create(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
@@ -92,9 +92,9 @@ func (h *OrganizationHandler) Create(c *gin.Context) {
 		req.Name = "personal"
 	}
 
-	org, err := h.orgService.CreateOrganization(c.Request.Context(), op.ID, req.Name, req.Description, req.MaxMembers, req.Role)
+	org, err := h.orgService.CreateOrganization(c.Request.Context(), user.ID, req.Name, req.Description, req.MaxMembers, req.Role)
 	if err != nil {
-		slog.Error("CreateOrganization failed", "userID", op.ID, "name", req.Name, "error", err)
+		slog.Error("CreateOrganization failed", "userID", user.ID, "name", req.Name, "error", err)
 		if errors.Is(err, appOrganization.ErrMaxOrgsReached) {
 			h.presenter.Forbidden(c, "maximum 2 active organizations allowed")
 			return
@@ -115,6 +115,7 @@ func (h *OrganizationHandler) Create(c *gin.Context) {
 		CreatedAt:   org.CreatedAt.UnixMilli(),
 		MaxMembers:  org.MaxMembers,
 		IsActive:    org.IsActive(),
+		Lifecycle:   string(org.Lifecycle),
 	})
 }
 
@@ -130,13 +131,13 @@ func (h *OrganizationHandler) Create(c *gin.Context) {
 // @Failure      500  {object}  openapi.ErrorResponse  "internal error"
 // @Router       /organizations [get]
 func (h *OrganizationHandler) List(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
 
-	orgs, err := h.orgService.ListOrganizations(c.Request.Context(), op.ID)
+	orgs, err := h.orgService.ListOrganizations(c.Request.Context(), user.ID)
 	if err != nil {
 		h.presenter.InternalError(c, "failed to list organizations")
 		return
@@ -150,6 +151,7 @@ func (h *OrganizationHandler) List(c *gin.Context) {
 			CreatedBy:   org.CreatedBy,
 			MaxMembers:  org.MaxMembers,
 			IsActive:    org.IsActive(),
+			Lifecycle:   string(org.Lifecycle),
 			MemberCount: org.MemberCount,
 		}
 		if !org.CreatedAt.IsZero() {
@@ -181,8 +183,8 @@ func (h *OrganizationHandler) List(c *gin.Context) {
 // @Failure      500  {object}  openapi.ErrorResponse  "internal error"
 // @Router       /organizations/{id} [get]
 func (h *OrganizationHandler) Get(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
@@ -198,7 +200,7 @@ func (h *OrganizationHandler) Get(c *gin.Context) {
 	member := middleware.GetMembership(c)
 	if member == nil {
 		var err error
-		_, err = h.memberService.GetMembership(c.Request.Context(), op.ID, orgID)
+		_, err = h.memberService.GetMembership(c.Request.Context(), user.ID, orgID)
 		if err != nil {
 			h.presenter.Forbidden(c, "access denied")
 			return
@@ -229,6 +231,7 @@ func (h *OrganizationHandler) Get(c *gin.Context) {
 		UpdatedAt:   int64Ptr(org.UpdatedAt.UnixMilli()),
 		MaxMembers:  org.MaxMembers,
 		IsActive:    org.IsActive(),
+		Lifecycle:   string(org.Lifecycle),
 		MemberCount: org.MemberCount,
 	})
 }
@@ -249,8 +252,8 @@ func (h *OrganizationHandler) Get(c *gin.Context) {
 // @Failure      500  {object}  openapi.ErrorResponse  "internal error"
 // @Router       /organizations/{id} [patch]
 func (h *OrganizationHandler) Update(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
@@ -273,7 +276,7 @@ func (h *OrganizationHandler) Update(c *gin.Context) {
 	}
 	// These are sensitive fields that affect billing and org lifecycle.
 	if req.MaxMembers != nil || req.IsActive != nil {
-		member, err := h.memberService.GetMembership(c.Request.Context(), op.ID, orgID)
+		member, err := h.memberService.GetMembership(c.Request.Context(), user.ID, orgID)
 		if err != nil {
 			h.presenter.Forbidden(c, "access denied")
 			return
@@ -284,7 +287,7 @@ func (h *OrganizationHandler) Update(c *gin.Context) {
 		}
 	} else {
 		// For non-sensitive fields, just check if user can manage organization.
-		if err := h.memberService.CheckCanManageOrganization(c.Request.Context(), op.ID, orgID); err != nil {
+		if err := h.memberService.CheckCanManageOrganization(c.Request.Context(), user.ID, orgID); err != nil {
 			h.presenter.Forbidden(c, "access denied")
 			return
 		}
@@ -308,6 +311,7 @@ func (h *OrganizationHandler) Update(c *gin.Context) {
 		UpdatedAt:   int64Ptr(org.UpdatedAt.UnixMilli()),
 		MaxMembers:  org.MaxMembers,
 		IsActive:    org.IsActive(),
+		Lifecycle:   string(org.Lifecycle),
 		MemberCount: org.MemberCount,
 	})
 }
@@ -328,8 +332,8 @@ func (h *OrganizationHandler) Update(c *gin.Context) {
 // @Failure      500  {object}  openapi.ErrorResponse  "internal error"
 // @Router       /organizations/{id} [delete]
 func (h *OrganizationHandler) Delete(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
@@ -345,7 +349,7 @@ func (h *OrganizationHandler) Delete(c *gin.Context) {
 	member := middleware.GetMembership(c)
 	if member == nil {
 		var err error
-		member, err = h.memberService.GetMembership(c.Request.Context(), op.ID, orgID)
+		member, err = h.memberService.GetMembership(c.Request.Context(), user.ID, orgID)
 		if err != nil {
 			h.presenter.Forbidden(c, "access denied")
 			return
@@ -368,5 +372,113 @@ func (h *OrganizationHandler) Delete(c *gin.Context) {
 
 	h.presenter.OK(c, openapi.MessageResult{
 		Message: "organization deleted",
+	})
+}
+
+// Pause handles POST /v1/organizations/:id/pause.
+// @Summary      Pause organization
+// @Description  Pauses an organization. Its members keep their membership but every org-scoped route refuses them until it is resumed, and the organization is no longer offered for selection. Requires super_admin.
+// @Tags         organizations
+// @Accept       json
+// @Produce      json
+// @Param        X-Organization-ID  header  string  true  "Organization ID"
+// @Param        id  path  string  true  "organization ID"
+// @Success      200  {object}  openapi.Organization  "paused organization"
+// @Failure      400  {object}  openapi.ErrorResponse  "organization id required"
+// @Failure      401  {object}  openapi.ErrorResponse  "authentication required"
+// @Failure      403  {object}  openapi.ErrorResponse  "access denied"
+// @Failure      404  {object}  openapi.ErrorResponse  "organization not found"
+// @Failure      409  {object}  openapi.ErrorResponse  "organization already paused or deleted"
+// @Router       /organizations/{id}/pause [post]
+func (h *OrganizationHandler) Pause(c *gin.Context) {
+	h.setPaused(c, true)
+}
+
+// Resume handles POST /v1/organizations/:id/resume.
+// @Summary      Resume organization
+// @Description  Resumes a paused organization, restoring access for its members. Requires super_admin.
+// @Tags         organizations
+// @Accept       json
+// @Produce      json
+// @Param        X-Organization-ID  header  string  true  "Organization ID"
+// @Param        id  path  string  true  "organization ID"
+// @Success      200  {object}  openapi.Organization  "resumed organization"
+// @Failure      400  {object}  openapi.ErrorResponse  "organization id required"
+// @Failure      401  {object}  openapi.ErrorResponse  "authentication required"
+// @Failure      403  {object}  openapi.ErrorResponse  "access denied"
+// @Failure      404  {object}  openapi.ErrorResponse  "organization not found"
+// @Failure      409  {object}  openapi.ErrorResponse  "organization is not paused"
+// @Router       /organizations/{id}/resume [post]
+func (h *OrganizationHandler) Resume(c *gin.Context) {
+	h.setPaused(c, false)
+}
+
+// setPaused is the shared body of Pause and Resume. Pausing and resuming are one
+// transition seen from two sides, so the authorization, the not-found mapping and the
+// response projection live once rather than twice with a difference.
+func (h *OrganizationHandler) setPaused(c *gin.Context, paused bool) {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
+		h.presenter.Unauthorized(c, "authentication required")
+		return
+	}
+
+	orgID := c.Param("id")
+	if orgID == "" {
+		h.presenter.BadRequest(c, "organization id is required")
+		return
+	}
+
+	member := middleware.GetMembership(c)
+	if member == nil {
+		var err error
+		member, err = h.memberService.GetMembership(c.Request.Context(), user.ID, orgID)
+		if err != nil {
+			h.presenter.Forbidden(c, "access denied")
+			return
+		}
+	}
+
+	// Pausing changes what every member can do, so it is the same authority as
+	// deletion rather than settings.write.
+	if !member.Role.CanDeleteOrganization() {
+		h.presenter.Forbidden(c, "only super_admin can pause or resume an organization")
+		return
+	}
+
+	isActive := !paused
+
+	org, err := h.orgService.UpdateOrganization(c.Request.Context(), orgID, nil, nil, &isActive)
+	if err != nil {
+		switch {
+		case errors.Is(err, organization.ErrNotFound):
+			h.presenter.NotFound(c, "organization not found")
+		case errors.Is(err, organization.ErrInvalidOrganizationTransition):
+			// Pausing an already-paused org, or resuming an active or deleted one, is a
+			// no-op the state machine rightly refuses. 409 says the request was well
+			// formed but the organisation was not in a state to accept it, rather than
+			// inventing a 200 for a change that did not happen.
+			if paused {
+				h.presenter.Conflict(c, "organization is already paused, or has been deleted")
+			} else {
+				h.presenter.Conflict(c, "organization is not paused")
+			}
+		default:
+			h.presenter.InternalError(c, "failed to change organization state")
+		}
+
+		return
+	}
+
+	h.presenter.OK(c, openapi.Organization{
+		ID:          org.ID,
+		Name:        org.Name,
+		CreatedBy:   org.CreatedBy,
+		CreatedAt:   org.CreatedAt.UnixMilli(),
+		UpdatedAt:   int64Ptr(org.UpdatedAt.UnixMilli()),
+		MaxMembers:  org.MaxMembers,
+		IsActive:    org.IsActive(),
+		Lifecycle:   string(org.Lifecycle),
+		MemberCount: org.MemberCount,
 	})
 }

@@ -1,16 +1,3 @@
-/**
- * vyzorix-proxy-session-store.cjs
- *
- * Server-side session store.
- *
- * Each session holds the per-session signing key, auth tokens, CSRF token,
- * and organization context — none of which are exposed to the browser. The
- * browser only holds an opaque httpOnly cookie (_vyz_proxy_sid) that maps
- * to a session ID in this store.
- *
- * Sessions expire after sessionTtlMs (default 24h) and are cleaned up lazily.
- */
-
 'use strict';
 
 const crypto = require('node:crypto');
@@ -23,11 +10,6 @@ var debug = logger.debug;
 var info = logger.info;
 var warn = logger.warn;
 
-/**
- * The session fields worth keeping. Everything a session holds is server-side
- * only, and all of it is needed to resume after a restart — a session restored
- * without its signing key or tokens would be signed out in practice.
- */
 var PERSISTED_FIELDS = [
   'id',
   'createdAt',
@@ -41,8 +23,7 @@ var PERSISTED_FIELDS = [
   'organizationId',
   'userId',
   'apiSessionCookie',
-  // Set on logout. A defunct record keeps its id and timestamp for audit and is
-  // stripped of every credential, so it can never authenticate again.
+
   'defunctAt',
 ];
 
@@ -69,38 +50,18 @@ function createSession() {
   };
 }
 
-/**
- * How long a defunct record is kept before it is pruned. Long enough to answer
- * "when did this session end", short enough that the file cannot grow without
- * bound: every write rewrites the whole array.
- */
 var DEFUNCT_RETENTION_MS = (function () {
   var raw = process.env.PROXY_DEFUNCT_RETENTION_MS;
   var n = raw ? parseInt(raw, 10) : NaN;
   return Number.isNaN(n) ? 24 * 60 * 60 * 1000 : n;
 })();
 
-/**
- * A defunct session is one that was logged out. Its record survives for audit,
- * but it must never be treated as live.
- */
 function isDefunct(sess) {
   return Boolean(sess && sess.defunctAt);
 }
 
 var sessions = new Map();
 
-/**
- * Persistence.
- *
- * Sessions live in memory and are mirrored to a JSON file. A restart is common
- * during development and a redeploy is routine in production, and without this
- * every one of them signs every user out.
- *
- * The write is atomic (temp file + rename) so a crash mid-write cannot leave a
- * truncated file that fails to parse on the next start, and it is debounced
- * because a session is touched on every request.
- */
 var PERSIST_DEBOUNCE_MS = 1000;
 var persistTimer = null;
 var persistPending = false;
@@ -110,9 +71,7 @@ function snapshot() {
   var out = [];
   sessions.forEach(function (sess) {
     if (isDefunct(sess)) {
-      // Keep the record for audit, but only for the retention window: the whole
-      // array is rewritten on every persist, so an unbounded set would make
-      // each write progressively more expensive.
+
       if (now - sess.defunctAt > DEFUNCT_RETENTION_MS) return;
     } else if (now - sess.lastAccess > config.sessionTtlMs) {
       return;
@@ -140,7 +99,7 @@ function persistNow() {
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
     var tmp = file + '.tmp';
-    // mode 0600: the file holds signing keys and tokens, never world-readable.
+
     fs.writeFileSync(tmp, JSON.stringify(snapshot()), { encoding: 'utf8', mode: 0o600 });
     fs.renameSync(tmp, file);
   } catch (err) {
@@ -155,9 +114,6 @@ function schedulePersist() {
   if (persistTimer.unref) persistTimer.unref();
 }
 
-/**
- * Load persisted sessions, dropping any that have already expired.
- */
 function loadSessions() {
   var file = config.sessionFile;
   if (!file || !fs.existsSync(file)) return;
@@ -190,24 +146,16 @@ function loadSessions() {
       info('Restored sessions from disk', { count: loaded, file: file });
     }
   } catch (err) {
-    // A corrupt file must not stop the proxy from starting: warn and carry on
-    // with an empty store, which only costs the users a re-login.
+
     warn('Could not read the session file, starting empty', { file: file, error: err.message });
   }
 }
 
-/**
- * Get or create a session for the given cookie header.
- * @param {string|undefined} cookieHeader
- * @returns {ProxySession}
- */
 function getOrCreateSession(cookieHeader) {
   var existingId = extractCookie(cookieHeader, config.sessionCookieName);
   if (existingId) {
     var sess = sessions.get(existingId);
-    // A defunct (logged-out) record must never be resumed: the cookie is still
-    // in the browser until it is cleared, and handing the record back would
-    // resurrect a session the user ended.
+
     if (sess && !isDefunct(sess) && !isExpired(sess)) {
       sess.lastAccess = Date.now();
       return sess;
@@ -225,11 +173,6 @@ function getOrCreateSession(cookieHeader) {
   return newSess;
 }
 
-/**
- * Get an existing session without creating one.
- * @param {string|undefined} cookieHeader
- * @returns {ProxySession|null}
- */
 function getSession(cookieHeader) {
   var id = extractCookie(cookieHeader, config.sessionCookieName);
   if (!id) return null;
@@ -242,26 +185,11 @@ function getSession(cookieHeader) {
     return null;
   }
   sess.lastAccess = Date.now();
-  // The last-access stamp is what the TTL is measured from, so it must survive a
-  // restart; a debounced write keeps this off the request path.
+
   schedulePersist();
   return sess;
 }
 
-/**
- * End a session (called on logout).
- *
- * The record is marked defunct rather than deleted. Two reasons:
- *
- *   1. Audit. "This session ended at T" is answerable after the fact, which a
- *      deletion is not.
- *   2. Correctness. Every credential is stripped in the same step, so a defunct
- *      record can never authenticate, and every read path refuses it. Deleting
- *      the row was the intent, but nothing on the logout path called this, so
- *      logged-out sessions accumulated in the file as credential-less records.
- *
- * The record is pruned after DEFUNCT_RETENTION_MS.
- */
 function destroySession(cookieHeader) {
   var id = extractCookie(cookieHeader, config.sessionCookieName);
   if (!id) return null;
@@ -270,14 +198,13 @@ function destroySession(cookieHeader) {
   if (!sess) return null;
 
   if (isDefunct(sess)) {
-    // Idempotent: a repeated logout must not move the timestamp.
+
     return sess;
   }
 
   var userId = sess.userId;
   sess.defunctAt = Date.now();
-  // Strip every credential in the same step that marks the record dead, so the
-  // two can never disagree.
+
   sess.signingKey = null;
   sess.accessToken = null;
   sess.refreshToken = null;
@@ -291,9 +218,6 @@ function destroySession(cookieHeader) {
   return sess;
 }
 
-/**
- * Build the Set-Cookie header value for a session.
- */
 function sessionCookieHeader(sess) {
   var flags = [
     config.sessionCookieName + '=' + sess.id,
@@ -306,9 +230,6 @@ function sessionCookieHeader(sess) {
   return flags.join('; ');
 }
 
-/**
- * Clear the session cookie header value.
- */
 function clearSessionCookieHeader() {
   return config.sessionCookieName + '=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0';
 }
@@ -317,9 +238,6 @@ function isExpired(sess) {
   return Date.now() - sess.lastAccess > config.sessionTtlMs;
 }
 
-/**
- * Lazy cleanup of expired sessions.
- */
 function cleanupExpiredSessions() {
   var now = Date.now();
   var removed = 0;
@@ -336,19 +254,12 @@ function cleanupExpiredSessions() {
   return removed;
 }
 
-/**
- * Parse a cookie header and extract a named cookie value.
- */
 function extractCookie(cookieHeader, name) {
   if (!cookieHeader) return null;
   var match = cookieHeader.match(new RegExp('(?:^|;\\s*)' + name + '=([^;]+)'));
   return match ? match[1] : null;
 }
 
-/**
- * Parse all Set-Cookie headers from an upstream response.
- * @returns {Map<string, string>}
- */
 function parseSetCookies(setCookieHeaders) {
   var cookies = new Map();
   if (!setCookieHeaders) return cookies;

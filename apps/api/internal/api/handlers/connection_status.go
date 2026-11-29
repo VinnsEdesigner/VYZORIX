@@ -307,8 +307,8 @@ func (h *ConnectionStatusHandler) DisconnectDevice(c *gin.Context) {
 	}
 
 	// Require user auth.
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		_ = c.Error(apperrors.NewServerError(apperrors.CodeAuthTokenInvalid, "authentication required"))
 
 		return
@@ -326,12 +326,12 @@ func (h *ConnectionStatusHandler) DisconnectDevice(c *gin.Context) {
 
 	h.log.Info("device disconnected by operator",
 		"deviceId", deviceID,
-		"userId", op.ID,
+		"userId", user.ID,
 	)
 
 	c.JSON(http.StatusOK, openapi.DeviceDisconnectResult{
 		DeviceID:     deviceID,
 		Disconnected: true,
-		UserID:       op.ID,
+		UserID:       user.ID,
 	})
 }

@@ -19,8 +19,8 @@ func NewSuperAdminAuth() *SuperAdminAuth {
 // IMPORTANT: Requires organization ID in context - no global fallback.
 func (s *SuperAdminAuth) Middleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		op := GetUserFromContext(c)
-		if op == nil {
+		user := GetUserFromContext(c)
+		if user == nil {
 			responses.RespondStructuredAbort(c, http.StatusUnauthorized,
 
 				"Authentication required",
@@ -39,7 +39,7 @@ func (s *SuperAdminAuth) Middleware() gin.HandlerFunc {
 		}
 
 		// Check if user is super_admin in this specific organization.
-		if !op.IsSuperAdminIn(orgID) {
+		if !user.IsSuperAdminIn(orgID) {
 			responses.RespondStructuredAbort(c, http.StatusForbidden,
 
 				"Super admin access required in this organization",
@@ -56,8 +56,8 @@ func (s *SuperAdminAuth) Middleware() gin.HandlerFunc {
 // The user must be a super_admin in the current organization context.
 func RequireSuperAdmin() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		op := GetUserFromContext(c)
-		if op == nil {
+		user := GetUserFromContext(c)
+		if user == nil {
 			responses.RespondStructuredAbort(c, http.StatusUnauthorized,
 
 				"Authentication required",
@@ -76,7 +76,7 @@ func RequireSuperAdmin() gin.HandlerFunc {
 		}
 
 		// Check if user is super_admin in this specific organization.
-		if !op.IsSuperAdminIn(orgID) {
+		if !user.IsSuperAdminIn(orgID) {
 			responses.RespondStructuredAbort(c, http.StatusForbidden,
 
 				"Super admin access required in this organization",

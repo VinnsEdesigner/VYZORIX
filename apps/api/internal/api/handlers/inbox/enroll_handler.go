@@ -197,8 +197,8 @@ type claimRequest struct {
 // @Failure      409   {object}  openapi.ErrorResponse  "device already claimed"
 // @Router       /v1/device/claim [post]
 func (h *EnrollHandler) Claim(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		_ = c.Error(apperrors.NewServerError(apperrors.CodeAuthTokenInvalid, "authentication required"))
 
 		return
@@ -220,7 +220,7 @@ func (h *EnrollHandler) Claim(c *gin.Context) {
 
 	d, err := h.devices.Claim(c.Request.Context(), devicesvc.ClaimRequest{
 		PairingCode:    req.PairingCode,
-		UserID:         op.ID,
+		UserID:         user.ID,
 		OrganizationID: orgID,
 		Name:           req.Name,
 		TierCap:        req.TierCap,

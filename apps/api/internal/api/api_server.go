@@ -24,6 +24,7 @@ import (
 	devicehandlers "github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/handlers/device"
 	diagnosticshandlers "github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/handlers/diagnostics"
 	inboxhandlers "github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/handlers/inbox"
+	logshandler "github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/handlers/logs"
 	notificationhandlers "github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/handlers/notification"
 	organizationhandlers "github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/handlers/organization"
 	provisioninghandler "github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/handlers/provisioning"
@@ -73,6 +74,7 @@ import (
 	infraMetrics "github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/metrics"
 	infraauth "github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/security"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/storage"
+	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/storage/instancegrant"
 	infrawebhook "github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/webhook"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/worker"
 	hub "github.com/VinnsEdesigner/vyzorix/apps/api/internal/ws"
@@ -116,6 +118,11 @@ type ServerConfig struct {
 	DeviceSettingsService *device.DeviceSettingsService
 	OrgSettingsService    *orgapplication.OrganizationSettingsService
 	Config                config.Config
+	// AllowPrivateWebhooks mirrors the deployment setting so the alert channels build the
+	// same webhook client as the notification service. Always false in production; the
+	// config enforces that. It sits with the trailing scalars because fieldalignment wants
+	// a lone bool out of the pointer block.
+	AllowPrivateWebhooks bool
 }
 
 // LifecycleManager returns the worker manager for handler registration.
@@ -125,83 +132,88 @@ func (s *Server) LifecycleManager() *lifecycle.Manager {
 
 // Server is the main API server.
 type Server struct {
-	ContactPointHandler           *notificationhandlers.Handler
-	channelHandler                *channelhandlers.Handler
-	ServiceAccountHandler         *sahandlers.Handler
-	AnnotationHandler             *annotationhandlers.Handler
-	configVersionHandler          *cvhandlers.Handler
-	cache                         *infracache.Cache
-	lifecycleManager              *lifecycle.Manager
-	FCMRetryWorker                *worker.FCMRetryWorker
-	statsSvc                      *usagestats.Service
-	encryptKeyFn                  func(clientID string) ([]byte, bool)
-	authHandlers                  *authhandlers.AllHandlers
-	hub                           *hub.Hub
-	engine                        *gin.Engine
-	log                           *slog.Logger
-	deviceStatusHandler           *devicehandlers.StatusHandler
-	sessionManager                *infraauth.SessionManager
-	rateLimiter                   *middleware.RateLimiter
-	authLimiter                   *middleware.RateLimiter
-	cookieAuth                    *middleware.CookieAuth
-	signatureVerifier             *middleware.SignatureVerifier
-	lockout                       *middleware.Lockout
-	csrfProtector                 *middleware.CSRFProtector
-	turnstileVerifier             *middleware.TurnstileVerifier
-	revocationList                *infraauth.RevocationList
-	ipIntelligence                *middleware.IPIntelligence
-	hmacVerifier                  *cryptohmac.Verifier
-	sessionSignatureVerifier      *cryptohmac.Verifier
-	mwFactory                     *middleware.MiddlewareFactory
-	DB                            *storage.SQLite
-	dashboardRateLimiter          *middleware.DashboardRateLimiterMiddleware
-	deviceRegRateLimiter          *middleware.DeviceRegistrationRateLimiterMiddleware
-	AuditLogger                   *audit.Logger
-	deviceUpdaterHandler          *devicehandlers.UpdaterHandler
-	deviceListHandler             *devicehandlers.ListHandler
-	devicesHandler                *devicehandlers.DevicesHandler
-	commandHandler                *cmdhandlers.ExecuteHandler
-	confirmationHandler           *confirmationhandlers.Handler
-	commandAuthorizer             *command.Authorizer
-	grantRepo                     *storage.GrantRepository
-	scopeGuards                   []scopeGuard
-	groupRepo                     *storage.DeviceGroupRepository
-	InvitationStorage             *storage.InvitationStorage
-	features                      *featuremgmt.Manager
-	supportBundleHandler          *admin.SupportBundleHandler
-	updateCheckerHandler          *admin.UpdateCheckerHandler
-	searchService                 *searchsvc.Service
-	alertHandler                  *alerthandlers.Handler
-	AlertEvaluator                *alertapp.Evaluator
-	streamHandler                 *websockethandlers.StreamHandler
-	userTerminalHandler           *websockethandlers.UserTerminalHandler
-	recordingHandler              *websockethandlers.RecordingHandler
-	deviceFrameHandler            *websockethandlers.DeviceFrameHandler
-	ptyRelay                      *hub.PTYRelay
-	telemetryHistoryHandler       *handlers.TelemetryHistoryHandler
-	connectionStatusHandler       *handlers.ConnectionStatusHandler
-	adminClientsHandler           *admin.ClientsHandler
-	metricsHandler                *infraMetrics.MetricsHandler
-	commandHistoryHandler         *cmdhandlers.HistoryHandler
-	deviceLogsHandler             *devicehandlers.LogsHandler
-	deviceEventsHandler           *devicehandlers.EventsHandler
-	deviceMetricsHandler          *devicehandlers.MetricsHandler
-	deviceTelemetryHandler        *devicehandlers.TelemetryHandler
-	dashboardStatsHandler         *dashboardhandlers.StatsHandler
-	updaterHandler                *updaterhandlers.Handler
-	updatesHandler                *updateshandlers.UpdatesHandler
-	inboxHandler                  *inboxhandlers.Handler
-	enrollHandler                 *inboxhandlers.EnrollHandler
-	inboxService                  *inbox.Service
-	diagnosticsHandler            *diagnosticshandlers.Handler
-	diagnosticsInspectHandler     *diagnosticshandlers.InspectHandler
-	diagnosticsTimelineHandler    *diagnosticshandlers.TimelineHandler
-	apiKeysHandler                *authhandlers.Handler
-	superAdminAPIKeys             *admin.SuperAdminHandler
-	tenantAPIKeyAuth              *middleware.TenantAPIKeyAuth
+	ContactPointHandler        *notificationhandlers.Handler
+	channelHandler             *channelhandlers.Handler
+	ServiceAccountHandler      *sahandlers.Handler
+	AnnotationHandler          *annotationhandlers.Handler
+	configVersionHandler       *cvhandlers.Handler
+	cache                      *infracache.Cache
+	lifecycleManager           *lifecycle.Manager
+	FCMRetryWorker             *worker.FCMRetryWorker
+	statsSvc                   *usagestats.Service
+	encryptKeyFn               func(clientID string) ([]byte, bool)
+	authHandlers               *authhandlers.AllHandlers
+	hub                        *hub.Hub
+	engine                     *gin.Engine
+	log                        *slog.Logger
+	deviceStatusHandler        *devicehandlers.StatusHandler
+	sessionManager             *infraauth.SessionManager
+	rateLimiter                *middleware.RateLimiter
+	authLimiter                *middleware.RateLimiter
+	cookieAuth                 *middleware.CookieAuth
+	signatureVerifier          *middleware.SignatureVerifier
+	lockout                    *middleware.Lockout
+	csrfProtector              *middleware.CSRFProtector
+	turnstileVerifier          *middleware.TurnstileVerifier
+	revocationList             *infraauth.RevocationList
+	ipIntelligence             *middleware.IPIntelligence
+	hmacVerifier               *cryptohmac.Verifier
+	sessionSignatureVerifier   *cryptohmac.Verifier
+	mwFactory                  *middleware.MiddlewareFactory
+	DB                         *storage.SQLite
+	dashboardRateLimiter       *middleware.DashboardRateLimiterMiddleware
+	deviceRegRateLimiter       *middleware.DeviceRegistrationRateLimiterMiddleware
+	AuditLogger                *audit.Logger
+	deviceUpdaterHandler       *devicehandlers.UpdaterHandler
+	deviceListHandler          *devicehandlers.ListHandler
+	devicesHandler             *devicehandlers.DevicesHandler
+	commandHandler             *cmdhandlers.ExecuteHandler
+	confirmationHandler        *confirmationhandlers.Handler
+	commandAuthorizer          *command.Authorizer
+	grantRepo                  *storage.GrantRepository
+	scopeGuards                []scopeGuard
+	groupRepo                  *storage.DeviceGroupRepository
+	InvitationStorage          *storage.InvitationStorage
+	features                   *featuremgmt.Manager
+	supportBundleHandler       *admin.SupportBundleHandler
+	updateCheckerHandler       *admin.UpdateCheckerHandler
+	searchService              *searchsvc.Service
+	alertHandler               *alerthandlers.Handler
+	AlertEvaluator             *alertapp.Evaluator
+	streamHandler              *websockethandlers.StreamHandler
+	userTerminalHandler        *websockethandlers.UserTerminalHandler
+	recordingHandler           *websockethandlers.RecordingHandler
+	deviceFrameHandler         *websockethandlers.DeviceFrameHandler
+	ptyRelay                   *hub.PTYRelay
+	telemetryHistoryHandler    *handlers.TelemetryHistoryHandler
+	connectionStatusHandler    *handlers.ConnectionStatusHandler
+	adminClientsHandler        *admin.ClientsHandler
+	metricsHandler             *infraMetrics.MetricsHandler
+	commandHistoryHandler      *cmdhandlers.HistoryHandler
+	deviceLogsHandler          *devicehandlers.LogsHandler
+	deviceEventsHandler        *devicehandlers.EventsHandler
+	deviceMetricsHandler       *devicehandlers.MetricsHandler
+	deviceTelemetryHandler     *devicehandlers.TelemetryHandler
+	dashboardStatsHandler      *dashboardhandlers.StatsHandler
+	updaterHandler             *updaterhandlers.Handler
+	updatesHandler             *updateshandlers.UpdatesHandler
+	inboxHandler               *inboxhandlers.Handler
+	enrollHandler              *inboxhandlers.EnrollHandler
+	inboxService               *inbox.Service
+	diagnosticsHandler         *diagnosticshandlers.Handler
+	diagnosticsInspectHandler  *diagnosticshandlers.InspectHandler
+	diagnosticsTimelineHandler *diagnosticshandlers.TimelineHandler
+	apiKeysHandler             *authhandlers.Handler
+	superAdminAPIKeys          *admin.SuperAdminHandler
+	tenantAPIKeyAuth           *middleware.TenantAPIKeyAuth
+	// instanceGrants is the grant store. It is the source of truth for the effective
+	// instance role when present, because a grant carries an expiry a column cannot.
+	instanceGrants                *instancegrant.Repository
 	apiKeyRateLimiter             *middleware.InMemoryRateLimiter
 	organizationHandler           *organizationhandlers.OrganizationHandler
 	organizationSettingsHandler   *organizationhandlers.SettingsHandler
+	organizationPolicyHandler     *organizationhandlers.PolicyHandler
+	policyService                 *orgapplication.PolicyService
 	deviceSettingsHandler         *devicehandlers.SettingsHandler
 	invitationHandler             *organizationhandlers.InvitationHandler
 	provisioningConnectionHandler *provisioninghandler.ConnectionHandler
@@ -213,6 +225,7 @@ type Server struct {
 	provisioningSyncService       *provisioningapp.SyncService
 	provisioningAuditor           *provisioningapp.Auditor
 	provisioningScheduler         *provisioningapp.Scheduler
+	logsHandler                   *logshandler.Handler
 	memberHandler                 *organizationhandlers.MemberHandler
 	transferHandler               *devicehandlers.TransferHandler
 	// DeviceRepo is the org-scoped device lookup the deploy predicate and the
@@ -523,8 +536,8 @@ func (s *Server) wireFeatureHandlers(cfg *ServerConfig, presenter *response.Pres
 	notificationSvc := appnotification.NewService(cpRepo)
 	channels := map[notificationdomain.ChannelType]notificationdomain.Channel{
 		notificationdomain.ChannelTypeEmail:   appnotification.NewEmailChannel(emailService.NewService()),
-		notificationdomain.ChannelTypeWebhook: appnotification.NewWebhookChannel(infrawebhook.NewClient(10 * time.Second)),
-		notificationdomain.ChannelTypeSlack:   appnotification.NewSlackChannel(infrawebhook.NewClient(10 * time.Second)),
+		notificationdomain.ChannelTypeWebhook: appnotification.NewWebhookChannel(infrawebhook.NewForConfig(cfg.AllowPrivateWebhooks)),
+		notificationdomain.ChannelTypeSlack:   appnotification.NewSlackChannel(infrawebhook.NewForConfig(cfg.AllowPrivateWebhooks)),
 	}
 	dispatcher := appnotification.NewDispatcher(cpRepo, cpDeliveries, channels, cfg.Log)
 	alertNotifier := appnotification.NewAlertNotifierAdapter(dispatcher)
@@ -796,9 +809,7 @@ func (s *Server) wireDiagnosticsHandler(cfg *ServerConfig) {
 
 // ServerConfigWithDeps is the config for NewServerWithDeps using pre-wired dependencies.
 type ServerConfigWithDeps struct {
-	AlertConfig         config.AlertConfig
-	Version             string
-	Log                 *slog.Logger
+	CommandService      *command.Service
 	DB                  *storage.SQLite
 	Engine              *gin.Engine
 	Middleware          *wire.MiddlewareSet
@@ -806,14 +817,17 @@ type ServerConfigWithDeps struct {
 	SessionManager      *infraauth.SessionManager
 	Hub                 *hub.Hub
 	AuditLogger         *audit.Logger
-	UpdatesService      *updatesapp.Service
 	APIKeyService       *keys.APIKeyService
-	CommandService      *command.Service
-	ConfirmationService *confirmation.Service
+	UpdatesService      *updatesapp.Service
 	DeviceRepo          *storage.DeviceRepository
+	ConfirmationService *confirmation.Service
+	Log                 *slog.Logger
 	IdempotencyRepo     *storage.IdempotencyRepository
 	FCMRetryWorker      *worker.FCMRetryWorker
 	Metrics             *infraMetrics.Metrics
+	PolicyService       *orgapplication.PolicyService
+	Version             string
+	AlertConfig         config.AlertConfig
 	Config              config.Config
 }
 
@@ -867,6 +881,7 @@ func NewServerWithDeps(cfg *ServerConfigWithDeps) *Server {
 		hub:                      cfg.Hub,
 		AuditLogger:              cfg.AuditLogger,
 		tenantAPIKeyAuth:         cfg.Middleware.TenantAPIKeyAuth,
+		instanceGrants:           instancegrant.NewRepository(cfg.DB.DB()),
 		apiKeyRateLimiter:        cfg.Middleware.APIKeyRateLimiter,
 		idempotencyRepo:          cfg.IdempotencyRepo,
 	}
@@ -893,6 +908,8 @@ func NewServerWithDeps(cfg *ServerConfigWithDeps) *Server {
 	// Organization handlers.
 	s.organizationHandler = cfg.HandlerSet.Organization
 	s.organizationSettingsHandler = cfg.HandlerSet.OrgSettings
+	s.organizationPolicyHandler = cfg.HandlerSet.OrgPolicy
+	s.policyService = cfg.PolicyService
 	s.deviceSettingsHandler = cfg.HandlerSet.DeviceSettings
 	s.invitationHandler = cfg.HandlerSet.Invitation
 	s.provisioningConnectionHandler = cfg.HandlerSet.ProvisioningConnection
@@ -904,6 +921,7 @@ func NewServerWithDeps(cfg *ServerConfigWithDeps) *Server {
 	s.provisioningSyncService = cfg.HandlerSet.ProvisioningSyncService
 	s.provisioningAuditor = cfg.HandlerSet.ProvisioningAuditor
 	s.provisioningScheduler = cfg.HandlerSet.ProvisioningScheduler
+	s.logsHandler = cfg.HandlerSet.Logs
 	s.memberHandler = cfg.HandlerSet.Member
 	s.transferHandler = cfg.HandlerSet.Transfer
 
@@ -930,9 +948,13 @@ func NewServerWithDeps(cfg *ServerConfigWithDeps) *Server {
 		DeviceSettingsService: cfg.HandlerSet.DeviceSettingsService,
 		OrgSettingsService:    cfg.HandlerSet.OrgSettingsService,
 		AlertConfig:           cfg.AlertConfig,
-		AppCheckVerifier:      cfg.HandlerSet.AppCheckVerifier,
-		Hub:                   cfg.Hub,
-		ServerSigner:          cfg.HandlerSet.ServerSigner,
+		// The alert channels build their own webhook client; passing the same flag keeps
+		// them reachable from a local receiver when the operator has opted in, instead of
+		// silently keeping the production guard while the notification service drops it.
+		AllowPrivateWebhooks: cfg.Config.AllowPrivateWebhooks,
+		AppCheckVerifier:     cfg.HandlerSet.AppCheckVerifier,
+		Hub:                  cfg.Hub,
+		ServerSigner:         cfg.HandlerSet.ServerSigner,
 	}
 	s.wireAuthorizationWiring(serverCfg)
 	s.wireOperationalHandlers(serverCfg)
@@ -970,6 +992,12 @@ func NewServerWithDeps(cfg *ServerConfigWithDeps) *Server {
 // UsageStatsService returns the self-telemetry snapshot service.
 func (s *Server) UsageStatsService() *usagestats.Service {
 	return s.statsSvc
+}
+
+// PolicyService returns the organisation policy reader, or nil when it is not
+// wired. The retention worker needs it to learn each organisation's retention.
+func (s *Server) PolicyService() *orgapplication.PolicyService {
+	return s.policyService
 }
 
 // PTYRelay returns the terminal session relay, or nil when PTY is not wired.

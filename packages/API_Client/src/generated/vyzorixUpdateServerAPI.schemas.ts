@@ -214,6 +214,78 @@ export interface EnrollResponse {
   pollIntervalSeconds?: number;
 }
 
+export type EntryJSONMetadata = {[key: string]: string};
+
+export interface EntryJSON {
+  action?: string;
+  actor?: string;
+  actor_type?: string;
+  created_at?: number;
+  id?: string;
+  ip_address?: string;
+  /**
+     * Message is the human-readable sentence, so a client shows "Deleted user jane" rather
+     * than "admin_action". The action stays for filtering.
+     */
+  message?: string;
+  metadata?: EntryJSONMetadata;
+  new_value?: string;
+  /**
+     * OldValue/NewValue are the before/after state of a mutated resource, JSON-encoded.
+     * They are what makes an entry an explanation rather than a note.
+     */
+  old_value?: string;
+  org_id?: string;
+  resource_id?: string;
+  resource_type?: string;
+  result?: string;
+  /**
+     * RiskTier classifies how dangerous the audited operation was, when the writer set it
+     * (command execution and other high-risk paths). Empty means "not classified".
+     */
+  risk_tier?: string;
+  trace_id?: string;
+  user_agent?: string;
+  user_id?: string;
+}
+
+export interface FacetJSON {
+  count?: number;
+  value?: string;
+}
+
+export interface FacetsJSON {
+  actions?: FacetJSON[];
+  results?: FacetJSON[];
+  scope?: string;
+}
+
+export interface ListJSON {
+  entries?: EntryJSON[];
+  has_more?: boolean;
+  next_before?: number;
+  scope?: string;
+}
+
+export type VolumeBucketJSONCounts = {[key: string]: number};
+
+export interface VolumeBucketJSON {
+  counts?: VolumeBucketJSONCounts;
+  end?: number;
+  start?: number;
+  total?: number;
+}
+
+export interface VolumeJSON {
+  bucket_ms?: number;
+  buckets?: VolumeBucketJSON[];
+  by?: string;
+  max?: number;
+  scope?: string;
+  series?: string[];
+  total?: number;
+}
+
 export interface InstanceSummary {
   /**
      * BootSeedSet reports whether a boot seed file is configured. The path itself is not
@@ -1332,6 +1404,13 @@ export interface GlobalAPIKeyStatsResult {
   total_users?: number;
 }
 
+export interface GrantInstanceRoleRequest {
+  reason?: string;
+  role?: string;
+  ttl_minutes?: number;
+  user_id?: string;
+}
+
 export interface InboxAckRequest {
   action?: string;
   notes?: string;
@@ -1393,6 +1472,18 @@ export interface InboxResendResult {
   id?: string;
   imei?: string;
   status?: string;
+}
+
+export interface InstanceUser {
+  disabled?: boolean;
+  email?: string;
+  id?: string;
+  instance_role?: string;
+  name?: string;
+}
+
+export interface InstanceUserListResult {
+  users?: InstanceUser[];
 }
 
 export interface Invitation {
@@ -1577,6 +1668,10 @@ export interface MeResult {
   selected_organization?: OrganizationInfo;
 }
 
+export interface MemberActionRequest {
+  reason?: string;
+}
+
 export interface MessageResult {
   message?: string;
 }
@@ -1694,6 +1789,7 @@ export interface Organization {
   description?: string;
   id?: string;
   is_active?: boolean;
+  lifecycle?: string;
   max_members?: number;
   member_count?: number;
   name?: string;
@@ -1724,6 +1820,36 @@ export interface OrganizationMemberListResult {
   members?: OrganizationMember[];
 }
 
+export type OrganizationPolicyResultDefaults = {[key: string]: unknown};
+
+export type OrganizationPolicyResultPolicy = {[key: string]: unknown};
+
+export interface OrganizationPolicyResult {
+  defaults?: OrganizationPolicyResultDefaults;
+  policy?: OrganizationPolicyResultPolicy;
+}
+
+export type OrganizationPolicyUpdateRequestPolicy = {[key: string]: unknown};
+
+export interface OrganizationPolicyUpdateRequest {
+  policy?: OrganizationPolicyUpdateRequestPolicy;
+}
+
+export type OrganizationPreferencesResultPreferences = {[key: string]: unknown};
+
+export interface OrganizationPreferencesResult {
+  enforced?: string[];
+  preferences?: OrganizationPreferencesResultPreferences;
+}
+
+export type OrganizationPreferencesUpdateRequestPreferences = {[key: string]: unknown};
+
+export interface OrganizationPreferencesUpdateRequest {
+  enforcedKeys?: string[];
+  preferences?: OrganizationPreferencesUpdateRequestPreferences;
+  unenforcedKeys?: string[];
+}
+
 export interface OrganizationSettingsResult {
   alertCooldownMinutes?: number;
   createdAt?: string;
@@ -1743,13 +1869,22 @@ export interface PollVerificationResult {
   status?: string;
 }
 
+export interface PreferenceValue {
+  enforced?: boolean;
+  source?: string;
+  value?: unknown;
+}
+
 export type PreferencesResultPreferences = {[key: string]: unknown};
 
 export type PreferencesResultResolved = {[key: string]: string};
 
+export type PreferencesResultSources = {[key: string]: PreferenceValue};
+
 export interface PreferencesResult {
   preferences?: PreferencesResultPreferences;
   resolved?: PreferencesResultResolved;
+  sources?: PreferencesResultSources;
   theme?: string;
 }
 
@@ -2113,6 +2248,10 @@ export interface UpdateInboxEntryRequest {
   status?: string;
 }
 
+export interface UpdateInstanceRoleRequest {
+  role?: string;
+}
+
 export interface UpdateLatestVersionInfo {
   apkFilename?: string;
   apkSize?: number;
@@ -2429,6 +2568,31 @@ page?: number;
 limit?: number;
 };
 
+export type GetAuthGithubParams = {
+/**
+ * post-OAuth redirect URL
+ */
+redirect_url?: string;
+};
+
+export type GetAuthGoogleParams = {
+/**
+ * post-OAuth redirect URL
+ */
+redirect_url?: string;
+};
+
+export type GetAuthMeNotificationsDevicesParams = {
+/**
+ * page size (max 100)
+ */
+limit?: number;
+/**
+ * page offset
+ */
+offset?: number;
+};
+
 export type GetAuthMeNotificationsHistoryParams = {
 /**
  * filter by channel (email, slack, webhook)
@@ -2446,20 +2610,6 @@ limit?: number;
  * page offset
  */
 offset?: number;
-};
-
-export type PostAuthOauthGithubParams = {
-/**
- * post-OAuth redirect URL
- */
-redirect_url?: string;
-};
-
-export type PostAuthOauthGoogleParams = {
-/**
- * post-OAuth redirect URL
- */
-redirect_url?: string;
 };
 
 export type GetAuthPollVerificationParams = {
@@ -2699,6 +2849,86 @@ hard?: boolean;
 };
 
 export type GetDownloadProgressDeviceId200 = { [key: string]: unknown };
+
+export type GetInstanceUsersLookupParams = {
+/**
+ * account email
+ */
+email: string;
+/**
+ * account display name
+ */
+name: string;
+};
+
+export type GetLogsParams = {
+/**
+ * personal (default) or organization
+ */
+scope?: string;
+/**
+ * page size, max 200
+ */
+limit?: number;
+/**
+ * cursor: return rows older than this epoch-millis
+ */
+before?: number;
+/**
+ * filter by action
+ */
+action?: string;
+/**
+ * filter by result
+ */
+result?: string;
+/**
+ * match action, resource, trace or actor
+ */
+search?: string;
+};
+
+export type GetLogsFacetsParams = {
+/**
+ * personal (default) or organization
+ */
+scope?: string;
+};
+
+export type GetLogsVolumeParams = {
+/**
+ * personal (default) or organization
+ */
+scope?: string;
+/**
+ * result (default), action, actor or resource_type
+ */
+by?: string;
+/**
+ * window start, epoch-millis
+ */
+from?: number;
+/**
+ * window end, epoch-millis
+ */
+to?: number;
+/**
+ * bucket width in ms; omit to size to the window
+ */
+bucket?: number;
+/**
+ * filter by action
+ */
+action?: string;
+/**
+ * filter by result
+ */
+result?: string;
+/**
+ * match action, resource, trace or actor
+ */
+search?: string;
+};
 
 export type GetOrganizationsIdInvitationsParams = {
 /**

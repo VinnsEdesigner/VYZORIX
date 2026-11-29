@@ -633,6 +633,15 @@ var migrations = []Migration{
 	// Dismissing an activity event hides it from the list instead of deleting it: the trail
 	// records who changed what, and a delete button would let that record be erased.
 	{Apply: migrateProvisioningEventDismissal, Name: "provisioning_event_dismissal", Version: 103},
+	// An audit entry records the organisation it belongs to, so the org log can be read without
+	// guessing from the actor's memberships. Nullable: pre-existing rows stay unattributed.
+	{Apply: migrateAuditLogOrgAttribution, Name: "audit_log_org_attribution", Version: 104},
+	// An idempotency record records the organisation it belongs to, so a duplicate or a
+	// collision can be traced to a tenant. Nullable: a pre-existing or anonymous row has none.
+	{Apply: migrateIdempotencyOrgAttribution, Name: "idempotency_org_attribution", Version: 105},
+	// Instance authority as first-class grant records: who granted it, when, why, and until
+	// when. Just-in-time elevation needs an expiry to live on, which a column cannot hold.
+	{Apply: migrateInstanceGrants, Name: "instance_grants", Version: 106},
 }
 
 // runMigrations applies all pending migrations.
@@ -782,7 +791,6 @@ func migrateCreateUsers(tx *sql.Tx) error {
 			email TEXT NOT NULL UNIQUE,
 			name TEXT NOT NULL,
 			password_hash TEXT,
-			role TEXT NOT NULL DEFAULT 'operator',
 			mfa_secret TEXT,
 			mfa_secret_mac TEXT,
 			mfa_enabled INTEGER NOT NULL DEFAULT 0,

@@ -7,24 +7,41 @@
  */
 import {
   useMutation,
+  useQuery,
   useQueryClient
 } from '@tanstack/react-query';
 import type {
+  DataTag,
+  DefinedInitialDataOptions,
+  DefinedUseQueryResult,
+  InvalidateOptions,
   MutationFunction,
   MutationFunctionContext,
   QueryClient,
+  QueryFunction,
+  QueryKey,
+  UndefinedInitialDataOptions,
   UseMutationOptions,
-  UseMutationResult
+  UseMutationResult,
+  UseQueryOptions,
+  UseQueryResult
 } from '@tanstack/react-query';
 
 import type {
   ErrorResponse,
-  SuccessResult
+  GetInstanceUsersLookupParams,
+  GrantInstanceRoleRequest,
+  InstanceUser,
+  InstanceUserListResult,
+  SuccessResult,
+  UpdateInstanceRoleRequest
 } from '../../../../../packages/API_Client/src/generated/schemas';
 
 import { customAxios } from '../../../../../packages/API_Client/src/generated/rest-bridge';
+import organizationScopedQueryKey from '.././query-key-mutator';
 import { getGetAdminApiKeysQueryKey, getGetAdminApiKeysStatsQueryKey, getGetAdminClientsQueryKey, getGetAdminSupportBundleQueryKey, getGetAuthAdminUsersQueryKey, getGetAuthAdminUsersStatsQueryKey } from '../admin/admin-operations';
 import { getGetAuthLockoutStatusQueryKey, getGetAuthMeQueryKey, getGetAuthOrganizationsQueryKey, getGetAuthPollVerificationQueryKey, getGetAuthResendVerificationQueryKey, getGetAuthVerifyEmailQueryKey } from '../auth/auth-session';
+import { getGetMeCapabilitiesQueryKey } from '../me/me';
 import { getGetAuthSessionsQueryKey } from '../sessions/auth-sessions';
 
 
@@ -32,7 +49,221 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 
-export const getPostInstanceLockoutUnlockUserIdUrl = (userId: string,) => {
+const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
+  const result = { queryKey } as T & { queryKey: K };
+  for (const key of Object.keys(query)) {
+    // The explicit queryKey always wins, matching the previous
+    // `{ ...query, queryKey }` spread where it was set last.
+    if (key === 'queryKey') continue;
+    Object.defineProperty(result, key, {
+      enumerable: true,
+      configurable: true,
+      get: () => (query as Record<string, unknown>)[key],
+    });
+  }
+  return result;
+};
+
+export const getGetInstanceAdminsUrl = () => {
+
+
+
+
+  return `/instance/admins`
+}
+
+/**
+ * Instance admin only. Returns the accounts that currently hold instance authority — administrators only, never the deployment's full roster of users.
+ * @summary List instance administrators
+ */
+export const getInstanceAdmins = async ( options?: Parameters<typeof customAxios>[1]): Promise<InstanceUserListResult> => {
+
+  return customAxios<InstanceUserListResult>(getGetInstanceAdminsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetInstanceAdminsQueryKey = () =>
+    organizationScopedQueryKey({  }, { url: `/instance/admins` });
+
+
+export const useGetInstanceAdminsQueryOptions = <TData = Awaited<ReturnType<typeof getInstanceAdmins>>, TError = ErrorResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInstanceAdmins>>, TError, TData>>, request?: SecondParameter<typeof customAxios>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  organizationScopedQueryKey({  }, { url: `/instance/admins`, queryOptions });
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInstanceAdmins>>> = ({ signal }) => getInstanceAdmins({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getInstanceAdmins>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetInstanceAdminsQueryResult = NonNullable<Awaited<ReturnType<typeof getInstanceAdmins>>>
+export type GetInstanceAdminsQueryError = ErrorResponse
+
+
+export function useGetInstanceAdmins<TData = Awaited<ReturnType<typeof getInstanceAdmins>>, TError = ErrorResponse>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInstanceAdmins>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInstanceAdmins>>,
+          TError,
+          Awaited<ReturnType<typeof getInstanceAdmins>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetInstanceAdmins<TData = Awaited<ReturnType<typeof getInstanceAdmins>>, TError = ErrorResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInstanceAdmins>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInstanceAdmins>>,
+          TError,
+          Awaited<ReturnType<typeof getInstanceAdmins>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetInstanceAdmins<TData = Awaited<ReturnType<typeof getInstanceAdmins>>, TError = ErrorResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInstanceAdmins>>, TError, TData>>, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List instance administrators
+ */
+
+export function useGetInstanceAdmins<TData = Awaited<ReturnType<typeof getInstanceAdmins>>, TError = ErrorResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInstanceAdmins>>, TError, TData>>, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = useGetInstanceAdminsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+/**
+ * @summary List instance administrators
+ */
+export const invalidateGetInstanceAdmins = async (
+ queryClient: QueryClient,  options?: InvalidateOptions
+  ): Promise<QueryClient> => {
+
+  await queryClient.invalidateQueries({ queryKey: organizationScopedQueryKey({  }, { url: `/instance/admins` }) }, options);
+
+  return queryClient;
+}
+
+
+
+
+export const getPostInstanceAdminsUrl = () => {
+
+
+
+
+  return `/instance/admins`
+}
+
+/**
+ * Instance admin only. Grants instance_admin or instance_viewer to a user. With a ttl_minutes value the grant is a just-in-time elevation that lapses on its own.
+ * @summary Grant instance authority, optionally time-boxed
+ */
+export const postInstanceAdmins = async (grantInstanceRoleRequest: GrantInstanceRoleRequest, options?: Parameters<typeof customAxios>[1]): Promise<SuccessResult> => {
+
+    const getHeaders = (h?: HeadersInit | Headers): Record<string, string> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return customAxios<SuccessResult>(getPostInstanceAdminsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(grantInstanceRoleRequest)
+  }
+);}
+
+
+
+
+
+export const getPostInstanceAdminsMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(queryClient: QueryClient, options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postInstanceAdmins>>, TError,{data: GrantInstanceRoleRequest}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
+): UseMutationOptions<Awaited<ReturnType<typeof postInstanceAdmins>>, TError,{data: GrantInstanceRoleRequest}, TContext> => {
+
+const mutationKey = ['postInstanceAdmins'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postInstanceAdmins>>, {data: GrantInstanceRoleRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  postInstanceAdmins(data,requestOptions)
+        }
+
+  const onSuccess = (data: Awaited<ReturnType<typeof postInstanceAdmins>>, variables: {data: GrantInstanceRoleRequest}, onMutateResult: TContext, context: MutationFunctionContext) => {
+        if (!options?.skipInvalidation) {
+        queryClient.invalidateQueries({ queryKey: getGetMeCapabilitiesQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetInstanceAdminsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthLockoutStatusQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthMeQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthOrganizationsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthPollVerificationQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthResendVerificationQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthVerifyEmailQueryKey() });
+        }
+        mutationOptions?.onSuccess?.(data, variables, onMutateResult, context);
+      };
+
+
+
+
+  return  { ...mutationOptions, mutationFn, onSuccess }}
+
+    export type PostInstanceAdminsMutationResult = NonNullable<Awaited<ReturnType<typeof postInstanceAdmins>>>
+    export type PostInstanceAdminsMutationBody = GrantInstanceRoleRequest
+    export type PostInstanceAdminsMutationError = ErrorResponse
+
+    /**
+ * @summary Grant instance authority, optionally time-boxed
+ */
+export const usePostInstanceAdmins = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postInstanceAdmins>>, TError,{data: GrantInstanceRoleRequest}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postInstanceAdmins>>,
+        TError,
+        {data: GrantInstanceRoleRequest},
+        TContext
+      > => {
+      const backupQueryClient = useQueryClient();
+      return useMutation(getPostInstanceAdminsMutationOptions(queryClient ?? backupQueryClient, options), queryClient);
+    }
+    export const getPostInstanceLockoutUnlockUserIdUrl = (userId: string,) => {
 
 
 
@@ -89,6 +320,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     queryClient.invalidateQueries({ queryKey: getGetAuthAdminUsersStatsQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthSessionsQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthLockoutStatusQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetMeCapabilitiesQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetInstanceAdminsQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthMeQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthOrganizationsQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthPollVerificationQueryKey() });
@@ -121,7 +354,123 @@ export const usePostInstanceLockoutUnlockUserId = <TError = ErrorResponse,
       const backupQueryClient = useQueryClient();
       return useMutation(getPostInstanceLockoutUnlockUserIdMutationOptions(queryClient ?? backupQueryClient, options), queryClient);
     }
-    export const getDeleteInstanceUsersIdUrl = (id: string,) => {
+    export const getGetInstanceUsersLookupUrl = (params: GetInstanceUsersLookupParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/instance/users/lookup?${stringifiedParams}` : `/instance/users/lookup`
+}
+
+/**
+ * Instance admin only. Resolves a single account by its email AND display name. Returns it only when the pair matches a verified, existing account; otherwise a 404 whose message is the same regardless of which part was wrong.
+ * @summary Look up one account by email and name
+ */
+export const getInstanceUsersLookup = async (params: GetInstanceUsersLookupParams, options?: Parameters<typeof customAxios>[1]): Promise<InstanceUser> => {
+
+  return customAxios<InstanceUser>(getGetInstanceUsersLookupUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetInstanceUsersLookupQueryKey = (params?: GetInstanceUsersLookupParams,) =>
+    organizationScopedQueryKey({ params }, { url: `/instance/users/lookup` });
+
+
+export const useGetInstanceUsersLookupQueryOptions = <TData = Awaited<ReturnType<typeof getInstanceUsersLookup>>, TError = ErrorResponse>(params: GetInstanceUsersLookupParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInstanceUsersLookup>>, TError, TData>>, request?: SecondParameter<typeof customAxios>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  organizationScopedQueryKey({ params }, { url: `/instance/users/lookup`, queryOptions });
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInstanceUsersLookup>>> = ({ signal }) => getInstanceUsersLookup(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getInstanceUsersLookup>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetInstanceUsersLookupQueryResult = NonNullable<Awaited<ReturnType<typeof getInstanceUsersLookup>>>
+export type GetInstanceUsersLookupQueryError = ErrorResponse
+
+
+export function useGetInstanceUsersLookup<TData = Awaited<ReturnType<typeof getInstanceUsersLookup>>, TError = ErrorResponse>(
+ params: GetInstanceUsersLookupParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInstanceUsersLookup>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInstanceUsersLookup>>,
+          TError,
+          Awaited<ReturnType<typeof getInstanceUsersLookup>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetInstanceUsersLookup<TData = Awaited<ReturnType<typeof getInstanceUsersLookup>>, TError = ErrorResponse>(
+ params: GetInstanceUsersLookupParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInstanceUsersLookup>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInstanceUsersLookup>>,
+          TError,
+          Awaited<ReturnType<typeof getInstanceUsersLookup>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetInstanceUsersLookup<TData = Awaited<ReturnType<typeof getInstanceUsersLookup>>, TError = ErrorResponse>(
+ params: GetInstanceUsersLookupParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInstanceUsersLookup>>, TError, TData>>, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Look up one account by email and name
+ */
+
+export function useGetInstanceUsersLookup<TData = Awaited<ReturnType<typeof getInstanceUsersLookup>>, TError = ErrorResponse>(
+ params: GetInstanceUsersLookupParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInstanceUsersLookup>>, TError, TData>>, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = useGetInstanceUsersLookupQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+/**
+ * @summary Look up one account by email and name
+ */
+export const invalidateGetInstanceUsersLookup = async (
+ queryClient: QueryClient, params: GetInstanceUsersLookupParams, options?: InvalidateOptions
+  ): Promise<QueryClient> => {
+
+  await queryClient.invalidateQueries({ queryKey: organizationScopedQueryKey({ params }, { url: `/instance/users/lookup` }) }, options);
+
+  return queryClient;
+}
+
+
+
+
+export const getDeleteInstanceUsersIdUrl = (id: string,) => {
 
 
 
@@ -372,4 +721,95 @@ export const usePostInstanceUsersIdEnable = <TError = ErrorResponse,
       > => {
       const backupQueryClient = useQueryClient();
       return useMutation(getPostInstanceUsersIdEnableMutationOptions(queryClient ?? backupQueryClient, options), queryClient);
+    }
+    export const getPutInstanceUsersIdInstanceRoleUrl = (id: string,) => {
+
+
+
+
+  return `/instance/users/${id}/instance-role`
+}
+
+/**
+ * Sets a user's instance role (instance_admin or none). Refuses self-changes and refuses to remove the last instance admin.
+ * @summary Grant or revoke deployment-wide authority
+ */
+export const putInstanceUsersIdInstanceRole = async (id: string,
+    updateInstanceRoleRequest: UpdateInstanceRoleRequest, options?: Parameters<typeof customAxios>[1]): Promise<SuccessResult> => {
+
+    const getHeaders = (h?: HeadersInit | Headers): Record<string, string> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return customAxios<SuccessResult>(getPutInstanceUsersIdInstanceRoleUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateInstanceRoleRequest)
+  }
+);}
+
+
+
+
+
+export const getPutInstanceUsersIdInstanceRoleMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(queryClient: QueryClient, options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putInstanceUsersIdInstanceRole>>, TError,{id: string;data: UpdateInstanceRoleRequest}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
+): UseMutationOptions<Awaited<ReturnType<typeof putInstanceUsersIdInstanceRole>>, TError,{id: string;data: UpdateInstanceRoleRequest}, TContext> => {
+
+const mutationKey = ['putInstanceUsersIdInstanceRole'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putInstanceUsersIdInstanceRole>>, {id: string;data: UpdateInstanceRoleRequest}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  putInstanceUsersIdInstanceRole(id,data,requestOptions)
+        }
+
+  const onSuccess = (data: Awaited<ReturnType<typeof putInstanceUsersIdInstanceRole>>, variables: {id: string;data: UpdateInstanceRoleRequest}, onMutateResult: TContext, context: MutationFunctionContext) => {
+        if (!options?.skipInvalidation) {
+        queryClient.invalidateQueries({ queryKey: getGetMeCapabilitiesQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetInstanceAdminsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthLockoutStatusQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthMeQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthOrganizationsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthPollVerificationQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthResendVerificationQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthVerifyEmailQueryKey() });
+        }
+        mutationOptions?.onSuccess?.(data, variables, onMutateResult, context);
+      };
+
+
+
+
+  return  { ...mutationOptions, mutationFn, onSuccess }}
+
+    export type PutInstanceUsersIdInstanceRoleMutationResult = NonNullable<Awaited<ReturnType<typeof putInstanceUsersIdInstanceRole>>>
+    export type PutInstanceUsersIdInstanceRoleMutationBody = UpdateInstanceRoleRequest
+    export type PutInstanceUsersIdInstanceRoleMutationError = ErrorResponse
+
+    /**
+ * @summary Grant or revoke deployment-wide authority
+ */
+export const usePutInstanceUsersIdInstanceRole = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putInstanceUsersIdInstanceRole>>, TError,{id: string;data: UpdateInstanceRoleRequest}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putInstanceUsersIdInstanceRole>>,
+        TError,
+        {id: string;data: UpdateInstanceRoleRequest},
+        TContext
+      > => {
+      const backupQueryClient = useQueryClient();
+      return useMutation(getPutInstanceUsersIdInstanceRoleMutationOptions(queryClient ?? backupQueryClient, options), queryClient);
     }

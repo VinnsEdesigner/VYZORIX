@@ -40,7 +40,7 @@ import sys
 from pathlib import Path
 
 DEFAULT_PATH = "apps/VyzoriX_web/src/lib/local-store"
-EXTENSIONS = {".ts", ".tsx", ".mts", ".cts", ".js", ".jsx"}
+EXTENSIONS = {".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".cjs", ".mjs"}
 
 # Machine-generated sources are regenerated WITH their comments (orval, TanStack
 # Router). Stripping them would be undone by the next codegen run and would show
@@ -132,7 +132,21 @@ def strip_comments(source: str) -> str:
             block = source[i:end + 2 if end != -1 else n]
             if DIRECTIVE.match(block[2:].lstrip("*").lstrip()):
                 out.append(block)
-            i = n if end == -1 else end + 2
+
+            after = n if end == -1 else end + 2
+
+            # A JSX comment is `{/* ... */}`. Removing only the comment leaves a bare
+            # `{}` — valid, but dead markup that the next reader has to reason about. When
+            # the comment is the only thing between the braces, take the braces too, so the
+            # output has no residue.
+            if after < n and source[after] == "}":
+                last = "".join(out).rstrip()
+                if last.endswith("{"):
+                    out = [last[:-1]]
+                    after += 1
+
+            i = after
+
             continue
 
         if ch in ("'", '"'):
@@ -307,31 +321,84 @@ def vet(files: list[Path], quiet: bool) -> int:
     return offending
 
 
+def _code_line_count(source: str) -> int:
+    """Count lines that hold something other than a comment, independently of the scanner.
+
+    This deliberately does NOT reuse `strip_comments`. The guard exists to catch the
+    scanner's mistakes, so it must not make the same mistake on both sides and conclude
+    that nothing changed. It is a crude per-line test — "does this line start with a
+    comment marker, or is it blank?" — which is enough for the property that matters:
+    a truncation removes code lines, and a comment strip does not.
+    """
+    count = 0
+    in_block = False
+    swallowed_after_block = 0
+    for line in source.split("\n"):
+        stripped = line.strip()
+        if not stripped:
+            continue
+
+        if in_block:
+            # A continuation line inside a `/* ... */` block is comment text, not code,
+            # closing line included.
+            swallowed_after_block += 1
+            if "*/" in stripped:
+                in_block = False
+                swallowed_after_block = 0
+                # Whatever follows the closing `*/` is code, unless it is only the `}`
+                # that closed a JSX comment.
+                tail = stripped[stripped.find("*/") + 2:].strip()
+                if tail and tail not in ("}", "};"):
+                    count += 1
+            continue
+
+        if stripped.startswith("//"):
+            continue
+        if stripped.startswith("/*") or stripped.startswith("{/*") or stripped.startswith("{ /*"):
+            if "*/" not in stripped:
+                in_block = True
+            continue
+        if stripped.startswith("*"):
+            continue
+        if stripped in ("{", "}", "{}"):
+            # The residue a JSX comment leaves once removed; not code.
+            continue
+        count += 1
+
+    # A block that never closes swallows everything after it when stripped. Those lines
+    # are code that would be lost, so the guard must count them rather than agree with
+    # the truncation.
+    return count + swallowed_after_block
+
+
 def safe_to_write(original: str, cleaned: str) -> str | None:
     """Return a reason not to write `cleaned`, or None when the result looks sane.
 
     The scanner understands strings and regexes but NOT JSX text, so a literal such as
     `<code>/*</code>` reads as an unterminated block comment and swallows the rest of the
-    file. That is silent truncation, and it destroyed a real file once. A comment strip can
-    only ever remove comments, so a result that loses a large share of the file, or most of
-    its lines, is a truncation rather than a strip — refuse it and say so.
+    file. That is silent truncation, and it destroyed a real file once.
+
+    The checks are independent of the scanner on purpose: a guard that used the scanner to
+    verify the scanner would agree with every mistake it made. Instead this compares two
+    crude properties — how many code lines there are, and how many bytes — both of which a
+    comment strip leaves almost unchanged and a truncation destroys.
     """
-    lost = len(original) - len(cleaned)
-    if lost <= 0:
-        return None
+    original_lines = _code_line_count(original)
+    cleaned_lines = _code_line_count(cleaned)
 
-    # Comments are a minority of any real file. Losing more than 60% of the bytes means
-    # something other than comments went missing.
-    if lost > len(original) * 0.6:
-        return f"would drop {lost} of {len(original)} bytes — looks like truncation, not a strip"
-
-    original_lines = original.count("\n")
-    cleaned_lines = cleaned.count("\n")
-    if original_lines and cleaned_lines < original_lines * 0.4:
+    # A comment strip removes comment lines; it does not remove code lines. Losing more
+    # than a tenth of them means a tail was swallowed.
+    if original_lines and cleaned_lines < original_lines * 0.9:
         return (
-            f"would drop {original_lines - cleaned_lines} of {original_lines} lines — "
-            "likely an unterminated comment that swallowed code"
+            f"code lines went from {original_lines} to {cleaned_lines} — "
+            "a tail was swallowed by an unterminated comment"
         )
+
+    lost = len(original) - len(cleaned)
+    # A backstop for a loss the line count cannot see (a comment that began mid-line and
+    # consumed the rest). Very high, so a densely-commented file still passes.
+    if lost > len(original) * 0.85:
+        return f"would drop {lost} of {len(original)} bytes — looks like truncation, not a strip"
 
     return None
 

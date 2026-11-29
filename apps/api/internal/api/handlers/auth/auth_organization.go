@@ -17,7 +17,12 @@ import (
 func authOrgsToOpenAPI(in []auth.OrganizationInfo) []openapi.Organization {
 	out := make([]openapi.Organization, len(in))
 	for i, o := range in {
-		out[i] = openapi.Organization{ID: o.ID, Name: o.Name}
+		out[i] = openapi.Organization{
+			ID:        o.ID,
+			Name:      o.Name,
+			IsActive:  o.IsActive,
+			Lifecycle: o.Lifecycle,
+		}
 	}
 	return out
 }
@@ -59,8 +64,8 @@ func NewOrganizationHandler(authService *auth.AuthService, presenter *response.P
 // @Router       /auth/organizations/select [post]
 func (h *OrganizationHandler) SelectOrganization(c *gin.Context) {
 	// Get user and session from context (set by cookieAuth middleware).
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
@@ -89,7 +94,7 @@ func (h *OrganizationHandler) SelectOrganization(c *gin.Context) {
 	}
 
 	// Select organization.
-	result, err := h.authService.SelectOrganization(c.Request.Context(), op.ID, sess.ID, req.OrganizationID)
+	result, err := h.authService.SelectOrganization(c.Request.Context(), user.ID, sess.ID, req.OrganizationID)
 	if err != nil {
 		if errors.Is(err, application.ErrForbidden) {
 			h.presenter.Forbidden(c, "you are not a member of this organization")
@@ -122,13 +127,13 @@ func (h *OrganizationHandler) SelectOrganization(c *gin.Context) {
 // @Router       /auth/organizations [get]
 func (h *OrganizationHandler) GetOrganizations(c *gin.Context) {
 	// Get user from context (set by cookieAuth middleware).
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
 
-	orgs, err := h.authService.GetUserOrganizations(c.Request.Context(), op)
+	orgs, err := h.authService.GetUserOrganizations(c.Request.Context(), user)
 	if err != nil {
 		h.presenter.InternalError(c, "an error occurred fetching organizations")
 		return

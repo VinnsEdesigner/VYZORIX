@@ -1,4 +1,4 @@
-const DEFAULT_SCHEMA_VERSION = 2;
+const DEFAULT_SCHEMA_VERSION = 3;
 
 function readSchemaVersion(): number {
   const raw = import.meta.env.VITE_LOCAL_STORE_SCHEMA_VERSION;
@@ -111,6 +111,12 @@ export const TABLES: TableDefinition[] = [
     pk: 'key',
     columns: ['key', 'repository_id', 'organization_id', 'fetched_at'],
     indexes: ['repository_id'],
+  },
+  {
+
+    name: 'org_policy',
+    pk: 'organization_id',
+    columns: ['organization_id', 'fetched_at'],
   },
 ];
 

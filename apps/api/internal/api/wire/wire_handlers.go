@@ -13,6 +13,7 @@ import (
 	cmdhandlers "github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/handlers/command"
 	confirmationhandlers "github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/handlers/confirmation"
 	devicehandlers "github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/handlers/device"
+	logshandler "github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/handlers/logs"
 	organizationhandlers "github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/handlers/organization"
 	provisioninghandler "github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/handlers/provisioning"
 	updateshandlers "github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/handlers/updates"
@@ -23,6 +24,7 @@ import (
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/command"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/confirmation"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/device"
+	activitylogs "github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/logs"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/notification"
 	orgapplication "github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/organization"
 	provisioningapp "github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/provisioning"
@@ -77,6 +79,7 @@ type HandlerDependencies struct {
 	MemberService         *orgapplication.MemberService
 	InvitationService     *orgapplication.InvitationService
 	OrgSettingsService    *orgapplication.OrganizationSettingsService
+	PolicyService         *orgapplication.PolicyService
 	// PTYUsers resolves the user endpoint for a live PTY session.
 	PTYUsers websockethandlers.PTYUserLookup
 	// ServerSigner signs commands and config with the server's own key. Nil when
@@ -127,6 +130,9 @@ type HandlerSet struct {
 	// ProvisioningBrowser reads a repository's tree, files and history. Read-only, so it
 	// works on a connection without push scope.
 	ProvisioningBrowser *provisioninghandler.BrowserHandler
+	// Logs serves the global activity log: the caller's own entries, and their
+	// organisation's when they hold audit.read there.
+	Logs *logshandler.Handler
 	// ProvisioningSyncService is the engine behind ProvisioningSync. It is
 	// exported so the server can hand it the deploy service, which is built after
 	// this handler set.
@@ -140,9 +146,11 @@ type HandlerSet struct {
 	Transfer              *devicehandlers.TransferHandler
 	OrgService            *orgapplication.OrganizationService
 	OrgSettingsService    *orgapplication.OrganizationSettingsService
+	PolicyService         *orgapplication.PolicyService
 	MemberService         *orgapplication.MemberService
 	InvitationService     *orgapplication.InvitationService
 	OrgSettings           *organizationhandlers.SettingsHandler
+	OrgPolicy             *organizationhandlers.PolicyHandler
 	DeviceSettingsService *device.DeviceSettingsService
 	FCMNotifier           fcm.Notifier
 	AppCheckVerifier      *appcheck.Verifier
@@ -170,7 +178,8 @@ func WireHandlers(deps HandlerDependencies) *HandlerSet {
 		IPIntelligence:      deps.IPIntelligence,
 		Presenter:           deps.Presenter,
 		OAuthStateRepo:      deps.OAuthStateRepo,
-		OrgThemeSource:      deps.OrgSettingsService,
+		OrgPreferenceSource: deps.OrgSettingsService,
+		LockoutPolicySource: deps.PolicyService,
 	})
 
 	// Device handlers.
@@ -287,6 +296,7 @@ func WireHandlers(deps HandlerDependencies) *HandlerSet {
 		// Organization settings handler.
 		if deps.OrgSettingsService != nil {
 			hs.OrgSettings = organizationhandlers.NewSettingsHandler(deps.OrgSettingsService, deps.MemberService, deps.Presenter)
+			hs.OrgPolicy = organizationhandlers.NewPolicyHandler(deps.PolicyService, deps.MemberService, deps.Presenter)
 		}
 	}
 
@@ -415,6 +425,14 @@ func wireProvisioningHandlers(hs *HandlerSet, deps HandlerDependencies) {
 		provStore,
 		deps.Presenter,
 	)
+
+	// The activity log reads the audit trail. Access is gated on instance authority at the
+	// route, so the handler only decides which slice to read. The user repository resolves an
+	// actor id to an email for rows written before the email was recorded.
+	hs.Logs = logshandler.NewHandler(
+		activitylogs.NewActivityService(audit.NewRepository(deps.DB.DB())),
+		deps.Presenter,
+	).WithActorLookup(deps.UserRepo)
 }
 
 // wireDeviceFrameRouting builds the PTY relay and the device frame handler, and

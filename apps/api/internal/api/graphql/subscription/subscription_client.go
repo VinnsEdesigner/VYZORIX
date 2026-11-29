@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/user"
+	userdomain "github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/user"
 	"github.com/gorilla/websocket"
 )
 
@@ -15,7 +15,7 @@ import (
 type Client struct {
 	ctx       context.Context
 	conn      *websocket.Conn
-	user      *user.User
+	user      *userdomain.User
 	subs      map[string]func()
 	done      chan struct{}
 	handler   *Handler
@@ -25,10 +25,10 @@ type Client struct {
 }
 
 // NewClient creates a new subscription client.
-func NewClient(conn *websocket.Conn, op *user.User, orgID string, handler *Handler, presenter *Presenter) *Client {
+func NewClient(conn *websocket.Conn, user *userdomain.User, orgID string, handler *Handler, presenter *Presenter) *Client {
 	return &Client{
 		conn:      conn,
-		user:      op,
+		user:      user,
 		orgID:     orgID,
 		subs:      make(map[string]func()),
 		done:      make(chan struct{}),

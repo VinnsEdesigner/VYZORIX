@@ -23,7 +23,7 @@ export function CodeSurface({ canWrite }: { canWrite: boolean }) {
       <EmptySurface
         illustration="sources"
         title="No source to browse"
-        detail="Add a source first; its repository is what this tab reads."
+        detail="Add a source first; its repository holds the files that install apps on your devices."
       />
     );
   }

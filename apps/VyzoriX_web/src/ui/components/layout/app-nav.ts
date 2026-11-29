@@ -142,6 +142,8 @@ export const appNav: NavSection[] = [
         children: [
           { id: 'users', text: 'Users', url: '/admin/users' },
           { id: 'service-accounts', text: 'Service accounts', url: '/admin/service-accounts' },
+
+          { id: 'instance-admins', text: 'Instance admins', url: '/admin/instance-admins', requiresInstanceAdmin: true },
         ],
       },
       { id: 'authentication', text: 'Authentication', url: '/admin/authentication', icon: 'log-in' },

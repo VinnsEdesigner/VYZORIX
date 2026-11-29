@@ -33,6 +33,17 @@ var (
 	// ErrForbidden is returned when the user doesn't have permission.
 	ErrForbidden = errors.New("forbidden")
 
+	// ErrOrganizationPaused is returned when an action needs an active organisation
+	// but the organisation is paused. Pausing is a real gate, not a label: a paused
+	// organisation refuses its members' requests, so it is enforced rather than
+	// merely displayed as inactive.
+	ErrOrganizationPaused = errors.New("organization is paused")
+
+	// ErrOrganizationArchived is returned when an action targets an organisation
+	// that has been deleted. An archived organisation is immutable and there is
+	// nothing to resume, so it is deliberately distinct from ErrOrganizationPaused.
+	ErrOrganizationArchived = errors.New("organization is archived")
+
 	// ErrInvitationExpired is returned when an invitation has expired.
 	ErrInvitationExpired = errors.New("invitation has expired")
 

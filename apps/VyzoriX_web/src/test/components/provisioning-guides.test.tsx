@@ -38,6 +38,7 @@ function renderRouted(ui: React.ReactElement) {
 describe('guides catalogue', () => {
   it('has one guide per documented feature', () => {
     expect([...GUIDE_IDS]).toEqual([
+      'hosting',
       'providers',
       'sources',
       'browse',
@@ -48,6 +49,21 @@ describe('guides catalogue', () => {
       'secrets',
     ]);
     expect(GUIDES).toHaveLength(GUIDE_IDS.length);
+  });
+
+  it('opens with a guide that sets the container-hosting context', () => {
+    const first = GUIDES[0];
+    expect(first?.id).toBe('hosting');
+    const text = [first?.title, first?.summary, ...(first?.sections ?? []).flatMap((section) => [
+      section.heading,
+      section.body ?? '',
+      ...(section.points ?? []),
+    ])]
+      .join(' ')
+      .toLowerCase();
+
+    expect(text).toContain('container');
+    expect(text).toContain('/home/apps');
   });
 
   it('gives every guide a title, a summary, an illustration and content', () => {

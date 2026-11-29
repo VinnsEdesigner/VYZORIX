@@ -33,6 +33,10 @@ func Injector(cfg config.Config) (*Server, error) {
 	manager := ProvideSessionManager(cfg, sessionRepository)
 	verifier := ProvideGoogleVerifier(cfg)
 	userRepository := ProvideUserRepository(db, cfg)
+	// The audit trail names the person behind an admin action, so an entry reads
+	// "Suspended jane@acme.io" rather than only a user id. Wired after the user repository
+	// exists, before anything can write an entry.
+	auditLogger.SetActorLookup(NewAuditActorLookup(userRepository))
 	deviceRepository := ProvideDeviceRepository(db)
 	eventRepository := ProvideEventRepository(db)
 	commandRepository := ProvideCommandRepository(db)
@@ -49,7 +53,11 @@ func Injector(cfg config.Config) (*Server, error) {
 	}
 	memberStorage := ProvideMemberRepository(db)
 	invitationStorage := ProvideInvitationRepository(db)
-	authService := ProvideAuthService(logger, userRepository, sessionRepository, emailVerificationRepository, passwordResetRepository, refreshTokenRepository, argon2idHasher, jwtManager, memberStorage, invitationStorage, sqLite)
+	// Created here rather than further down: the auth service needs the organization
+	// repository so /v1/auth/me reports each organization's name, not only its id and
+	// role. It is a pure constructor, so moving it earlier costs nothing.
+	orgStorage := ProvideOrganizationRepository(db)
+	authService := ProvideAuthService(logger, userRepository, sessionRepository, emailVerificationRepository, passwordResetRepository, refreshTokenRepository, argon2idHasher, jwtManager, memberStorage, invitationStorage, orgStorage, sqLite)
 	// Set session manager on auth service to enable session cookie creation during login.
 	authService.SetSessionManager(manager)
 	txManager := ProvideTxManager(db)
@@ -79,21 +87,36 @@ func Injector(cfg config.Config) (*Server, error) {
 	ipIntelligence := ProvideIPIntelligence(middlewareFactory)
 	updatesService := ProvideUpdatesService(updatesStorage, service, hubResult, notifier, commandService, serverSigner, logger, cfg)
 	// Create webhook client for notifications.
-	webhookClient := ProvideWebhookClient()
+	webhookClient := ProvideWebhookClient(cfg)
 	// Create notification repository for audit logging.
 	notificationRepository := ProvideNotificationAuditRepository(db)
 	pushSubscriptionRepository := ProvidePushSubscriptionRepository(db)
 	// Create notification service.
 	notificationService := ProvideNotificationService(userRepository, emailService, webhookClient, notificationRepository, pushSubscriptionRepository, cfg, logger)
-	// Create organization repositories.
-	orgStorage := ProvideOrganizationRepository(db)
-	// Create organization services.
 	orgService := ProvideOrganizationService(orgStorage, memberStorage, invitationStorage, userRepository, sessionRepository, deviceRepository, telemetryRepository, commandRepository, txManager, logger)
 	memberService := ProvideMemberService(memberStorage, orgStorage, authService, logger)
+	// The member service tells people when their access changes. The notifier is wired
+	// after construction because the notification service is built above it, and the two
+	// applications deliberately do not import each other.
+	memberService.SetNotifier(NewMemberAccessNotifier(notificationService, NewAuditActorLookup(userRepository)))
 	invitationService := ProvideInvitationService(invitationStorage, orgStorage, memberStorage, sessionRepository, txManager, emailService, logger, cfg)
 	// Create settings repositories and services.
 	orgSettingsRepository := ProvideOrganizationSettingsRepository(db)
-	orgSettingsService := ProvideOrganizationSettingsService(orgSettingsRepository, orgStorage, memberStorage)
+	orgSettingsOptionRepository := ProvideOrganizationSettingsOptionRepository(db)
+	orgSettingsService := ProvideOrganizationSettingsService(orgSettingsRepository, orgSettingsOptionRepository, orgStorage, memberStorage)
+	policyRepository := ProvidePolicyRepository(db)
+	policyService := ProvidePolicyService(policyRepository)
+	// The invitation flow honours the organisation's expiry and allowed domains, so
+	// it needs the policy reader. It is wired here rather than in the constructor
+	// because the policy service is built after the invitation service.
+	invitationService.SetPolicySource(policyService)
+	// M1: an organisation may require its members to have enrolled MFA before it
+	// will place a session in that organisation.
+	authService.SetMFARequirementSource(policyService)
+	// N1: an organisation may suppress notifications below a severity, on every
+	// channel. Wired here for the same reason as the two above: the policy service
+	// is built after the notification service.
+	notificationService.SetSeverityFloorSource(policyService)
 	deviceSettingsRepository := ProvideDeviceSettingsRepository(db)
 	deviceSettingsService := ProvideDeviceSettingsService(deviceSettingsRepository, deviceRepository, orgSettingsRepository)
 	// Create event processor and wire notification service.
@@ -104,15 +127,15 @@ func Injector(cfg config.Config) (*Server, error) {
 	apiKeyService := ProvideAPIKeyService(apiKeyRepository, cfg)
 	idempotencyRepository := ProvideIdempotencyRepository(db)
 	confirmationService := ProvideConfirmationService(sqLite)
-	serverDependencies := ProvideServerDependencies(cfg, logger, sqLite, auditLogger, manager, verifier, userRepository, deviceRepository, commandRepository, sessionRepository, clientRepository, telemetryRepository, updatesStorage, emailVerificationRepository, passwordResetRepository, argon2idHasher, authService, service, clientService, commandService, emailService, metrics, hubResult, notifier, fcmRetryWorker, appCheckVerifier, deviceDeletionWorker, commandOutbox, middlewareFactory, rateLimiter, lockout, ipIntelligence, updatesService, apiKeyService, orgService, memberService, invitationService, invitationStorage, orgSettingsService, deviceSettingsService, idempotencyRepository, confirmationService, notificationRepository, pushSubscriptionRepository, notificationService)
+	serverDependencies := ProvideServerDependencies(cfg, logger, sqLite, auditLogger, manager, verifier, userRepository, deviceRepository, commandRepository, sessionRepository, clientRepository, telemetryRepository, updatesStorage, emailVerificationRepository, passwordResetRepository, argon2idHasher, authService, service, clientService, commandService, emailService, metrics, hubResult, notifier, fcmRetryWorker, appCheckVerifier, deviceDeletionWorker, commandOutbox, middlewareFactory, rateLimiter, lockout, ipIntelligence, updatesService, apiKeyService, orgService, memberService, invitationService, invitationStorage, orgSettingsService, policyService, deviceSettingsService, idempotencyRepository, confirmationService, notificationRepository, pushSubscriptionRepository, notificationService)
 	serverResult := ProvideServerResult(serverDependencies)
 	server := ProvideServer(serverDependencies, serverResult)
 	return server, nil
 }
 
 // ProvideWebhookClient creates a webhook client for notifications.
-func ProvideWebhookClient() *webhook.Client {
-	return webhook.NewClient(10 * time.Second)
+func ProvideWebhookClient(cfg config.Config) *webhook.Client {
+	return webhook.NewForConfig(cfg.AllowPrivateWebhooks)
 }
 
 // ProvideNotificationAuditRepository creates the notification audit repository.

@@ -11,7 +11,7 @@ export function SyncIdle({ detail }: { detail?: ReactNode }) {
       icon="refresh-cw"
       tone="progress"
       title="No sync has run yet"
-      detail={detail ?? 'A sync reads the repository and applies every changed manifest. Nothing is written until you run one.'}
+      detail={detail ?? 'A sync reads the repository and installs every changed app into its device container. Nothing is written until you run one.'}
     />
   );
 }
@@ -30,7 +30,7 @@ export function SyncSucceeded({ applied, detail }: { applied: number; detail?: R
     <StatusSurface
       icon="check-circle"
       tone="success"
-      title={applied > 0 ? `Applied ${applied} ${applied === 1 ? 'manifest' : 'manifests'}` : 'Everything was already up to date'}
+      title={applied > 0 ? `Installed ${applied} ${applied === 1 ? 'app' : 'apps'}` : 'Everything was already up to date'}
       detail={detail}
     />
   );
@@ -51,7 +51,7 @@ export function SyncPartialFailure({
       tone="warning"
       title={`Applied ${applied}, failed ${failed}`}
       detail={
-        detail ?? 'The manifests that failed are marked below. One failure never stops the rest of the run.'
+        detail ?? 'The files that failed are marked below. One failure never stops the rest of the run.'
       }
     />
   );

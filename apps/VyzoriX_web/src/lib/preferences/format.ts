@@ -29,6 +29,22 @@ export interface TimestampOptions {
   now?: number;
 }
 
+export function formatTimeOfDay(ms: number | null | undefined, timeFormat: TimeFormat = '24h'): string {
+  if (!ms) return '—';
+
+  return new Date(ms).toLocaleTimeString(undefined, {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: timeFormat === '12h',
+  });
+}
+
+export function formatShortDate(ms: number | null | undefined): string {
+  if (!ms) return '—';
+
+  return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
 export function formatTimestamp(ms: number | null | undefined, options: TimestampOptions = {}): string {
   if (!ms) return '—';
   const { timeFormat = '24h', relative = false, now = Date.now() } = options;

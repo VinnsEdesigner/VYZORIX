@@ -1,8 +1,6 @@
-import { useState } from 'react';
 import { css } from '@emotion/css';
 import {
   Button,
-  ConfirmModal,
   EmptyState,
   LoadingPlaceholder,
   useStyles2,
@@ -12,10 +10,8 @@ import { Page } from '@/ui/components/layout';
 import { StatusBadge } from '@/ui/components/shared/status-badge';
 import { UserAvatar } from '@/ui/components/shared/user-avatar';
 import { useCapabilities } from '@/hooks/_shared/use-capabilities';
-import { useCurrentOrganizationId } from '@/hooks/_shared';
 import { useAdminUser } from '@/hooks/admin';
-import { useReinstateMember, useRemoveMember, useSuspendMember } from '@/hooks/organization';
-import { notifyError, notifySuccess } from '@/stores/toast-store';
+import { MemberActionsPanel } from './member-actions';
 import { formatDate, formatDateTime } from '@/ui/pages/profile/profile-page';
 
 export interface AdminUserDetailPageProps {
@@ -102,11 +98,10 @@ export function AdminUserDetailPage({ userId, onBack }: AdminUserDetailPageProps
         </div>
 
         <MembershipActions
-          memberId={data.member_id ?? ''}
+          userId={userId}
           status={data.status}
           targetRole={data.role}
           capabilities={capabilities}
-          onRemoved={onBack}
         />
       </div>
     </Page>
@@ -120,24 +115,17 @@ function statusLabel(status: string | undefined): string {
 }
 
 function MembershipActions({
-  memberId,
+  userId,
   status,
   targetRole,
   capabilities,
-  onRemoved,
 }: {
-  memberId: string;
+  userId: string;
   status: string | undefined;
   targetRole: string | undefined;
   capabilities: ReturnType<typeof useCapabilities>;
-  onRemoved: () => void;
 }) {
   const styles = useStyles2(getStyles);
-  const organizationId = useCurrentOrganizationId() ?? '';
-  const suspend = useSuspendMember();
-  const reinstate = useReinstateMember();
-  const remove = useRemoveMember();
-  const [confirmRemove, setConfirmRemove] = useState(false);
 
   if (!capabilities.canManageMember(targetRole)) {
     return (
@@ -155,71 +143,10 @@ function MembershipActions({
   return (
     <div>
       <h3 className={styles.pageHeading}>Membership actions</h3>
-      <div className={styles.buttonRow}>
-        {status === 'suspended' ? (
-          <Button
-            variant="secondary"
-            loading={reinstate.isPending}
-            onClick={() =>
-              reinstate.mutate(
-                { id: organizationId, memberId },
-                {
-                  onSuccess: () => notifySuccess('Member reinstated'),
-                  onError: () => notifyError('Could not reinstate member'),
-                },
-              )
-            }
-          >
-            Reinstate
-          </Button>
-        ) : (
-          <Button
-            variant="secondary"
-            loading={suspend.isPending}
-            onClick={() =>
-              suspend.mutate(
-                { id: organizationId, memberId },
-                {
-                  onSuccess: () => notifySuccess('Member suspended', 'Their access to this organisation is paused.'),
-                  onError: () => notifyError('Could not suspend member'),
-                },
-              )
-            }
-          >
-            Suspend
-          </Button>
-        )}
-        <Button variant="destructive" onClick={() => setConfirmRemove(true)}>
-          Remove from organisation
-        </Button>
-      </div>
+      <MemberActionsPanel userId={userId} status={status ?? 'active'} />
       <p className={styles.hint}>
-        Suspending pauses this person&apos;s access to this organisation. Removing ends the membership; their
-        account is not deleted.
+        Each action opens its own page so you can give a reason. The member is notified, and told why.
       </p>
-
-      <ConfirmModal
-        isOpen={confirmRemove}
-        title="Remove from organisation"
-        body="This ends their membership of this organisation. Their account is not deleted."
-        confirmText="Remove"
-        destructive
-        isConfirming={remove.isPending}
-        onDismiss={() => setConfirmRemove(false)}
-        onConfirm={() =>
-          remove.mutate(
-            { id: organizationId, memberId },
-            {
-              onSuccess: () => {
-                notifySuccess('Member removed');
-                setConfirmRemove(false);
-                onRemoved();
-              },
-              onError: () => notifyError('Could not remove member'),
-            },
-          )
-        }
-      />
     </div>
   );
 }

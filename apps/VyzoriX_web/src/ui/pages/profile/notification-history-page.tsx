@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { css, cx } from '@emotion/css';
-import { Button, EmptyState, Icon, LoadingPlaceholder, Switch, useStyles2, type VyzorixTheme } from '@vyzorix/ui';
+import { Button, Icon, LoadingPlaceholder, Switch, useStyles2, type VyzorixTheme } from '@vyzorix/ui';
+import { NotificationEmpty } from '@/ui/pages/notifications/notification-empty';
 import { useQueryClient } from '@tanstack/react-query';
 import { getGetAuthMeNotificationsHistoryQueryKey, useNotificationHistory, useMarkNotificationsRead } from '@/hooks/settings';
 import { useVyzorTranslation } from '@/hooks/i18n';
@@ -182,7 +183,20 @@ export function NotificationHistoryPage() {
       {query.isLoading ? (
         <LoadingPlaceholder text={t('history.loading')} />
       ) : entries.length === 0 ? (
-        <EmptyState message={t('history.empty')} icon="bell" />
+
+        channel || status ? (
+          <NotificationEmpty
+            variant="filtered"
+            title="No notifications match this filter"
+            detail="There is history here, but none of it fits the channel and status you picked. Clear them to see everything."
+          />
+        ) : (
+          <NotificationEmpty
+            variant="inbox"
+            title="No notifications yet"
+            detail="When VYZORIX sends you something — an alert, a device coming online, a change to your access — it is recorded here with the channel it went out on."
+          />
+        )
       ) : (
         <ul className={styles.list}>
           {entries.map((entry) => (

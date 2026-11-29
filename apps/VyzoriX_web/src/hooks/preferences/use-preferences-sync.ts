@@ -3,7 +3,7 @@ import { useGetMePreferences, usePatchMePreferences } from '@/generated-rq/setti
 import { useAuthStore } from '@/stores';
 import { usePreferencesStore, type PreferenceValues } from '@/stores/preferences-store';
 
-export type SyncableKey = Exclude<keyof PreferenceValues, 'stepUpActions' | 'highContrast' | 'underlineLinks' | 'alwaysShowFocus'>;
+export type SyncableKey = keyof PreferenceValues;
 
 export const SERVER_KEY: Record<SyncableKey, string> = {
   density: 'density',
@@ -19,6 +19,10 @@ export const SERVER_KEY: Record<SyncableKey, string> = {
   liveUpdates: 'live_updates',
   confirmDestructive: 'confirm_destructive',
   idleTimeoutMinutes: 'idle_timeout_minutes',
+  stepUpActions: 'step_up_actions',
+  highContrast: 'high_contrast',
+  underlineLinks: 'underline_links',
+  alwaysShowFocus: 'always_show_focus',
 };
 
 const LOCAL_KEY = Object.fromEntries(

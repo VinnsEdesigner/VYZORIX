@@ -155,7 +155,7 @@ func toRepositoryJSON(r *domain.Repository, stats domain.ResourceStats) reposito
 
 // List handles GET /v1/provisioning/repositories.
 // @Summary      List provisioning repositories
-// @Description  Lists an organisation's repositories with their sync state.
+// @Description  Lists an organisation's sources — one branch of one repository whose device files install applications into device containers — with their sync state.
 // @Tags         provisioning
 // @Accept       json
 // @Produce      json
@@ -189,7 +189,7 @@ func (h *RepositoryHandler) List(c *gin.Context) {
 
 // Get handles GET /v1/provisioning/repositories/:id.
 // @Summary      Get provisioning repository
-// @Description  Returns one repository with its sync state.
+// @Description  Returns one source with its sync state.
 // @Tags         provisioning
 // @Accept       json
 // @Produce      json
@@ -220,7 +220,7 @@ func (h *RepositoryHandler) Get(c *gin.Context) {
 
 // Create handles POST /v1/provisioning/repositories.
 // @Summary      Create provisioning repository
-// @Description  Validates the remote and branch against the provider before storing. An unreachable remote is rejected rather than stored as a permanently failing row.
+// @Description  Validates the remote and branch against the provider before storing. An unreachable remote is rejected rather than stored as a source that installs applications for a permanently failing row.
 // @Tags         provisioning
 // @Accept       json
 // @Produce      json
@@ -300,7 +300,7 @@ func (h *RepositoryHandler) Update(c *gin.Context) {
 
 // Delete handles DELETE /v1/provisioning/repositories/:id.
 // @Summary      Delete provisioning repository
-// @Description  Removes a repository. Its resources and job history are removed with it; devices keep the config they already run.
+// @Description  Removes a source. Its resources and job history are removed with it; devices keep running the applications already installed in their containers.
 // @Tags         provisioning
 // @Accept       json
 // @Produce      json

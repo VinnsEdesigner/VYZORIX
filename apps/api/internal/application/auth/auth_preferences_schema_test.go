@@ -85,3 +85,49 @@ func TestIsKnownPreferenceKey(t *testing.T) {
 		t.Error("nope should be unknown")
 	}
 }
+
+// TestEnforceableKeysAreKnownPreferences is the E3 invariant: every key an
+// organisation may lock must be a real preference, or the enforcement would be a
+// lock on nothing.
+func TestEnforceableKeysAreKnownPreferences(t *testing.T) {
+	for _, key := range EnforceablePreferenceKeys {
+		if !IsKnownPreferenceKey(key) {
+			t.Errorf("enforceable key %q is not a known preference", key)
+		}
+	}
+}
+
+// TestTasteKeysAreNotEnforceable is the E3 prohibition: an organisation must not
+// be able to lock a person's appearance. This test fails if someone adds theme,
+// density or another taste key to the enforceable set.
+func TestTasteKeysAreNotEnforceable(t *testing.T) {
+	taste := []string{"theme", "density", "text_scale", "timezone", "date_format", "week_start", "language", "reduce_motion"}
+
+	for _, key := range taste {
+		if IsEnforceablePreferenceKey(key) {
+			t.Errorf("%q is a taste preference and must not be enforceable", key)
+		}
+	}
+}
+
+// TestEnforceableKeysArePolicyShaped proves the enforceable set is the
+// policy-shaped subset, not an arbitrary slice of the schema.
+func TestEnforceableKeysArePolicyShaped(t *testing.T) {
+	want := map[string]bool{
+		"mask_sensitive":        true,
+		"analytics_consent":     true,
+		"idle_timeout_minutes":  true,
+		"confirm_destructive":   true,
+		"step_up_actions":       true,
+		"notify_severity_floor": true,
+	}
+
+	if len(EnforceablePreferenceKeys) != len(want) {
+		t.Fatalf("enforceable keys = %v, want exactly %v", EnforceablePreferenceKeys, want)
+	}
+	for _, key := range EnforceablePreferenceKeys {
+		if !want[key] {
+			t.Errorf("unexpected enforceable key %q", key)
+		}
+	}
+}

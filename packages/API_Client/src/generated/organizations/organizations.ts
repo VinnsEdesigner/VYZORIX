@@ -10,6 +10,10 @@ import type {
   MessageResult,
   Organization,
   OrganizationListResult,
+  OrganizationPolicyResult,
+  OrganizationPolicyUpdateRequest,
+  OrganizationPreferencesResult,
+  OrganizationPreferencesUpdateRequest,
   OrganizationSettingsResult,
   ThresholdUpdateRequest,
   ThresholdsResult,
@@ -90,14 +94,80 @@ const patchOrganizationsId = (
       options);
     }
   /**
- * Returns the organisation's inheritable preference defaults. Readable by any member (they inherit these), unlike the full settings which are admin-only.
+ * Pauses an organization. Its members keep their membership but every org-scoped route refuses them until it is resumed, and the organization is no longer offered for selection. Requires super_admin.
+ * @summary Pause organization
+ */
+const postOrganizationsIdPause = (
+    id: string,
+ options?: SecondParameter<typeof customAxios<Organization>>,) => {
+      return customAxios<Organization>(
+      {url: `/organizations/${id}/pause`, method: 'POST'
+    },
+      options);
+    }
+  /**
+ * Returns the organisation's explicit policy values plus the default for every known key. Readable by any member: a person is entitled to know the rules that apply to them.
+ * @summary Get organization policy
+ */
+const getOrganizationsIdPolicy = (
+    id: string,
+ options?: SecondParameter<typeof customAxios<OrganizationPolicyResult>>,) => {
+      return customAxios<OrganizationPolicyResult>(
+      {url: `/organizations/${id}/policy`, method: 'GET'
+    },
+      options);
+    }
+  /**
+ * Upserts each key in a flat map. A null value clears the key, returning it to its default. Every key and value is validated against the policy schema; an unknown key or an out-of-range value is 400.
+ * @summary Update organization policy
+ */
+const patchOrganizationsIdPolicy = (
+    id: string,
+    organizationPolicyUpdateRequest: OrganizationPolicyUpdateRequest,
+ options?: SecondParameter<typeof customAxios<OrganizationPolicyResult>>,) => {
+      return customAxios<OrganizationPolicyResult>(
+      {url: `/organizations/${id}/policy`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: organizationPolicyUpdateRequest
+    },
+      options);
+    }
+  /**
+ * Returns the organisation's explicit preference values as a flat map — only what it has set, never system defaults. Readable by any member (they inherit these), unlike the full settings which are admin-only.
  * @summary Get organization preference defaults
  */
 const getOrganizationsIdPreferences = (
     id: string,
- options?: SecondParameter<typeof customAxios<OrganizationSettingsResult>>,) => {
-      return customAxios<OrganizationSettingsResult>(
+ options?: SecondParameter<typeof customAxios<OrganizationPreferencesResult>>,) => {
+      return customAxios<OrganizationPreferencesResult>(
       {url: `/organizations/${id}/preferences`, method: 'GET'
+    },
+      options);
+    }
+  /**
+ * Upserts each key in a flat map. A null or empty-string value clears the option so the next tier applies. Every key is validated against the same schema the user-preference endpoint uses; an unknown key is 400.
+ * @summary Update organization preference defaults
+ */
+const patchOrganizationsIdPreferences = (
+    id: string,
+    organizationPreferencesUpdateRequest: OrganizationPreferencesUpdateRequest,
+ options?: SecondParameter<typeof customAxios<OrganizationPreferencesResult>>,) => {
+      return customAxios<OrganizationPreferencesResult>(
+      {url: `/organizations/${id}/preferences`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: organizationPreferencesUpdateRequest
+    },
+      options);
+    }
+  /**
+ * Resumes a paused organization, restoring access for its members. Requires super_admin.
+ * @summary Resume organization
+ */
+const postOrganizationsIdResume = (
+    id: string,
+ options?: SecondParameter<typeof customAxios<Organization>>,) => {
+      return customAxios<Organization>(
+      {url: `/organizations/${id}/resume`, method: 'POST'
     },
       options);
     }
@@ -155,13 +225,18 @@ const patchOrganizationsIdSettingsThresholds = (
     },
       options);
     }
-  return {getOrganizations,postOrganizations,getOrganizationsId,deleteOrganizationsId,patchOrganizationsId,getOrganizationsIdPreferences,getOrganizationsIdSettings,patchOrganizationsIdSettings,getOrganizationsIdSettingsThresholds,patchOrganizationsIdSettingsThresholds}};
+  return {getOrganizations,postOrganizations,getOrganizationsId,deleteOrganizationsId,patchOrganizationsId,postOrganizationsIdPause,getOrganizationsIdPolicy,patchOrganizationsIdPolicy,getOrganizationsIdPreferences,patchOrganizationsIdPreferences,postOrganizationsIdResume,getOrganizationsIdSettings,patchOrganizationsIdSettings,getOrganizationsIdSettingsThresholds,patchOrganizationsIdSettingsThresholds}};
 export type GetOrganizationsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getOrganizations>['getOrganizations']>>>
 export type PostOrganizationsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getOrganizations>['postOrganizations']>>>
 export type GetOrganizationsIdResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getOrganizations>['getOrganizationsId']>>>
 export type DeleteOrganizationsIdResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getOrganizations>['deleteOrganizationsId']>>>
 export type PatchOrganizationsIdResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getOrganizations>['patchOrganizationsId']>>>
+export type PostOrganizationsIdPauseResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getOrganizations>['postOrganizationsIdPause']>>>
+export type GetOrganizationsIdPolicyResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getOrganizations>['getOrganizationsIdPolicy']>>>
+export type PatchOrganizationsIdPolicyResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getOrganizations>['patchOrganizationsIdPolicy']>>>
 export type GetOrganizationsIdPreferencesResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getOrganizations>['getOrganizationsIdPreferences']>>>
+export type PatchOrganizationsIdPreferencesResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getOrganizations>['patchOrganizationsIdPreferences']>>>
+export type PostOrganizationsIdResumeResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getOrganizations>['postOrganizationsIdResume']>>>
 export type GetOrganizationsIdSettingsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getOrganizations>['getOrganizationsIdSettings']>>>
 export type PatchOrganizationsIdSettingsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getOrganizations>['patchOrganizationsIdSettings']>>>
 export type GetOrganizationsIdSettingsThresholdsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getOrganizations>['getOrganizationsIdSettingsThresholds']>>>

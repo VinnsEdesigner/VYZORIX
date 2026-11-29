@@ -4,6 +4,8 @@ export interface NavChild {
   id: string;
   text: string;
   url: string;
+
+  requiresInstanceAdmin?: boolean;
 }
 
 export interface NavItem {

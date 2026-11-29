@@ -6,12 +6,14 @@ import { createSettingsHandlers } from './vyzor-msw-handlers-settings';
 import { createCommandsHandlers } from './vyzor-msw-handlers-commands';
 import { createDiagnosticsHandlers } from './vyzor-msw-handlers-diagnostics';
 import { createLogsHandlers } from './vyzor-msw-handlers-logs';
+import { createActivityLogHandlers } from './vyzor-msw-handlers-activity-log';
 import { createRegistrationHandlers } from './vyzor-msw-handlers-registration';
 import { createGraphQLHandlers } from './vyzor-msw-handlers-graphql';
 import { createConnectivityHandlers } from './vyzor-msw-handlers-connectivity';
 import { createApiKeysHandlers } from './vyzor-msw-handlers-apikeys';
 import { createAdminApiKeysHandlers } from './vyzor-msw-handlers-admin-apikeys';
 import { createProvisioningHandlers } from './vyzor-msw-handlers-provisioning';
+import { createInstanceHandlers } from './vyzor-msw-handlers-instance';
 
 export function createVyzorHandlers(): HttpHandler[] {
   return [
@@ -22,11 +24,13 @@ export function createVyzorHandlers(): HttpHandler[] {
     ...createCommandsHandlers(),
     ...createDiagnosticsHandlers(),
     ...createLogsHandlers(),
+    ...createActivityLogHandlers(),
     ...createRegistrationHandlers(),
     ...createGraphQLHandlers(),
     ...createConnectivityHandlers(),
     ...createApiKeysHandlers(),
     ...createAdminApiKeysHandlers(),
     ...createProvisioningHandlers(),
+    ...createInstanceHandlers(),
   ];
 }

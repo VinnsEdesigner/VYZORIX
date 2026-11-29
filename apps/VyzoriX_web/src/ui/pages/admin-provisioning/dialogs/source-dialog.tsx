@@ -201,9 +201,9 @@ export function SourceDialog({ isOpen, onDismiss, repository }: SourceDialogProp
         </div>
 
         <div className={styles.scopeBlock}>
-          <h3 className={styles.scopeHeading}>What to sync</h3>
+          <h3 className={styles.scopeHeading}>Which files to install from</h3>
           <p className={styles.scopeHint}>
-            Leave both empty to sync everything under the path. Exclude wins over include, so a file
+            Leave both empty to read everything under the path. Exclude wins over include, so a file
             matching both is left alone. A pattern ending in <code>{'/*'}</code> covers the whole
             subtree.
             {editing ? (

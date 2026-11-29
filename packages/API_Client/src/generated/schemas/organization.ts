@@ -12,6 +12,7 @@ export interface Organization {
   description?: string;
   id?: string;
   is_active?: boolean;
+  lifecycle?: string;
   max_members?: number;
   member_count?: number;
   name?: string;

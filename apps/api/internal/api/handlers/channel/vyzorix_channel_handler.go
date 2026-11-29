@@ -63,8 +63,8 @@ func (h *Handler) Status(c *gin.Context) {
 // @Failure      401  {object}  openapi.ErrorResponse  "authentication required"
 // @Router       /channels/subscribe [post]
 func (h *Handler) Subscribe(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
@@ -89,7 +89,7 @@ func (h *Handler) Subscribe(c *gin.Context) {
 		return
 	}
 
-	if _, err := h.bridge.Manager().Subscribe(c.Request.Context(), wschannel.SubscribeEvent{SubjectID: op.ID, Channel: ch}); err != nil {
+	if _, err := h.bridge.Manager().Subscribe(c.Request.Context(), wschannel.SubscribeEvent{SubjectID: user.ID, Channel: ch}); err != nil {
 		h.presenter.Forbidden(c, err.Error())
 		return
 	}
@@ -109,8 +109,8 @@ func (h *Handler) Subscribe(c *gin.Context) {
 // @Failure      401  {object}  openapi.ErrorResponse  "authentication required"
 // @Router       /channels/unsubscribe [post]
 func (h *Handler) Unsubscribe(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
@@ -120,7 +120,7 @@ func (h *Handler) Unsubscribe(c *gin.Context) {
 		h.presenter.BadRequest(c, "scope required")
 		return
 	}
-	h.bridge.Unsubscribe("stream/"+orgID+"/"+scope, op.ID)
+	h.bridge.Unsubscribe("stream/"+orgID+"/"+scope, user.ID)
 	c.JSON(http.StatusOK, openapi.ChannelUnsubscribeResult{Unsubscribed: orgID + "/" + scope})
 }
 

@@ -43,12 +43,12 @@ func NewSessionsHandler(authService *appauth.AuthService, sessionManager *infraa
 // and stored the user in context, so reuse it rather than re-reading the.
 // raw cookie ciphertext (which is not the plaintext session ID).
 func (h *SessionsHandler) getUserID(c *gin.Context) (string, error) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		return "", errors.New("unauthorized")
 	}
 
-	return op.ID, nil
+	return user.ID, nil
 }
 
 // ListSessions handles GET /v1/auth/sessions - List all active sessions for the user.

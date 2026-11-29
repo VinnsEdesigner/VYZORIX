@@ -135,8 +135,8 @@ func (h *Handler) HandleWebSocket(c *gin.Context) {
 	// The system middleware chain (cookieAuth/tenantAPIKeyAuth) has already.
 	// authenticated the user and set it in the gin context. Extract it.
 	// from there instead of re-authenticating.
-	op := h.authMw.GetUserFromGinContext(c)
-	if op == nil {
+	user := h.authMw.GetUserFromGinContext(c)
+	if user == nil {
 		h.presenter.LogAuthFail(c.Request.Context(), nil)
 		responses.RespondStructured(c, http.StatusUnauthorized, "unauthorized")
 
@@ -149,13 +149,13 @@ func (h *Handler) HandleWebSocket(c *gin.Context) {
 		return
 	}
 
-	client := NewClient(conn, op, orgID, h, h.presenter)
+	client := NewClient(conn, user, orgID, h, h.presenter)
 
 	h.mu.Lock()
 	h.clients[conn] = client
 	h.mu.Unlock()
 
-	h.presenter.LogConnect(c.Request.Context(), op)
+	h.presenter.LogConnect(c.Request.Context(), user)
 
 	go client.readPump()
 	go client.writePump()

@@ -9,7 +9,7 @@ import {
   useStyles2,
   type VyzorixTheme,
 } from '@vyzorix/ui';
-import { useCurrentUser } from '@/hooks/_shared';
+import { useCapabilities, useCurrentUser } from '@/hooks/_shared';
 import { useMe } from '@/hooks/auth';
 import { useSessions } from '@/hooks/session';
 import { useProfileSummary, useUpdateProfileName, useUploadAvatar } from '@/hooks/profile/use-profile';
@@ -84,6 +84,7 @@ function SectionCard({
 export function ProfilePage() {
   const styles = useStyles2(getStyles);
   const user = useCurrentUser();
+  const capabilities = useCapabilities();
   const { refetch: refetchMe } = useMe();
   const sessions = useSessions();
   const summary = useProfileSummary();
@@ -189,6 +190,16 @@ export function ProfilePage() {
           )}
           <div className={styles.identityName}>{displayName}</div>
           {user.email ? <div className={styles.identityEmail}>{user.email}</div> : null}
+          {capabilities.isInstanceAdmin ? (
+            <div className={styles.identityBadges}>
+              <Tag
+                name={t('profile.instanceAdmin')}
+                icon="shield"
+                colorIndex={0}
+                title={t('profile.instanceAdminHint')}
+              />
+            </div>
+          ) : null}
 
           <div className={styles.metaList}>
             <MetaRow label={t('profile.email')} value={user.email ?? '—'} />
@@ -418,6 +429,7 @@ const getStyles = (theme: VyzorixTheme) => ({
     color: theme.colors.text.primary,
   }),
   identityEmail: css({ color: theme.colors.text.secondary, fontSize: theme.typography.sm.fontSize }),
+  identityBadges: css({ display: 'flex', gap: theme.spacing(0.75), flexWrap: 'wrap', marginTop: theme.spacing(0.75) }),
   metaList: css({ display: 'flex', flexDirection: 'column', gap: theme.spacing(1), width: '100%' }),
   metaRow: css({
     display: 'flex',

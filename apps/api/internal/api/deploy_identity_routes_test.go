@@ -145,11 +145,11 @@ func TestWhoamiNamesADeployCredential(t *testing.T) {
 	}
 
 	var got struct {
-		UserName string `json:"userName"`
-		OrgID    string `json:"orgId"`
-		Device   *struct {
+		Device *struct {
 			ID string `json:"id"`
 		} `json:"device"`
+		UserName string `json:"userName"`
+		OrgID    string `json:"orgId"`
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
 		t.Fatalf("decode: %v", err)

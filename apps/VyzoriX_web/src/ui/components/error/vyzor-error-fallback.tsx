@@ -73,7 +73,7 @@ const getStyles = (theme: VyzorixTheme) => ({
 const CATEGORY_TITLES: Record<string, string> = {
   network: 'Connection Error',
   auth: 'Authentication Required',
-  server: 'Server Error',
+  server: 'System error',
   render: 'Something Went Wrong',
   route: 'Page Not Found',
   unknown: 'Unexpected Error',

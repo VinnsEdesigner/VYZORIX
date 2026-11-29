@@ -126,6 +126,18 @@ type TenantAPIKeyAuth struct {
 	service     *keys.APIKeyService
 	saAuth      ServiceAccountAuthenticator
 	auditLogger *audit.Logger
+	users       UserLookup
+}
+
+// UserLookup loads the full account behind an API key.
+//
+// The API-key middleware used to put a bare `&user.User{ID: ...}` in the context, which left
+// InstanceRole empty. Any instance-scoped guard then read a zero-value role and refused, so an
+// API key could never reach an instance route — and if a guard had passed, it would have been
+// authorising on an empty role rather than the real one. The account is loaded so the role is
+// the stored one.
+type UserLookup interface {
+	FindByID(ctx context.Context, id string) (*user.User, error)
 }
 
 // NewTenantAPIKeyAuth creates a new TenantAPIKeyAuth middleware.
@@ -134,6 +146,16 @@ func NewTenantAPIKeyAuth(service *keys.APIKeyService, auditLogger *audit.Logger)
 		service:     service,
 		auditLogger: auditLogger,
 	}
+}
+
+// WithUserLookup attaches the account loader used to populate the authenticated user.
+//
+// Without it the middleware falls back to a minimal user carrying only the id, which keeps
+// org-scoped API-key auth working but cannot satisfy an instance-scoped guard.
+func (t *TenantAPIKeyAuth) WithUserLookup(lookup UserLookup) *TenantAPIKeyAuth {
+	t.users = lookup
+
+	return t
 }
 
 // SetServiceAccountAuth wires the service account token lookup path.
@@ -179,60 +201,14 @@ func (t *TenantAPIKeyAuth) Middleware() gin.HandlerFunc {
 		// the form "vxyz_sa_..." fall back to the service account lookup.
 		key, err := t.service.ValidateKey(c.Request.Context(), apiKey)
 		if err != nil && t.saAuth != nil && strings.HasPrefix(apiKey, "vxyz_sa_") {
-			if identity, saErr := t.saAuth.Authenticate(c.Request.Context(), apiKey); saErr == nil {
-				token := identity.Token
-				c.Set("user_id", "")
-				c.Set("api_key_id", token.ID)
-				// Scopes are optional now that roles are the permission source, so
-				// there may be none; an empty scope must not index the slice.
-				if len(token.Scopes) > 0 {
-					c.Set("api_key_scope", token.Scopes[0])
-				}
-				c.Set("api_key_name", token.Name)
-				c.Set("auth_type", "service_account")
-				c.Set("service_account_id", token.ServiceID)
-				c.Set("service_account_scopes", token.Scopes)
-				// requireScope evaluates this token, so it travels in context.
-				c.Set(ContextKeyServiceAccountToken, token)
-				c.Set(ContextKeyOrganizationID, identity.OrgID())
-				c.Set("service_account_org_id", identity.OrgID())
-				c.Set("org_source", "service_account")
+			if t.authenticateServiceAccount(c, apiKey) {
 				c.Next()
 				return
 			}
 		}
 		if err != nil {
-			// Log failed authentication attempt.
-			if t.auditLogger != nil {
-				// Extract key prefix for logging (last 8 chars before the key ID).
-				keyPrefix := ""
-				if len(apiKey) > 8 {
-					keyPrefix = apiKey[:8]
-				}
-				reason := "invalid_api_key"
-				if err.Error() == "api key has expired" {
-					reason = "expired"
-				} else if err.Error() == "api key has been revoked" {
-					reason = "revoked"
-				}
-				t.auditLogger.APIKeyFailed(
-					c.Request.Context(),
-					"", // userID unknown for failed auth.
-					keyPrefix,
-					c.ClientIP(),
-					c.GetHeader("User-Agent"),
-					reason,
-				)
-			}
+			t.refuseInvalidKey(c, apiKey, err)
 
-			statusCode := http.StatusUnauthorized
-			if err.Error() == "api key has expired" {
-				statusCode = http.StatusUnauthorized
-			}
-			responses.RespondStructuredAbort(c, statusCode,
-
-				err.Error(),
-			)
 			return
 		}
 
@@ -253,12 +229,16 @@ func (t *TenantAPIKeyAuth) Middleware() gin.HandlerFunc {
 		// verify HMAC request signatures for API-key-authenticated requests.
 		c.Set("api_key_signing_secret", key.SigningSecret)
 
-		// Set a minimal user in the gin context so that downstream.
-		// middleware (OrganizationMembership, RBAC, SuperAdmin) that call.
-		// GetUserFromContext work with API key auth, not just sessions.
-		// The membership check only needs user.ID; we avoid an extra DB.
-		// fetch by constructing a minimal user from the key's UserID.
-		c.Set(ContextKeyUser, &user.User{ID: key.UserID})
+		// Populate the authenticated user. A loaded account carries the real
+		// InstanceRole, which instance-scoped guards read; the minimal fallback exists
+		// only for a deployment that did not wire the lookup.
+		authUser := &user.User{ID: key.UserID}
+		if t.users != nil {
+			if loaded, loadErr := t.users.FindByID(c.Request.Context(), key.UserID); loadErr == nil && loaded != nil {
+				authUser = loaded
+			}
+		}
+		c.Set(ContextKeyUser, authUser)
 
 		// Increment usage asynchronously.
 		go func() {
@@ -407,4 +387,61 @@ func GetServiceAccountToken(c *gin.Context) *serviceaccount.Token {
 		}
 	}
 	return nil
+}
+
+// authenticateServiceAccount resolves a "vxyz_sa_" token and stores its identity
+// in the gin context. It reports whether the token authenticated; the caller then
+// continues the chain or falls through to the API-key failure path.
+func (t *TenantAPIKeyAuth) authenticateServiceAccount(c *gin.Context, apiKey string) bool {
+	identity, err := t.saAuth.Authenticate(c.Request.Context(), apiKey)
+	if err != nil {
+		return false
+	}
+
+	token := identity.Token
+	c.Set("user_id", "")
+	c.Set("api_key_id", token.ID)
+	// Scopes are optional now that roles are the permission source, so there may be
+	// none; an empty scope must not index the slice.
+	if len(token.Scopes) > 0 {
+		c.Set("api_key_scope", token.Scopes[0])
+	}
+	c.Set("api_key_name", token.Name)
+	c.Set("auth_type", "service_account")
+	c.Set("service_account_id", token.ServiceID)
+	c.Set("service_account_scopes", token.Scopes)
+	// requireScope evaluates this token, so it travels in context.
+	c.Set(ContextKeyServiceAccountToken, token)
+	c.Set(ContextKeyOrganizationID, identity.OrgID())
+	c.Set("service_account_org_id", identity.OrgID())
+	c.Set("org_source", "service_account")
+
+	return true
+}
+
+// refuseInvalidKey audits and answers a failed API-key authentication.
+func (t *TenantAPIKeyAuth) refuseInvalidKey(c *gin.Context, apiKey string, err error) {
+	if t.auditLogger != nil {
+		// Extract key prefix for logging (last 8 chars before the key ID).
+		keyPrefix := ""
+		if len(apiKey) > 8 {
+			keyPrefix = apiKey[:8]
+		}
+		reason := "invalid_api_key"
+		if err.Error() == "api key has expired" {
+			reason = "expired"
+		} else if err.Error() == "api key has been revoked" {
+			reason = "revoked"
+		}
+		t.auditLogger.APIKeyFailed(
+			c.Request.Context(),
+			"", // userID unknown for failed auth.
+			keyPrefix,
+			c.ClientIP(),
+			c.GetHeader("User-Agent"),
+			reason,
+		)
+	}
+
+	responses.RespondStructuredAbort(c, http.StatusUnauthorized, err.Error())
 }

@@ -12,7 +12,7 @@ export function describeError(error: unknown): string {
     return `Not signed in (401). Sign in again and retry.${detail ? ` ${detail}` : ''}`;
   }
   if (status !== undefined && status >= 500) {
-    return `The server failed (${status}).${detail ? ` ${detail}` : ''}`;
+    return `The system failed (${status}).${detail ? ` ${detail}` : ''}`;
   }
   if (status !== undefined) {
     return detail ? `${detail} (${status})` : `The request failed (${status}).`;
@@ -20,7 +20,7 @@ export function describeError(error: unknown): string {
   if (detail) {
     return detail;
   }
-  return 'The request failed before it reached the server.';
+  return 'The request failed before it reached the system.';
 }
 
 function getStatus(error: unknown): number | undefined {

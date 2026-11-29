@@ -17,7 +17,7 @@ function GuideRoute() {
       <Page title="Guides" subTitle="Provisioning">
         <EmptyState
           icon="lock"
-          message="Provisioning is for administrators. Reading a guide is harmless, but the section it describes is not readable without admin authority."
+          message="Provisioning is for administrators. Reading a guide is harmless, but the section it describes installs applications into device containers, which needs admin authority."
         />
       </Page>
     );

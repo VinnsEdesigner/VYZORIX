@@ -230,9 +230,9 @@ func (h *Handler) auditEvent(c *gin.Context, orgID, deviceID string, action audi
 	if identity, ok := middleware.DeployCredentialFromContext(c); ok {
 		e.UserID = identity.CreatedBy
 		e.ActorType = "deploy_credential"
-	} else if op := middleware.GetUserFromContext(c); op != nil {
-		e.UserID = op.ID
-		e.ActorEmail = op.Email
+	} else if user := middleware.GetUserFromContext(c); user != nil {
+		e.UserID = user.ID
+		e.ActorEmail = user.Email
 		e.ActorType = "user"
 	}
 

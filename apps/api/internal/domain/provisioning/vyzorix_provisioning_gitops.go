@@ -1,6 +1,7 @@
-// Package provisioning is GitOps for device configs: a repository is pulled on
+// Package provisioning is GitOps for applications hosted inside a device's
+// container: a repository that declares the apps each device runs is pulled on
 // an interval, its manifests are applied through the deploy service, and each
-// applied config is owned by exactly one repository so drift is explainable.
+// applied install is owned by exactly one repository so drift is explainable.
 package provisioning
 
 import (

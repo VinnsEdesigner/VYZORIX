@@ -638,6 +638,12 @@ export const GlobalAPIKeyStatsResultSchema = z.object({
   total_requests: z.number().int().optional(),
   total_users: z.number().int().optional(),
 });
+export const GrantInstanceRoleRequestSchema = z.object({
+  reason: z.string().optional(),
+  role: z.string().optional(),
+  ttl_minutes: z.number().int().optional(),
+  user_id: z.string().optional(),
+});
 export const InboxAckRequestSchema = z.object({
   action: z.string().optional(),
   notes: z.string().optional(),
@@ -700,6 +706,16 @@ export const InstanceSummarySchema = z.object({
   connections: z.number().int().optional(),
   repositories: z.number().int().optional(),
   resources: z.number().int().optional(),
+});
+export const InstanceUserSchema = z.object({
+  disabled: z.boolean().optional(),
+  email: z.string().optional(),
+  id: z.string().optional(),
+  instance_role: z.string().optional(),
+  name: z.string().optional(),
+});
+export const InstanceUserListResultSchema = z.object({
+  users: z.array(z.lazy(() => InstanceUserSchema)).optional(),
 });
 export const InvitationSchema = z.object({
   email: z.string().optional(),
@@ -855,6 +871,9 @@ export const MeResultSchema = z.object({
   organizations: z.array(z.lazy(() => OrganizationInfoSchema)).optional(),
   selected_organization: z.lazy(() => OrganizationInfoSchema).optional(),
 });
+export const MemberActionRequestSchema = z.object({
+  reason: z.string().optional(),
+});
 export const MessageResultSchema = z.object({
   message: z.string().optional(),
 });
@@ -943,6 +962,7 @@ export const OrganizationSchema = z.object({
   description: z.string().optional(),
   id: z.string().optional(),
   is_active: z.boolean().optional(),
+  lifecycle: z.string().optional(),
   max_members: z.number().int().optional(),
   member_count: z.number().int().optional(),
   name: z.string().optional(),
@@ -974,6 +994,22 @@ export const OrganizationMemberSchema = z.object({
 export const OrganizationMemberListResultSchema = z.object({
   members: z.array(z.lazy(() => OrganizationMemberSchema)).optional(),
 });
+export const OrganizationPolicyResultSchema = z.object({
+  defaults: z.record(z.string(), z.unknown()).optional(),
+  policy: z.record(z.string(), z.unknown()).optional(),
+});
+export const OrganizationPolicyUpdateRequestSchema = z.object({
+  policy: z.record(z.string(), z.unknown()).optional(),
+});
+export const OrganizationPreferencesResultSchema = z.object({
+  enforced: z.array(z.string()).optional(),
+  preferences: z.record(z.string(), z.unknown()).optional(),
+});
+export const OrganizationPreferencesUpdateRequestSchema = z.object({
+  enforcedKeys: z.array(z.string()).optional(),
+  preferences: z.record(z.string(), z.unknown()).optional(),
+  unenforcedKeys: z.array(z.string()).optional(),
+});
 export const OrganizationSettingsResultSchema = z.object({
   alertCooldownMinutes: z.number().int().optional(),
   createdAt: z.string().optional(),
@@ -997,9 +1033,15 @@ export const PollVerificationResultSchema = z.object({
   emailError: z.string().optional(),
   status: z.string().optional(),
 });
+export const PreferenceValueSchema = z.object({
+  enforced: z.boolean().optional(),
+  source: z.string().optional(),
+  value: z.unknown().optional(),
+});
 export const PreferencesResultSchema = z.object({
   preferences: z.record(z.string(), z.unknown()).optional(),
   resolved: z.record(z.string(), z.string()).optional(),
+  sources: z.record(z.string(), z.lazy(() => PreferenceValueSchema)).optional(),
   theme: z.string().optional(),
 });
 export const ProfileActionResultSchema = z.object({
@@ -1332,6 +1374,9 @@ export const UpdateFailedDeviceSchema = z.object({
 export const UpdateInboxEntryRequestSchema = z.object({
   notes: z.string().optional(),
   status: z.string().optional(),
+});
+export const UpdateInstanceRoleRequestSchema = z.object({
+  role: z.string().optional(),
 });
 export const UpdateLatestVersionInfoSchema = z.object({
   apkFilename: z.string().optional(),
@@ -1709,6 +1754,26 @@ export const enrollResponseSchema = z.object({
   pairingDisplay: z.string().optional(),
   pollIntervalSeconds: z.number().int().optional(),
 });
+export const entryJSONSchema = z.object({
+  action: z.string().optional(),
+  actor: z.string().optional(),
+  actor_type: z.string().optional(),
+  created_at: z.number().int().optional(),
+  id: z.string().optional(),
+  ip_address: z.string().optional(),
+  message: z.string().optional(),
+  metadata: z.record(z.string(), z.string()).optional(),
+  new_value: z.string().optional(),
+  old_value: z.string().optional(),
+  org_id: z.string().optional(),
+  resource_id: z.string().optional(),
+  resource_type: z.string().optional(),
+  result: z.string().optional(),
+  risk_tier: z.string().optional(),
+  trace_id: z.string().optional(),
+  user_agent: z.string().optional(),
+  user_id: z.string().optional(),
+});
 export const eventJSONSchema = z.object({
   actor_id: z.string().optional(),
   actor_kind: z.string().optional(),
@@ -1724,6 +1789,15 @@ export const eventJSONSchema = z.object({
 export const eventListJSONSchema = z.object({
   events: z.array(z.lazy(() => eventJSONSchema)).optional(),
   total: z.number().int().optional(),
+});
+export const facetJSONSchema = z.object({
+  count: z.number().int().optional(),
+  value: z.string().optional(),
+});
+export const facetsJSONSchema = z.object({
+  actions: z.array(z.lazy(() => facetJSONSchema)).optional(),
+  results: z.array(z.lazy(() => facetJSONSchema)).optional(),
+  scope: z.string().optional(),
 });
 export const fileJSONSchema = z.object({
   author: z.string().optional(),
@@ -1783,6 +1857,12 @@ export const jobResultJSONSchema = z.object({
   outcome: z.string().optional(),
   path: z.string().optional(),
   resource_id: z.string().optional(),
+});
+export const listJSONSchema = z.object({
+  entries: z.array(z.lazy(() => entryJSONSchema)).optional(),
+  has_more: z.boolean().optional(),
+  next_before: z.number().int().optional(),
+  scope: z.string().optional(),
 });
 export const mintCredentialRequestSchema = z.object({
   name: z.string().optional(),
@@ -1908,6 +1988,21 @@ export const treeEntryJSONSchema = z.object({
 export const treeJSONSchema = z.object({
   dir: z.string().optional(),
   entries: z.array(z.lazy(() => treeEntryJSONSchema)).optional(),
+  total: z.number().int().optional(),
+});
+export const volumeBucketJSONSchema = z.object({
+  counts: z.record(z.string(), z.number().int()).optional(),
+  end: z.number().int().optional(),
+  start: z.number().int().optional(),
+  total: z.number().int().optional(),
+});
+export const volumeJSONSchema = z.object({
+  bucket_ms: z.number().int().optional(),
+  buckets: z.array(z.lazy(() => volumeBucketJSONSchema)).optional(),
+  by: z.string().optional(),
+  max: z.number().int().optional(),
+  scope: z.string().optional(),
+  series: z.array(z.string()).optional(),
   total: z.number().int().optional(),
 });
 

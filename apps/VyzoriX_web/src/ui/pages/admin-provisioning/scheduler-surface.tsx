@@ -50,7 +50,7 @@ export function SchedulerSurface({ canWrite }: { canWrite: boolean }) {
           <p className={styles.summaryText}>
             {running
               ? `Every ${state?.tick_seconds ?? 0} seconds it looks for sources whose interval has elapsed and syncs them. Nothing needs to be pressed.`
-              : 'Sources only sync when you press Sync. Nothing will change on a timer until the server starts one.'}
+              : 'Sources only sync when you press Sync. Nothing will change on a timer until the system starts one.'}
           </p>
         </div>
       </section>
@@ -93,15 +93,15 @@ export function SchedulerSurface({ canWrite }: { canWrite: boolean }) {
           ) : null}
         </div>
         <p className={styles.scheduleHint}>
-          Each source carries its own interval and on/off switch, so one repository can sync
-          every minute while another waits an hour. Edit a source to change them.
+          Each source carries its own interval and on/off switch, so one repository can check for app
+          changes every minute while another waits an hour. Edit a source to change them.
         </p>
 
         {reposView.state === 'empty' ? (
           <EmptySurface
             illustration="sources"
             title="No sources to schedule"
-            detail="Add a source first; its interval is what the scheduler acts on."
+            detail="Add a source first; its interval is how often VYZORIX checks the repository for app changes."
           />
         ) : (
           <ul className={styles.sourceList}>

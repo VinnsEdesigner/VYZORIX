@@ -8,9 +8,9 @@ import { useCapabilities } from '@/hooks/_shared/use-capabilities';
 
 const { server } = setupIntegrationTest();
 
-function capabilitiesHandler(org: string[], instance: string[] = []) {
+function capabilitiesHandler(org: string[], instance: string[] = [], instanceRole?: string) {
   return http.get(/me\/capabilities/, () =>
-    HttpResponse.json({ personal: [], instance, org }),
+    HttpResponse.json({ personal: [], instance, org, ...(instanceRole ? { instance_role: instanceRole } : {}) }),
   );
 }
 
@@ -60,5 +60,28 @@ describe('useCapabilities', () => {
     expect(result.current.canManageMember('operator')).toBe(true);
     expect(result.current.canManageMember('admin')).toBe(false);
     expect(result.current.canManageMember('super_admin')).toBe(false);
+  });
+
+  it('reports instance authority from the server role', async () => {
+    server.use(capabilitiesHandler([], ['admin.users:instance:*'], 'instance_admin'));
+
+    const { result } = renderHookWithQueryClient(() => useCapabilities());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    expect(result.current.isInstanceAdmin).toBe(true);
+    expect(result.current.instanceRole).toBe('instance_admin');
+  });
+
+  it('does not claim instance authority for a plain member who still holds org.list', async () => {
+
+    server.use(
+      capabilitiesHandler(['device.read:devices:*'], ['org.list:instance:*', 'org.create:instance:*'], 'none'),
+    );
+
+    const { result } = renderHookWithQueryClient(() => useCapabilities());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    expect(result.current.isInstanceAdmin).toBe(false);
+    expect(result.current.can('device.read', 'devices:*')).toBe(true);
   });
 });

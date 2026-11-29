@@ -15,6 +15,7 @@ import (
 
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/responses"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/idempotency"
+	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/session"
 	"github.com/gin-gonic/gin"
 )
 
@@ -122,13 +123,34 @@ func GinIdempotency(config IdempotencyConfig) func(c *gin.Context) {
 // idempotencyScopeKey derives a tenant-scoped, path-scoped idempotency key from
 // the caller-supplied header value. It never returns the raw header, so two
 // tenants cannot collide on the same user-chosen key.
+//
+// The organisation is read the same way OrganizationContext reads it, including the
+// session fallback. That fallback matters because idempotency is registered on the tenant
+// group BEFORE the per-route org middleware, so on a cookie request the context org is not
+// set yet. Reading only the context would scope such a key by path alone, and two tenants
+// sending the same key on the same endpoint would collide — the second replaying the first
+// tenant's response.
 func idempotencyScopeKey(c *gin.Context, path, rawKey string) string {
-	orgID := GetOrganizationID(c)
-	clientID := c.GetHeader("X-Client-ID")
-	principal := orgID + "\x00" + clientID
+	principal := idempotencyPrincipal(c) + "\x00" + c.GetHeader("X-Client-ID")
 	sum := sha256.Sum256([]byte(principal + "\x00" + path + "\x00" + rawKey))
 
 	return hex.EncodeToString(sum[:])
+}
+
+// idempotencyPrincipal resolves the tenant the key belongs to: the context org when a
+// middleware has already set it, otherwise the session's selected organisation.
+func idempotencyPrincipal(c *gin.Context) string {
+	if orgID := GetOrganizationID(c); orgID != "" {
+		return orgID
+	}
+
+	if sessVal, exists := c.Get("session"); exists {
+		if sess, ok := sessVal.(*session.Session); ok {
+			return sess.SelectedOrganizationID
+		}
+	}
+
+	return ""
 }
 
 // compilePatterns pre-compiles regex patterns for efficiency.
@@ -202,8 +224,21 @@ func handleIdempotencyCache(c *gin.Context, config IdempotencyConfig, key string
 
 // handleIdempotentRequest processes the idempotent request.
 func handleIdempotentRequest(c *gin.Context, config IdempotencyConfig, path, key string) {
-	// Check for cached response.
+	// The request body is read once and restored, so the handler still sees it. Its hash is
+	// what makes a key safe to reuse: the same key with a different payload is a different
+	// request, and must be refused rather than answered with the first response.
+	requestHash := hashRequest(c.Request.Method, path, captureRequestBody(c))
+
 	if record := handleIdempotencyCache(c, config, key); record != nil {
+		// A reused key with a different body is a client mistake, and replaying the first
+		// response would silently discard the second request's intent.
+		if record.Hash != "" && record.Hash != requestHash {
+			responses.RespondStructuredAbort(c, http.StatusUnprocessableEntity,
+				"this idempotency key was already used with a different request body")
+
+			return
+		}
+
 		c.Header("X-Idempotency-Replay", "true")
 		c.Header("Content-Type", record.ContentType)
 		c.Header("X-Idempotency-Recorded-At", record.CreatedAt.Format(time.RFC3339))
@@ -212,25 +247,32 @@ func handleIdempotentRequest(c *gin.Context, config IdempotencyConfig, path, key
 		}
 		c.Data(record.StatusCode, record.ContentType, record.ResponseBody)
 		c.Abort()
+
 		return
 	}
 
-	// Capture request body.
-	captureRequestBody(c)
-
-	// Create response recorder.
+	// The original writer is restored before this middleware returns, so nothing downstream
+	// keeps a reference to the recorder.
+	original := c.Writer
 	recorder := &responseRecorder{
-		ResponseWriter: c.Writer,
+		ResponseWriter: original,
 		statusCode:     http.StatusOK,
 		body:           bytes.NewBuffer(nil),
 	}
 	c.Writer = recorder
 
-	// Process request.
 	c.Next()
 
-	// Store response if successful.
-	storeIdempotencyRecord(c, config, path, key, recorder)
+	c.Writer = original
+
+	storeIdempotencyRecord(c, config, path, key, requestHash, recorder)
+}
+
+// hashRequest fingerprints the request a key was used for.
+func hashRequest(method, path string, body []byte) string {
+	sum := sha256.Sum256(append([]byte(method+"\x00"+path+"\x00"), body...))
+
+	return hex.EncodeToString(sum[:])
 }
 
 // captureRequestBody reads and restores the request body.
@@ -244,7 +286,7 @@ func captureRequestBody(c *gin.Context) []byte {
 }
 
 // storeIdempotencyRecord stores the response for future replay.
-func storeIdempotencyRecord(c *gin.Context, config IdempotencyConfig, path, key string, recorder *responseRecorder) {
+func storeIdempotencyRecord(c *gin.Context, config IdempotencyConfig, path, key, requestHash string, recorder *responseRecorder) {
 	if config.Repository == nil {
 		return
 	}
@@ -256,13 +298,12 @@ func storeIdempotencyRecord(c *gin.Context, config IdempotencyConfig, path, key 
 	}
 
 	body := recorder.body.Bytes()
-	hash := sha256.Sum256(body)
 
 	record := &idempotency.IdempotencyRecord{
 		ID:             key,
 		Method:         c.Request.Method,
 		Path:           path,
-		Hash:           hex.EncodeToString(hash[:]),
+		Hash:           requestHash,
 		StatusCode:     recorder.statusCode,
 		ResponseBody:   body,
 		CreatedAt:      time.Now(),

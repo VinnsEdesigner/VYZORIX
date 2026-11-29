@@ -27,7 +27,7 @@ export function ResourceListEmpty() {
     <EmptySurface
       illustration="resources"
       title="This source owns nothing yet"
-      detail="Run a sync and every manifest the repository declares becomes a resource here."
+      detail="Run a sync and every device file the repository declares becomes a resource here — the record of which applications this source installed into which container."
     />
   );
 }

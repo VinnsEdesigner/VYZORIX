@@ -12,8 +12,8 @@ import (
 // RequireOrgRole returns middleware that requires a minimum role level in the organization.
 func RequireOrgRole(minRole organization.OrganizationRole) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		op := GetUserFromContext(c)
-		if op == nil {
+		user := GetUserFromContext(c)
+		if user == nil {
 			responses.RespondStructured(c, http.StatusUnauthorized,
 
 				"authentication required",
@@ -22,8 +22,8 @@ func RequireOrgRole(minRole organization.OrganizationRole) gin.HandlerFunc {
 			return
 		}
 
-		membership := op.GetMembership(c.GetString("organizationId"))
-		if membership == nil || membership.Role.Level() < minRole.Level() {
+		membership := user.GetMembership(GetOrganizationID(c))
+		if membership == nil || !membership.IsActive() || membership.Role.Level() < minRole.Level() {
 			responses.RespondStructured(c, http.StatusForbidden,
 
 				"insufficient organization role",
@@ -39,8 +39,8 @@ func RequireOrgRole(minRole organization.OrganizationRole) gin.HandlerFunc {
 // RequirePermission returns middleware that requires a specific permission.
 func RequirePermission(perm user.Permission) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		op := GetUserFromContext(c)
-		if op == nil {
+		user := GetUserFromContext(c)
+		if user == nil {
 			responses.RespondStructured(c, http.StatusUnauthorized,
 
 				"authentication required",
@@ -49,7 +49,7 @@ func RequirePermission(perm user.Permission) gin.HandlerFunc {
 			return
 		}
 
-		if !op.HasPermission(perm) {
+		if !user.HasPermission(perm) {
 			responses.RespondStructured(c, http.StatusForbidden,
 
 				"insufficient permissions",
@@ -65,8 +65,8 @@ func RequirePermission(perm user.Permission) gin.HandlerFunc {
 // RequireAnyPermission returns middleware that checks for any of the given permissions.
 func RequireAnyPermission(perms ...user.Permission) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		op := GetUserFromContext(c)
-		if op == nil {
+		user := GetUserFromContext(c)
+		if user == nil {
 			responses.RespondStructured(c, http.StatusUnauthorized,
 
 				"authentication required",
@@ -75,7 +75,7 @@ func RequireAnyPermission(perms ...user.Permission) gin.HandlerFunc {
 			return
 		}
 
-		if !op.HasAnyPermission(perms...) {
+		if !user.HasAnyPermission(perms...) {
 			responses.RespondStructured(c, http.StatusForbidden,
 
 				"insufficient permissions",
@@ -91,8 +91,8 @@ func RequireAnyPermission(perms ...user.Permission) gin.HandlerFunc {
 // RequireAllPermissions returns middleware that checks for all of the given permissions.
 func RequireAllPermissions(perms ...user.Permission) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		op := GetUserFromContext(c)
-		if op == nil {
+		user := GetUserFromContext(c)
+		if user == nil {
 			responses.RespondStructured(c, http.StatusUnauthorized,
 
 				"authentication required",
@@ -101,7 +101,7 @@ func RequireAllPermissions(perms ...user.Permission) gin.HandlerFunc {
 			return
 		}
 
-		if !op.HasAllPermissions(perms...) {
+		if !user.HasAllPermissions(perms...) {
 			responses.RespondStructured(c, http.StatusForbidden,
 
 				"insufficient permissions",

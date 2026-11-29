@@ -38,16 +38,16 @@ func NewPresenter(log Logger, auditLogger AuditLogger) *Presenter {
 }
 
 // LogConnect logs a subscription connection.
-func (p *Presenter) LogConnect(ctx context.Context, op *user.User) {
+func (p *Presenter) LogConnect(ctx context.Context, user *user.User) {
 	if p.log != nil {
-		p.log.Info("subscription client connected", "userID", op.ID)
+		p.log.Info("subscription client connected", "userID", user.ID)
 	}
 }
 
 // LogDisconnect logs a subscription disconnection.
-func (p *Presenter) LogDisconnect(ctx context.Context, op *user.User) {
+func (p *Presenter) LogDisconnect(ctx context.Context, user *user.User) {
 	if p.log != nil {
-		p.log.Info("subscription client disconnected", "userID", op.ID)
+		p.log.Info("subscription client disconnected", "userID", user.ID)
 	}
 }
 
@@ -73,16 +73,16 @@ func (p *Presenter) LogMessageError(ctx context.Context, err error) {
 }
 
 // AuditSubscribe logs a subscription audit event.
-func (p *Presenter) AuditSubscribe(ctx context.Context, op *user.User, subscriptionType, resourceID string) {
+func (p *Presenter) AuditSubscribe(ctx context.Context, user *user.User, subscriptionType, resourceID string) {
 	if p.auditLogger != nil {
-		p.auditLogger.LogAction(ctx, op.ID, "graphql_subscription_"+subscriptionType, "subscription", resourceID)
+		p.auditLogger.LogAction(ctx, user.ID, "graphql_subscription_"+subscriptionType, "subscription", resourceID)
 	}
 }
 
 // AuditUnsubscribe logs an unsubscription audit event.
-func (p *Presenter) AuditUnsubscribe(ctx context.Context, op *user.User, subscriptionType string) {
+func (p *Presenter) AuditUnsubscribe(ctx context.Context, user *user.User, subscriptionType string) {
 	if p.auditLogger != nil {
-		p.auditLogger.LogAction(ctx, op.ID, "graphql_unsubscription_"+subscriptionType, "subscription", "")
+		p.auditLogger.LogAction(ctx, user.ID, "graphql_unsubscription_"+subscriptionType, "subscription", "")
 	}
 }
 

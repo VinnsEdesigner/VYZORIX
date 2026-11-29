@@ -41,11 +41,11 @@ func (m *AuthMiddleware) GetUserFromGinContext(c *gin.Context) *user.User {
 	if !exists {
 		return nil
 	}
-	op, ok := val.(*user.User)
-	if !ok || op == nil {
+	user, ok := val.(*user.User)
+	if !ok || user == nil {
 		return nil
 	}
-	return op
+	return user
 }
 
 // Authenticate extracts and validates the user from request headers/cookies.

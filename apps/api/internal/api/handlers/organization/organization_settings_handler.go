@@ -1,10 +1,13 @@
 package organization
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/adapters/response"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/middleware"
+	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/auth"
 	appOrganization "github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/organization"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/organization"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/openapi"
@@ -29,6 +32,8 @@ func orgThresholdsToOpenAPI(t *organization.Thresholds) *openapi.UserThresholds 
 // Compile-time references for swaggo-annotated openapi DTO types.
 var (
 	_ openapi.OrganizationSettingsResult
+	_ openapi.OrganizationPreferencesResult
+	_ openapi.OrganizationPreferencesUpdateRequest
 	_ openapi.UpdateOrganizationSettingsRequest
 	_ openapi.ThresholdsResult
 	_ openapi.ThresholdUpdateRequest
@@ -70,8 +75,8 @@ func NewSettingsHandler(
 // @Failure      500  {object}  openapi.ErrorResponse  "internal error"
 // @Router       /organizations/{id}/settings [get]
 func (h *SettingsHandler) GetSettings(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
@@ -83,7 +88,7 @@ func (h *SettingsHandler) GetSettings(c *gin.Context) {
 	}
 
 	// Check membership and permissions.
-	if err := h.memberService.CheckCanManageOrganization(c.Request.Context(), op.ID, orgID); err != nil {
+	if err := h.memberService.CheckCanManageOrganization(c.Request.Context(), user.ID, orgID); err != nil {
 		h.presenter.Forbidden(c, "access denied")
 		return
 	}
@@ -103,21 +108,45 @@ func (h *SettingsHandler) GetSettings(c *gin.Context) {
 
 // GetPreferences handles GET /v1/organizations/:id/preferences.
 // @Summary      Get organization preference defaults
-// @Description  Returns the organisation's inheritable preference defaults. Readable by any member (they inherit these), unlike the full settings which are admin-only.
+// @Description  Returns the organisation's explicit preference values as a flat map — only what it has set, never system defaults. Readable by any member (they inherit these), unlike the full settings which are admin-only.
 // @Tags         organizations
 // @Accept       json
 // @Produce      json
 // @Param        X-Organization-ID  header  string  true  "Organization ID"
 // @Param        id  path  string  true  "organization ID"
-// @Success      200  {object}  openapi.OrganizationSettingsResult  "organization preference defaults"
+// @Success      200  {object}  openapi.OrganizationPreferencesResult  "organization preference defaults"
 // @Failure      400  {object}  openapi.ErrorResponse  "org id required"
 // @Failure      401  {object}  openapi.ErrorResponse  "authentication required"
 // @Failure      403  {object}  openapi.ErrorResponse  "not a member"
 // @Failure      500  {object}  openapi.ErrorResponse  "internal error"
 // @Router       /organizations/{id}/preferences [get]
 func (h *SettingsHandler) GetPreferences(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	orgID, ok := authorizeOrgMember(c, h.memberService, h.presenter)
+	if !ok {
+		return
+	}
+
+	h.respondWithPreferences(c, orgID)
+}
+
+// UpdatePreferences handles PATCH /v1/organizations/:id/preferences.
+// @Summary      Update organization preference defaults
+// @Description  Upserts each key in a flat map. A null or empty-string value clears the option so the next tier applies. Every key is validated against the same schema the user-preference endpoint uses; an unknown key is 400.
+// @Tags         organizations
+// @Accept       json
+// @Produce      json
+// @Param        X-Organization-ID  header  string  true  "Organization ID"
+// @Param        id    path  string  true  "organization ID"
+// @Param        body  body  openapi.OrganizationPreferencesUpdateRequest  true  "preference updates"
+// @Success      200  {object}  openapi.OrganizationPreferencesResult  "updated preference defaults"
+// @Failure      400  {object}  openapi.ErrorResponse  "org id required / invalid preference"
+// @Failure      401  {object}  openapi.ErrorResponse  "authentication required"
+// @Failure      403  {object}  openapi.ErrorResponse  "access denied"
+// @Failure      500  {object}  openapi.ErrorResponse  "internal error"
+// @Router       /organizations/{id}/preferences [patch]
+func (h *SettingsHandler) UpdatePreferences(c *gin.Context) {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
@@ -128,20 +157,164 @@ func (h *SettingsHandler) GetPreferences(c *gin.Context) {
 		return
 	}
 
-	// Read is wider than write: any member may read the defaults they inherit,
-	// but only an admin may change them.
-	if err := h.memberService.CheckMembership(c.Request.Context(), op.ID, orgID); err != nil {
-		h.presenter.Forbidden(c, "not a member of this organization")
+	// A change reaches every member, so write is admin-only even though read is not.
+	if err := h.memberService.CheckCanManageOrganization(c.Request.Context(), user.ID, orgID); err != nil {
+		h.presenter.Forbidden(c, "access denied")
 		return
 	}
 
-	settings, err := h.settingsService.GetOrCreateSettings(c.Request.Context(), orgID)
+	var req openapi.OrganizationPreferencesUpdateRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		h.presenter.BadRequest(c, "invalid request body")
+		return
+	}
+
+	updates := req.Preferences
+	if updates == nil {
+		updates = map[string]any{}
+	}
+
+	changes, err := h.settingsService.UpdatePreferenceOptions(c.Request.Context(), orgID, user.ID, updates)
+	if err != nil {
+		if errors.Is(err, auth.ErrValidationError) {
+			h.presenter.BadRequest(c, "invalid preference value")
+			return
+		}
+		h.presenter.InternalError(c, "failed to update preferences")
+		return
+	}
+
+	h.auditPreferenceChanges(c, user.ID, orgID, changes)
+
+	// Enforcement is changed separately from the value, so an administrator can
+	// edit a locked setting without the edit silently unlocking it.
+	if !h.applyEnforcement(c, orgID, user.ID, req.EnforcedKeys, true) {
+		return
+	}
+	if !h.applyEnforcement(c, orgID, user.ID, req.UnenforcedKeys, false) {
+		return
+	}
+
+	h.respondWithPreferences(c, orgID)
+}
+
+// respondWithPreferences writes the organisation tier in the shape both
+// endpoints return: the values it has set, plus the keys it has made binding.
+func (h *SettingsHandler) respondWithPreferences(c *gin.Context, orgID string) {
+	preferences, err := h.settingsService.GetPreferenceOptions(c.Request.Context(), orgID)
 	if err != nil {
 		h.presenter.InternalError(c, "failed to get preferences")
 		return
 	}
 
-	h.presenter.OK(c, settings)
+	enforced, err := h.settingsService.GetEnforcedPreferenceKeys(c.Request.Context(), orgID)
+	if err != nil {
+		h.presenter.InternalError(c, "failed to get preferences")
+		return
+	}
+
+	if enforced == nil {
+		enforced = []string{}
+	}
+
+	h.presenter.OK(c, openapi.OrganizationPreferencesResult{Preferences: preferences, Enforced: enforced})
+}
+
+// applyEnforcement sets or clears the enforced flag on the given keys and audits
+// each change. It reports whether the caller may continue; when it answers the
+// request with an error it returns false, so a partial result is never written.
+func (h *SettingsHandler) applyEnforcement(c *gin.Context, orgID, actorID string, keys []string, enforced bool) bool {
+	if len(keys) == 0 {
+		return true
+	}
+
+	if err := h.settingsService.SetEnforcedPreferences(c.Request.Context(), orgID, keys, enforced); err != nil {
+		if errors.Is(err, auth.ErrValidationError) {
+			h.presenter.BadRequest(c, err.Error())
+		} else {
+			h.presenter.InternalError(c, "failed to update preferences")
+		}
+
+		return false
+	}
+
+	state := "enforced"
+	if !enforced {
+		state = "default"
+	}
+
+	for _, key := range keys {
+		h.presenter.AdminAction(c, actorID, "org_preference_enforcement_changed", "organization", orgID, map[string]string{
+			"key":       key,
+			"new_value": state,
+		})
+	}
+
+	return true
+}
+
+// auditPreferenceChanges writes one activity entry per changed option, so the
+// trail names what actually moved rather than a single opaque "settings changed".
+func (h *SettingsHandler) auditPreferenceChanges(c *gin.Context, actorID, orgID string, changes map[string]appOrganization.OptionChange) {
+	for key, change := range changes {
+		oldValue := formatAuditValue(change.Old, change.HadOld)
+		newValue := formatAuditValue(change.New, change.IsSet)
+
+		h.presenter.AdminAction(c, actorID, "org_preference_changed", "organization", orgID, map[string]string{
+			"key":       key,
+			"old_value": oldValue,
+			"new_value": newValue,
+		})
+	}
+}
+
+// formatAuditValue renders a preference value for the activity log. present is
+// false when the key had no value at that tier, which is different from an empty
+// string and is what "inherit" looks like in the trail.
+func formatAuditValue(value any, present bool) string {
+	if !present {
+		return ""
+	}
+	switch v := value.(type) {
+	case string:
+		return v
+	case nil:
+		return ""
+	default:
+		encoded, err := json.Marshal(v)
+		if err != nil {
+			return fmt.Sprintf("%v", v)
+		}
+		return string(encoded)
+	}
+}
+
+// authorizeOrgMember resolves the organisation id and requires the caller to be
+// a member of it. Read is wider than write, so this is the guard for every GET in
+// this package; the caller is answered and ok is false when it fails.
+//
+// It is shared rather than a method on one handler because the settings and
+// policy handlers must refuse in exactly the same way — two copies would drift,
+// and a guard that drifts is a guard that eventually lets someone in.
+func authorizeOrgMember(c *gin.Context, memberService *appOrganization.MemberService, presenter *response.Presenter) (string, bool) {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
+		presenter.Unauthorized(c, "authentication required")
+		return "", false
+	}
+
+	orgID := c.Param("id")
+	if orgID == "" {
+		presenter.BadRequest(c, "organization id is required")
+		return "", false
+	}
+
+	if err := memberService.CheckMembership(c.Request.Context(), user.ID, orgID); err != nil {
+		presenter.Forbidden(c, "not a member of this organization")
+		return "", false
+	}
+
+	return orgID, true
 }
 
 // UpdateSettings handles PATCH /v1/organizations/:id/settings.
@@ -161,8 +334,8 @@ func (h *SettingsHandler) GetPreferences(c *gin.Context) {
 // @Failure      500  {object}  openapi.ErrorResponse  "internal error"
 // @Router       /organizations/{id}/settings [patch]
 func (h *SettingsHandler) UpdateSettings(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
@@ -174,7 +347,7 @@ func (h *SettingsHandler) UpdateSettings(c *gin.Context) {
 	}
 
 	// Check membership and permissions.
-	if err := h.memberService.CheckCanManageOrganization(c.Request.Context(), op.ID, orgID); err != nil {
+	if err := h.memberService.CheckCanManageOrganization(c.Request.Context(), user.ID, orgID); err != nil {
 		h.presenter.Forbidden(c, "access denied")
 		return
 	}
@@ -225,8 +398,8 @@ func (h *SettingsHandler) UpdateSettings(c *gin.Context) {
 // @Failure      500  {object}  openapi.ErrorResponse  "internal error"
 // @Router       /organizations/{id}/settings/thresholds [get]
 func (h *SettingsHandler) GetThresholds(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
@@ -238,7 +411,7 @@ func (h *SettingsHandler) GetThresholds(c *gin.Context) {
 	}
 
 	// Check membership - anyone in org can view thresholds.
-	if err := h.memberService.CheckMembership(c.Request.Context(), op.ID, orgID); err != nil {
+	if err := h.memberService.CheckMembership(c.Request.Context(), user.ID, orgID); err != nil {
 		h.presenter.Forbidden(c, "access denied")
 		return
 	}
@@ -274,8 +447,8 @@ func (h *SettingsHandler) GetThresholds(c *gin.Context) {
 // @Failure      500  {object}  openapi.ErrorResponse  "internal error"
 // @Router       /organizations/{id}/settings/thresholds [patch]
 func (h *SettingsHandler) UpdateThresholds(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
@@ -287,7 +460,7 @@ func (h *SettingsHandler) UpdateThresholds(c *gin.Context) {
 	}
 
 	// Check membership and permissions.
-	if err := h.memberService.CheckCanManageOrganization(c.Request.Context(), op.ID, orgID); err != nil {
+	if err := h.memberService.CheckCanManageOrganization(c.Request.Context(), user.ID, orgID); err != nil {
 		h.presenter.Forbidden(c, "access denied")
 		return
 	}

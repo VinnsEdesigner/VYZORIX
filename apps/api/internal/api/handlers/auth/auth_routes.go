@@ -11,6 +11,7 @@ import (
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/client"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/notification"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/audit"
+	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/organization"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/push"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/user"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/config"
@@ -41,10 +42,13 @@ type Dependencies struct {
 	Presenter           *response.Presenter
 	SettingsRateLimiter *middleware.SettingsRateLimiterMiddleware
 	AuthService         *auth.AuthService
-	// OrgThemeSource resolves an organisation's default theme for the theme
+	// OrgPreferenceSource resolves an organisation's preference defaults for the
 	// cascade. Optional: when nil the cascade skips the org tier.
-	OrgThemeSource auth.OrgThemeSource
-	Config         config.Config
+	OrgPreferenceSource auth.OrgPreferenceSource
+	// LockoutPolicySource resolves an organisation's failed-login threshold.
+	// Optional: when nil the deployment default applies.
+	LockoutPolicySource LockoutPolicySource
+	Config              config.Config
 }
 
 // AllHandlers holds references to all auth handlers.
@@ -80,7 +84,7 @@ func NewAllHandlers(deps *Dependencies) *AllHandlers {
 
 	return &AllHandlers{
 		AuthService:         deps.AuthService,
-		Login:               NewLoginHandler(deps.AuthService, deps.Presenter, deps.EmailService),
+		Login:               NewLoginHandler(deps.AuthService, deps.Presenter, deps.EmailService).WithLockoutPolicy(deps.LockoutPolicySource),
 		Register:            NewRegisterHandler(deps.AuthService, deps.EmailService, deps.EmailVerifyRepo, deps.Presenter, nil),
 		Logout:              NewLogoutHandler(deps.AuthService, deps.Presenter),
 		Me:                  NewMeHandler(deps.AuthService, deps.UserRepo, deps.Presenter),
@@ -88,8 +92,8 @@ func NewAllHandlers(deps *Dependencies) *AllHandlers {
 		PasswordReset:       NewPasswordResetHandler(deps.AuthService, deps.EmailService, deps.Presenter),
 		Refresh:             NewRefreshHandler(deps.AuthService, deps.Presenter),
 		MFA:                 NewMFAHandler(deps.AuthService, deps.UserRepo, deps.Presenter),
-		OAuth:               NewOAuthHandler(deps.AuthService, deps.SessionManager, deps.Config, deps.GoogleVerifier, deps.Presenter).WithOAuthStateRepo(deps.OAuthStateRepo).WithSettingsService(auth.NewClientSettingsService(deps.UserRepo, deps.OrgThemeSource)),
-		Settings:            NewSettingsHandler(deps.AuthService, deps.UserRepo, deps.OrgThemeSource, deps.Presenter, settingsRateLimiter),
+		OAuth:               NewOAuthHandler(deps.AuthService, deps.SessionManager, deps.Config, deps.GoogleVerifier, deps.Presenter).WithOAuthStateRepo(deps.OAuthStateRepo).WithSettingsService(auth.NewClientSettingsService(deps.UserRepo, deps.OrgPreferenceSource)),
+		Settings:            NewSettingsHandler(deps.AuthService, deps.UserRepo, deps.OrgPreferenceSource, deps.Presenter, settingsRateLimiter),
 		Admin:               NewAdminHandler(deps.AuthService, deps.Presenter),
 		ClientCreds:         NewClientCredentialsHandler(deps.AuthService, deps.ClientService, deps.Presenter),
 		Lockout:             NewLockoutHandler(deps.AuthService, deps.Lockout, deps.Presenter),
@@ -180,6 +184,7 @@ func (h *AllHandlers) RegisterRoutes(rg *gin.RouterGroup, cookieAuth *middleware
 		authenticated.GET("/me/notifications/slack/connect", h.OAuth.SlackConnect)
 		authenticated.GET("/me/notifications/slack/channels", h.OAuth.SlackChannels)
 		authenticated.GET("/me/notifications/history", h.NotificationHistory.List)
+		authenticated.GET("/me/notifications/devices", h.NotificationHistory.ListDeviceEvents)
 		authenticated.POST("/me/notifications/history/read", h.NotificationHistory.MarkRead)
 		authenticated.GET("/me/notifications/push/public-key", h.Push.PublicKey)
 		authenticated.POST("/me/notifications/push/subscribe", h.Push.Subscribe)
@@ -208,7 +213,12 @@ func (h *AllHandlers) RegisterRoutes(rg *gin.RouterGroup, cookieAuth *middleware
 	// context was empty and every /v1/auth/admin/users request returned.
 	// 400 "Organization ID is required for admin access".
 	adminUsers.Use(middleware.NewOrganizationContext(nil).Middleware())
-	adminUsers.Use(middleware.RequireSuperAdmin())
+	// Seeing who else is in your organisation is not administration — it is context.
+	// Every member can read the roster (name, role, status); the fields that would
+	// leak an account (MFA enrolment, email-verified, disabled) are stripped for
+	// non-admins in orgUserForCaller. Mutations stay admin-and-above, and the session
+	// routes stay super_admin because revoking sessions is forensic.
+	adminUsers.Use(middleware.RequireOrgRole(organization.RoleViewer))
 	adminUsers.Use(middleware.NoCache())
 	{
 		adminUsers.GET("/users/stats", h.Admin.UserStats)
@@ -216,10 +226,15 @@ func (h *AllHandlers) RegisterRoutes(rg *gin.RouterGroup, cookieAuth *middleware
 		adminUsers.GET("/users/:id", h.Admin.GetUser)
 		// Retained for forensic use on a compromised account; the console does not
 		// surface a per-user session list (a user's own sessions live on the
-		// profile security tab).
-		adminUsers.GET("/users/:id/sessions", h.Admin.ListUserSessions)
-		adminUsers.DELETE("/users/:id/sessions", h.Admin.RevokeAllUserSessions)
-		adminUsers.DELETE("/users/:id/sessions/:sessionId", h.Admin.RevokeUserSession)
+		// profile security tab). Revoking a person's sessions reaches past member
+		// administration, so these keep the owner gate.
+		sessions := adminUsers.Group("/users/:id/sessions")
+		sessions.Use(middleware.RequireSuperAdmin())
+		{
+			sessions.GET("", h.Admin.ListUserSessions)
+			sessions.DELETE("", h.Admin.RevokeAllUserSessions)
+			sessions.DELETE("/:sessionId", h.Admin.RevokeUserSession)
+		}
 	}
 
 	// Admin lockout management moved to the instance group (/v1/instance),
@@ -239,7 +254,18 @@ func (h *AllHandlers) RegisterRoutes(rg *gin.RouterGroup, cookieAuth *middleware
 		mfa.POST("/disable", h.MFA.DisableMFA)
 		mfa.POST("/verify-backup", h.MFA.VerifyBackupCode)
 		mfa.POST("/regenerate-backup-codes", h.MFA.RegenerateBackupCodes)
-		mfa.POST("/verify", h.Lockout.Middleware(), mfaRateLimitMiddleware(), h.MFA.VerifyMFA)
+	}
+
+	// The second factor of a login is verified BEFORE a session exists: the login
+	// endpoint answers requires_mfa and creates no session until the code is
+	// accepted. So this route cannot sit behind cookieAuth — it would demand the
+	// very cookie the flow has not issued yet, and MFA login would be impossible for
+	// every browser. The handler authenticates by verifying the code against the
+	// user's own bound secret, and only then creates the session and cookie.
+	mfaVerify := rg.Group("/mfa")
+	mfaVerify.Use(middleware.NoCache())
+	{
+		mfaVerify.POST("/verify", h.Lockout.Middleware(), mfaRateLimitMiddleware(), h.MFA.VerifyMFA)
 	}
 }
 

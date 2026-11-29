@@ -45,7 +45,7 @@ describe('PreviewSheet', () => {
   it('summarises the counts', () => {
     renderSheet({ job, repositoryName: 'x', onClose: vi.fn(), onApply: vi.fn(), isApplying: false });
 
-    expect(screen.getByText('Files to apply')).toBeInTheDocument();
+    expect(screen.getByText('Files to install')).toBeInTheDocument();
     expect(screen.getByText('Files unchanged')).toBeInTheDocument();
     expect(screen.getByText('Files to fail')).toBeInTheDocument();
   });

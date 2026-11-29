@@ -29,8 +29,8 @@ func seedOrg(t *testing.T, s *storage.SQLite) {
 	now := time.Now().UnixMilli()
 
 	if _, err := s.DB().ExecContext(ctx,
-		`INSERT INTO users (id, email, password_hash, name, role, email_verified, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		"op-1", "op@test.local", "hash", "Operator", "admin", 1, now, now); err != nil {
+		`INSERT INTO users (id, email, password_hash, name, email_verified, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		"op-1", "op@test.local", "hash", "Operator", 1, now, now); err != nil {
 		t.Fatalf("insert operator: %v", err)
 	}
 	if _, err := s.DB().ExecContext(ctx,
@@ -48,7 +48,7 @@ func seedOrg(t *testing.T, s *storage.SQLite) {
 func TestOrgSettingsService_VersionsOnWrite(t *testing.T) {
 	s := setupOrgSettingsTestDB(t)
 	versionSvc := configversionapp.NewService(storage.NewConfigVersionRepository(s.DB()))
-	orgSvc := NewOrganizationSettingsService(storage.NewOrganizationSettingsRepository(s.DB()), nil, nil)
+	orgSvc := NewOrganizationSettingsService(storage.NewOrganizationSettingsRepository(s.DB()), storage.NewSettingsOptionRepository(s.DB()), nil, nil)
 	orgSvc.SetVersionService(versionSvc)
 	ctx := context.Background()
 
@@ -88,7 +88,7 @@ func TestOrgSettingsService_VersionsOnWrite(t *testing.T) {
 func TestOrgSettingsService_RestoreRoundTrip(t *testing.T) {
 	s := setupOrgSettingsTestDB(t)
 	versionSvc := configversionapp.NewService(storage.NewConfigVersionRepository(s.DB()))
-	orgSvc := NewOrganizationSettingsService(storage.NewOrganizationSettingsRepository(s.DB()), nil, nil)
+	orgSvc := NewOrganizationSettingsService(storage.NewOrganizationSettingsRepository(s.DB()), storage.NewSettingsOptionRepository(s.DB()), nil, nil)
 	orgSvc.SetVersionService(versionSvc)
 	ctx := context.Background()
 

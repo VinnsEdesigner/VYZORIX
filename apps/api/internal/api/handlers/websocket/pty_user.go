@@ -223,8 +223,8 @@ func (h *UserTerminalHandler) Handle(c *gin.Context) {
 		return
 	}
 
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		_ = c.Error(apperrors.NewServerError(apperrors.CodeAuthTokenInvalid, "authentication required"))
 
 		return
@@ -252,19 +252,19 @@ func (h *UserTerminalHandler) Handle(c *gin.Context) {
 	// an MFA-verified session plus a single-use confirmation token.
 	if h.authorizer != nil {
 		decision := h.authorizer.AuthorizePTYOpen(c.Request.Context(), PTYAuthRequest{
-			UserID:            op.ID,
+			UserID:            user.ID,
 			OrgID:             orgID,
 			DeviceID:          deviceID,
 			ConfirmationToken: c.Query("confirmation_token"),
 			MFAVerified:       sessionMFAVerified(c),
-			IsSuperAdmin:      op.IsSuperAdmin(),
+			IsSuperAdmin:      user.IsSuperAdmin(),
 		})
 		if !decision.Allowed {
 			h.log.Warn("pty open denied",
-				"userId", op.ID, "deviceId", deviceID, "reason", decision.Reason)
+				"userId", user.ID, "deviceId", deviceID, "reason", decision.Reason)
 			h.auditSession(c.Request.Context(), audit.PTYSessionEvent{
 				DeviceID:  deviceID,
-				UserID:    op.ID,
+				UserID:    user.ID,
 				Reason:    decision.Reason,
 				IPAddress: c.ClientIP(),
 				UserAgent: c.Request.UserAgent(),
@@ -289,7 +289,7 @@ func (h *UserTerminalHandler) Handle(c *gin.Context) {
 
 	conn, err := h.upgrader.Upgrade(c.Writer, c.Request, nil)
 	if err != nil {
-		h.log.Warn("pty terminal upgrade failed", "userId", op.ID, "deviceId", deviceID, "err", err)
+		h.log.Warn("pty terminal upgrade failed", "userId", user.ID, "deviceId", deviceID, "err", err)
 
 		return
 	}
@@ -297,7 +297,7 @@ func (h *UserTerminalHandler) Handle(c *gin.Context) {
 	client := &ptyUserClient{
 		conn:      conn,
 		log:       h.log,
-		user:      op.ID,
+		user:      user.ID,
 		orgID:     orgID,
 		sessions:  make(map[string]bool),
 		outbox:    make(chan []byte, ptyUserOutbox),

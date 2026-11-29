@@ -14,7 +14,7 @@ import (
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/application"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/auth"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/audit"
-	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/user"
+	userdomain "github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/user"
 	infraauth "github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/security"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/webhook"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/openapi"
@@ -55,7 +55,7 @@ type SettingsAuditEvent struct {
 // SettingsHandler handles /me settings endpoints.
 type SettingsHandler struct {
 	authService     *auth.AuthService
-	userRepo        user.Repository
+	userRepo        userdomain.Repository
 	settingsService *auth.ClientSettingsService
 	presenter       *response.Presenter
 	rateLimiter     *middleware.SettingsRateLimiterMiddleware
@@ -64,8 +64,8 @@ type SettingsHandler struct {
 
 func NewSettingsHandler(
 	authService *auth.AuthService,
-	userRepo user.Repository,
-	orgTheme auth.OrgThemeSource,
+	userRepo userdomain.Repository,
+	orgPrefs auth.OrgPreferenceSource,
 	presenter *response.Presenter,
 	rateLimiter *middleware.SettingsRateLimiterMiddleware,
 ) *SettingsHandler {
@@ -75,7 +75,7 @@ func NewSettingsHandler(
 	return &SettingsHandler{
 		authService:     authService,
 		userRepo:        userRepo,
-		settingsService: auth.NewClientSettingsService(userRepo, orgTheme),
+		settingsService: auth.NewClientSettingsService(userRepo, orgPrefs),
 		presenter:       presenter,
 		rateLimiter:     rateLimiter,
 	}
@@ -142,12 +142,12 @@ func (h *SettingsHandler) logSettingsAudit(c *gin.Context, userID string, event 
 // ValidateSession expects the decrypted session ID, not the cookie ciphertext.
 // We reuse the context value the middleware set instead of re-validating.
 func (h *SettingsHandler) getUserFromSession(c *gin.Context) (string, error) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		return "", application.ErrUnauthorized
 	}
 
-	return op.ID, nil
+	return user.ID, nil
 }
 
 // GetSettings handles GET /v1/auth/me/settings.
@@ -220,10 +220,10 @@ func (h *SettingsHandler) UpdateName(c *gin.Context) {
 		return
 	}
 
-	var op *user.User
+	var user *userdomain.User
 
 	if req.Name != nil && *req.Name != "" {
-		op, err = h.authService.UpdateUserName(c.Request.Context(), userID, *req.Name)
+		user, err = h.authService.UpdateUserName(c.Request.Context(), userID, *req.Name)
 		if err != nil {
 			h.presenter.InternalError(c, "update failed")
 			return
@@ -231,7 +231,7 @@ func (h *SettingsHandler) UpdateName(c *gin.Context) {
 	}
 
 	if req.AvatarURL != nil {
-		op, err = h.authService.UpdateUserAvatar(c.Request.Context(), userID, *req.AvatarURL)
+		user, err = h.authService.UpdateUserAvatar(c.Request.Context(), userID, *req.AvatarURL)
 		if err != nil {
 			h.presenter.InternalError(c, "update failed")
 			return
@@ -239,24 +239,24 @@ func (h *SettingsHandler) UpdateName(c *gin.Context) {
 	}
 
 	h.presenter.OK(c, openapi.UserSettingsResultLegacy{
-		ID:            op.ID,
-		Email:         op.Email,
-		Name:          op.Name,
-		AvatarURL:     op.AvatarURL,
-		Role:          h.getUserRole(c, op),
-		MFAEnabled:    op.MFAEnabled,
-		EmailVerified: op.EmailVerified,
-		Client:        &openapi.ClientSettings{ServerURL: op.ClientSettings.ServerURL, DeviceID: op.ClientSettings.DeviceID, RequestTimeoutMs: op.ClientSettings.RequestTimeoutMs, LogBufferLimit: op.ClientSettings.LogBufferLimit, SignalHistoryLimit: op.ClientSettings.SignalHistoryLimit, AutoReconnect: op.ClientSettings.AutoReconnect, StrictHmac: op.ClientSettings.StrictHmac, NotificationsEnabled: op.ClientSettings.NotificationsEnabled},
+		ID:            user.ID,
+		Email:         user.Email,
+		Name:          user.Name,
+		AvatarURL:     user.AvatarURL,
+		Role:          h.getUserRole(c, user),
+		MFAEnabled:    user.MFAEnabled,
+		EmailVerified: user.EmailVerified,
+		Client:        &openapi.ClientSettings{ServerURL: user.ClientSettings.ServerURL, DeviceID: user.ClientSettings.DeviceID, RequestTimeoutMs: user.ClientSettings.RequestTimeoutMs, LogBufferLimit: user.ClientSettings.LogBufferLimit, SignalHistoryLimit: user.ClientSettings.SignalHistoryLimit, AutoReconnect: user.ClientSettings.AutoReconnect, StrictHmac: user.ClientSettings.StrictHmac, NotificationsEnabled: user.ClientSettings.NotificationsEnabled},
 	})
 }
 
 // getUserRole returns the user's role in the current organization context.
-func (h *SettingsHandler) getUserRole(c *gin.Context, op *user.User) string {
+func (h *SettingsHandler) getUserRole(c *gin.Context, user *userdomain.User) string {
 	orgID := middleware.GetOrganizationID(c)
 	if orgID == "" {
 		return ""
 	}
-	if m := op.GetMembership(orgID); m != nil {
+	if m := user.GetMembership(orgID); m != nil {
 		return string(m.Role)
 	}
 	return ""
@@ -484,13 +484,13 @@ func (h *SettingsHandler) GetNotifications(c *gin.Context) {
 // fields are values, not pointers), so the handler binds this pointer form and
 // the openapi DTO is kept only as the documented shape.
 type NotificationUpdateRequest struct {
-	Enabled      *bool                      `json:"enabled,omitempty"`
-	Channels     *[]string                  `json:"channels,omitempty"`
-	Email        *user.EmailNotifications   `json:"email,omitempty"`
-	Push         *user.PushNotifications    `json:"push,omitempty"`
-	Webhook      *user.WebhookNotifications `json:"webhook,omitempty"`
-	Slack        *SlackNotificationInput    `json:"slack,omitempty"`
-	EmailAddress *string                    `json:"emailAddress,omitempty"`
+	Enabled      *bool                            `json:"enabled,omitempty"`
+	Channels     *[]string                        `json:"channels,omitempty"`
+	Email        *userdomain.EmailNotifications   `json:"email,omitempty"`
+	Push         *userdomain.PushNotifications    `json:"push,omitempty"`
+	Webhook      *userdomain.WebhookNotifications `json:"webhook,omitempty"`
+	Slack        *SlackNotificationInput          `json:"slack,omitempty"`
+	EmailAddress *string                          `json:"emailAddress,omitempty"`
 }
 
 // SlackNotificationInput is the client-settable part of the Slack channel.
@@ -586,7 +586,7 @@ func (h *SettingsHandler) UpdateNotifications(c *gin.Context) {
 
 // applyNotificationScalars copies the plain toggle fields of an update onto the
 // stored settings. A nil field means "not supplied".
-func applyNotificationScalars(notifications *user.NotificationSettings, req *NotificationUpdateRequest) {
+func applyNotificationScalars(notifications *userdomain.NotificationSettings, req *NotificationUpdateRequest) {
 	if req.Enabled != nil {
 		notifications.Enabled = *req.Enabled
 	}
@@ -605,7 +605,7 @@ func applyNotificationScalars(notifications *user.NotificationSettings, req *Not
 }
 
 // applySlackUpdate copies the Slack fields that were supplied.
-func applySlackUpdate(notifications *user.NotificationSettings, slack *SlackNotificationInput) {
+func applySlackUpdate(notifications *userdomain.NotificationSettings, slack *SlackNotificationInput) {
 	if slack == nil {
 		return
 	}
@@ -642,7 +642,7 @@ func (h *SettingsHandler) resolveNotificationEmail(c *gin.Context, raw string) (
 		return "", false
 	}
 
-	result := user.ValidateEmailFull(normalized, user.StrictMailboxValidator())
+	result := userdomain.ValidateEmailFull(normalized, userdomain.StrictMailboxValidator())
 	if !result.Valid {
 		message := "invalid notification email address"
 		if len(result.Errors) > 0 {
@@ -821,12 +821,12 @@ func (h *SettingsHandler) RotateWebhookSecret(c *gin.Context) {
 // @Failure      500  {object}  openapi.ErrorResponse  "internal error"
 // @Router       /me/preferences [get]
 func (h *SettingsHandler) GetPreferences(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
-	prefs, err := h.settingsService.GetPreferences(c.Request.Context(), op.ID)
+	prefs, err := h.settingsService.GetPreferences(c.Request.Context(), user.ID)
 	if err != nil {
 		h.presenter.InternalError(c, "failed to get preferences")
 		return
@@ -834,27 +834,30 @@ func (h *SettingsHandler) GetPreferences(c *gin.Context) {
 	// The resolved theme is the cascade's output (user > org > default). It is
 	// returned alongside the raw preferences so the client applies the effective
 	// theme without needing to read org settings, which it cannot.
-	resolved, err := h.settingsService.ResolveTheme(c.Request.Context(), op.ID, middleware.GetOrganizationID(c))
+	resolved, err := h.settingsService.ResolveTheme(c.Request.Context(), user.ID, middleware.GetOrganizationID(c))
 	if err != nil {
 		h.presenter.InternalError(c, "failed to resolve theme")
 		return
 	}
-	// The whole effective set, so a client applies the cascade for timezone,
-	// date format and week start too, without reading the organisation's
-	// settings (which a non-admin cannot).
-	effective, err := h.settingsService.ResolvePreferences(c.Request.Context(), op.ID, middleware.GetOrganizationID(c))
+	// The whole effective set, so a client applies the cascade for every key
+	// without reading the organisation's settings (which a non-admin cannot).
+	// Each value carries the tier that supplied it, so the client can say why a
+	// value is what it is instead of guessing.
+	effective, err := h.settingsService.ResolvePreferences(c.Request.Context(), user.ID, middleware.GetOrganizationID(c))
 	if err != nil {
 		h.presenter.InternalError(c, "failed to resolve preferences")
 		return
 	}
 	flat := make(map[string]string, len(effective))
+	sources := make(map[string]openapi.PreferenceValue, len(effective))
 	for k, v := range effective {
-		if str, ok := v.(string); ok {
+		if str, ok := v.Value.(string); ok {
 			flat[k] = str
 		}
+		sources[k] = openapi.PreferenceValue{Value: v.Value, Source: string(v.Source), Enforced: v.Enforced}
 	}
 
-	h.presenter.OK(c, openapi.PreferencesResult{Preferences: prefs, Theme: resolved, Resolved: flat})
+	h.presenter.OK(c, openapi.PreferencesResult{Preferences: prefs, Theme: resolved, Resolved: flat, Sources: sources})
 }
 
 // UpdatePreferences handles PATCH /v1/auth/me/preferences.
@@ -870,8 +873,8 @@ func (h *SettingsHandler) GetPreferences(c *gin.Context) {
 // @Failure      500  {object}  openapi.ErrorResponse  "internal error"
 // @Router       /me/preferences [patch]
 func (h *SettingsHandler) UpdatePreferences(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
@@ -888,7 +891,7 @@ func (h *SettingsHandler) UpdatePreferences(c *gin.Context) {
 	if updates == nil {
 		updates = map[string]any{}
 	}
-	prefs, err := h.settingsService.UpdatePreferences(c.Request.Context(), op.ID, updates)
+	prefs, err := h.settingsService.UpdatePreferences(c.Request.Context(), user.ID, updates)
 	if err != nil {
 		if errors.Is(err, auth.ErrValidationError) {
 			h.presenter.BadRequest(c, "invalid preference value")

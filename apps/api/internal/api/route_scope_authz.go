@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/middleware"
@@ -8,6 +9,7 @@ import (
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/organization"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/permission"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/serviceaccount"
+	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/user"
 	"github.com/gin-gonic/gin"
 )
 
@@ -30,12 +32,17 @@ func (s *Server) requireScope(action permission.Action, scope string) gin.Handle
 				c.Abort()
 				return
 			}
+			// A kill-switch binds a service account too: it is a property of the
+			// organisation, not of the caller. A token must not be a way around it.
+			if s.denyIfCapabilityDisabled(c, middleware.GetOrganizationID(c), action) {
+				return
+			}
 			c.Next()
 			return
 		}
 
-		op := middleware.GetUserFromContext(c)
-		if op == nil {
+		user := middleware.GetUserFromContext(c)
+		if user == nil {
 			responses.RespondStructured(c, http.StatusUnauthorized, "authentication required")
 			c.Abort()
 			return
@@ -48,13 +55,13 @@ func (s *Server) requireScope(action permission.Action, scope string) gin.Handle
 			return
 		}
 
-		m := op.GetMembership(orgID)
+		m := user.GetMembership(orgID)
 		if m == nil || !m.IsActive() {
 			// The in-memory memberships are only populated on the session/login
 			// path. API-key auth builds a minimal user (ID only), so fall
 			// back to the authoritative DB membership check before denying.
 			if s.memberHandler != nil {
-				if loaded, err := s.memberHandler.MembershipChecker().GetMembership(c.Request.Context(), op.ID, orgID); err == nil {
+				if loaded, err := s.memberHandler.MembershipChecker().GetMembership(c.Request.Context(), user.ID, orgID); err == nil {
 					if member, ok := loaded.(*organization.OrganizationMember); ok && member.IsActive() {
 						m = member
 					}
@@ -69,7 +76,7 @@ func (s *Server) requireScope(action permission.Action, scope string) gin.Handle
 
 		var grants []*permission.Grant
 		if s.grantRepo != nil {
-			grants, _ = s.grantRepo.ListEffective(c.Request.Context(), op.ID, orgID)
+			grants, _ = s.grantRepo.ListEffective(c.Request.Context(), user.ID, orgID)
 		}
 		eval := permission.NewEvaluator(string(m.Role), grants)
 		if !eval.Grants(action, scope) {
@@ -78,8 +85,41 @@ func (s *Server) requireScope(action permission.Action, scope string) gin.Handle
 			return
 		}
 
+		// A kill-switch is a deny layer over the grant above, never a grant: the
+		// caller has already been refused unless their role allows the action, so
+		// this can only take authority away. It runs after the role check so the
+		// two denials stay distinguishable.
+		if s.denyIfCapabilityDisabled(c, orgID, action) {
+			return
+		}
+
 		c.Next()
 	}
+}
+
+// denyIfCapabilityDisabled answers the request with a 403 and reports true when
+// the organisation has switched off action. The message names the policy, so an
+// operator is not left guessing why a capability their role grants is refused.
+func (s *Server) denyIfCapabilityDisabled(c *gin.Context, orgID string, action permission.Action) bool {
+	disabled, err := s.capabilityDisabled(c, orgID, action)
+	if err != nil {
+		// Fail closed: a policy that cannot be read must not silently widen
+		// authority. The caller is refused rather than allowed through.
+		responses.RespondStructured(c, http.StatusForbidden, "organization policy could not be read")
+		c.Abort()
+
+		return true
+	}
+
+	if !disabled {
+		return false
+	}
+
+	responses.RespondStructured(c, http.StatusForbidden,
+		"this capability is disabled by organisation policy: "+string(action))
+	c.Abort()
+
+	return true
 }
 
 // requireInstanceScope returns gin middleware that enforces an instance-scoped
@@ -89,21 +129,49 @@ func (s *Server) requireScope(action permission.Action, scope string) gin.Handle
 // org role, and an org route can never be reached by instance authority. This is
 // what keeps the two axes orthogonal rather than hierarchical.
 //
-// The personal store is not consulted here: a personal grant is identity-derived
-// and belongs to the caller's own account, not to the deployment.
+// effectiveInstanceRole resolves a user's deployment-wide authority.
+//
+// This is the single answer every reader uses — the guard below, the capability report, the
+// admins listing, and the last-admin count. It exists because there used to be two answers:
+// the guard read the role column while /me/capabilities read the grant table, so the console
+// offered authority the API then refused.
+//
+// The grant table wins when it has anything to say, because it carries expiry: a lapsed
+// elevation stops counting with no cleanup. The column is the legacy fallback for an account
+// that has no grant history at all.
+func (s *Server) effectiveInstanceRole(ctx context.Context, user *user.User) permission.InstanceRole {
+	fallback := permission.ParseInstanceRole(string(user.InstanceRole))
+
+	if s.instanceGrants == nil {
+		return fallback
+	}
+
+	live, err := s.instanceGrants.EffectiveRole(ctx, user.ID)
+	if err != nil {
+		// Fail closed on the read, but keep the caller working: a database blip must not
+		// silently promote anybody. The column is the last known value, not a guess.
+		return fallback
+	}
+
+	return live
+}
+
 func (s *Server) requireInstanceScope(action permission.Action) gin.HandlerFunc {
 	scope := permission.WildcardScope(permission.ScopeInstance)
 	s.recordGuard(guardStoreInstance, action, scope)
 
 	return func(c *gin.Context) {
-		op := middleware.GetUserFromContext(c)
-		if op == nil {
+		user := middleware.GetUserFromContext(c)
+		if user == nil {
 			responses.RespondStructured(c, http.StatusUnauthorized, "authentication required")
 			c.Abort()
 			return
 		}
 
-		if !permission.DefaultScopesForInstanceRole(op.InstanceRole).Grants(action, scope) {
+		// Resolve through the grant store, not the session-loaded column: a just-in-time
+		// elevation lives only in the grants table, so reading the column would refuse a
+		// grant the caller legitimately holds.
+		if !permission.DefaultScopesForInstanceRole(s.effectiveInstanceRole(c.Request.Context(), user)).Grants(action, scope) {
 			responses.RespondStructured(c, http.StatusForbidden, "insufficient instance authority")
 			c.Abort()
 			return

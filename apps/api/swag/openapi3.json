@@ -3093,6 +3093,90 @@
         }
       }
     },
+    "/auth/github": {
+      "get": {
+        "summary": "GitHub OAuth login",
+        "description": "Initiates GitHub OAuth flow with a 307 redirect to GitHub",
+        "tags": [
+          "auth"
+        ],
+        "parameters": [
+          {
+            "name": "redirect_url",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "post-OAuth redirect URL"
+          }
+        ],
+        "responses": {
+          "307": {
+            "description": "redirect to GitHub consent screen",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "GitHub OAuth is not configured on this server",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/google": {
+      "get": {
+        "summary": "Google OAuth login",
+        "description": "Initiates Google OAuth flow with a 307 redirect to Google",
+        "tags": [
+          "auth"
+        ],
+        "parameters": [
+          {
+            "name": "redirect_url",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "post-OAuth redirect URL"
+          }
+        ],
+        "responses": {
+          "307": {
+            "description": "redirect to Google consent screen",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Google OAuth is not configured on this server",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/auth/lockout/status": {
       "get": {
         "summary": "Get lockout status",
@@ -3431,6 +3515,57 @@
           },
           "500": {
             "description": "storage error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/me/notifications/devices": {
+      "get": {
+        "summary": "List device notifications",
+        "description": "Returns the current user's device-lifecycle notifications on every channel. These are excluded from the general history so a device event is reported in exactly one place; this is that place.",
+        "tags": [
+          "notifications"
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "page size (max 100)"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "page offset"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "device notifications",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationHistoryResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "not authenticated",
             "content": {
               "application/json": {
                 "schema": {
@@ -4224,90 +4359,6 @@
           },
           "401": {
             "description": "not authenticated / invalid code",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/auth/oauth/github": {
-      "post": {
-        "summary": "GitHub OAuth login",
-        "description": "Initiates GitHub OAuth flow with a 307 redirect to GitHub",
-        "tags": [
-          "auth"
-        ],
-        "parameters": [
-          {
-            "name": "redirect_url",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "post-OAuth redirect URL"
-          }
-        ],
-        "responses": {
-          "307": {
-            "description": "redirect to GitHub consent screen",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "internal error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/auth/oauth/google": {
-      "post": {
-        "summary": "Google OAuth login",
-        "description": "Initiates Google OAuth flow with a 307 redirect to Google",
-        "tags": [
-          "auth"
-        ],
-        "parameters": [
-          {
-            "name": "redirect_url",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "post-OAuth redirect URL"
-          }
-        ],
-        "responses": {
-          "307": {
-            "description": "redirect to Google consent screen",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "internal error",
             "content": {
               "application/json": {
                 "schema": {
@@ -10170,6 +10221,117 @@
         }
       }
     },
+    "/instance/admins": {
+      "get": {
+        "summary": "List instance administrators",
+        "description": "Instance admin only. Returns the accounts that currently hold instance authority \u2014 administrators only, never the deployment's full roster of users.",
+        "tags": [
+          "instance"
+        ],
+        "responses": {
+          "200": {
+            "description": "administrators",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceUserListResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "instance admin required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Grant instance authority, optionally time-boxed",
+        "description": "Instance admin only. Grants instance_admin or instance_viewer to a user. With a ttl_minutes value the grant is a just-in-time elevation that lapses on its own.",
+        "tags": [
+          "instance"
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "grant",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrantInstanceRoleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad role or ttl",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "instance admin required, or self-grant refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "user not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/instance/lockout/unlock/{user_id}": {
       "post": {
         "summary": "Unlock account",
@@ -10231,6 +10393,87 @@
           },
           "404": {
             "description": "user not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/instance/users/lookup": {
+      "get": {
+        "summary": "Look up one account by email and name",
+        "description": "Instance admin only. Resolves a single account by its email AND display name. Returns it only when the pair matches a verified, existing account; otherwise a 404 whose message is the same regardless of which part was wrong.",
+        "tags": [
+          "instance"
+        ],
+        "parameters": [
+          {
+            "name": "email",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "account email"
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "account display name"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "the account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceUser"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "email and name are both required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "instance admin required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no verified account matches that email and name",
             "content": {
               "application/json": {
                 "schema": {
@@ -10487,6 +10730,99 @@
           },
           "500": {
             "description": "internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/instance/users/{id}/instance-role": {
+      "put": {
+        "summary": "Grant or revoke deployment-wide authority",
+        "description": "Sets a user's instance role (instance_admin or none). Refuses self-changes and refuses to remove the last instance admin.",
+        "tags": [
+          "instance"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "user ID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "role",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateInstanceRoleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "role changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "user id or role missing, or unknown role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "instance admin required, or self-change refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "user not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "would remove the last instance admin",
             "content": {
               "application/json": {
                 "schema": {
@@ -10936,6 +11272,300 @@
           },
           "500": {
             "description": "internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/logs": {
+      "get": {
+        "summary": "List activity log entries",
+        "description": "Instance admin only. Returns the caller's own activity (scope=personal) or their current organisation's (scope=organization, needs an org context).",
+        "tags": [
+          "logs"
+        ],
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "personal (default) or organization"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "page size, max 200"
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "cursor: return rows older than this epoch-millis"
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "filter by action"
+          },
+          {
+            "name": "result",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "filter by result"
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "match action, resource, trace or actor"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "entries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/listJSON"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad scope or missing org context",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "instance admin required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/logs/facets": {
+      "get": {
+        "summary": "Activity log facet counts",
+        "description": "Instance admin only. Action and result counts for the same scope and window as the list, so the filter rail cannot disagree with the table.",
+        "tags": [
+          "logs"
+        ],
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "personal (default) or organization"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "counts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/facetsJSON"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad scope or missing org context",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "instance admin required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/logs/volume": {
+      "get": {
+        "summary": "Activity volume histogram",
+        "description": "Instance admin only. Buckets the log into a time histogram, split by one dimension (result, action, actor or resource_type). Covers the whole window, not one page.",
+        "tags": [
+          "logs"
+        ],
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "personal (default) or organization"
+          },
+          {
+            "name": "by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "result (default), action, actor or resource_type"
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "window start, epoch-millis"
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "window end, epoch-millis"
+          },
+          {
+            "name": "bucket",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "bucket width in ms; omit to size to the window"
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "filter by action"
+          },
+          {
+            "name": "result",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "filter by result"
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "match action, resource, trace or actor"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "histogram",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/volumeJSON"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad scope, dimension or missing org context",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "instance admin required",
             "content": {
               "application/json": {
                 "schema": {
@@ -12758,6 +13388,17 @@
             "description": "member ID"
           }
         ],
+        "requestBody": {
+          "required": false,
+          "description": "reason for the change",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberActionRequest"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "reinstate member result",
@@ -12969,6 +13610,17 @@
             "description": "member ID"
           }
         ],
+        "requestBody": {
+          "required": false,
+          "description": "reason for the change",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberActionRequest"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "suspend member result",
@@ -13133,10 +13785,10 @@
         }
       }
     },
-    "/organizations/{id}/preferences": {
-      "get": {
-        "summary": "Get organization preference defaults",
-        "description": "Returns the organisation's inheritable preference defaults. Readable by any member (they inherit these), unlike the full settings which are admin-only.",
+    "/organizations/{id}/pause": {
+      "post": {
+        "summary": "Pause organization",
+        "description": "Pauses an organization. Its members keep their membership but every org-scoped route refuses them until it is resumed, and the organization is no longer offered for selection. Requires super_admin.",
         "tags": [
           "organizations"
         ],
@@ -13162,11 +13814,102 @@
         ],
         "responses": {
           "200": {
-            "description": "organization preference defaults",
+            "description": "paused organization",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OrganizationSettingsResult"
+                  "$ref": "#/components/schemas/Organization"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "organization id required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "organization not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "organization already paused or deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organizations/{id}/policy": {
+      "get": {
+        "summary": "Get organization policy",
+        "description": "Returns the organisation's explicit policy values plus the default for every known key. Readable by any member: a person is entitled to know the rules that apply to them.",
+        "tags": [
+          "organizations"
+        ],
+        "parameters": [
+          {
+            "name": "X-Organization-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Organization ID"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "organization ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "organization policy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationPolicyResult"
                 }
               }
             }
@@ -13203,6 +13946,358 @@
           },
           "500": {
             "description": "internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update organization policy",
+        "description": "Upserts each key in a flat map. A null value clears the key, returning it to its default. Every key and value is validated against the policy schema; an unknown key or an out-of-range value is 400.",
+        "tags": [
+          "organizations"
+        ],
+        "parameters": [
+          {
+            "name": "X-Organization-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Organization ID"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "organization ID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "policy updates",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganizationPolicyUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "updated organization policy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationPolicyResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "org id required / invalid policy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organizations/{id}/preferences": {
+      "get": {
+        "summary": "Get organization preference defaults",
+        "description": "Returns the organisation's explicit preference values as a flat map \u2014 only what it has set, never system defaults. Readable by any member (they inherit these), unlike the full settings which are admin-only.",
+        "tags": [
+          "organizations"
+        ],
+        "parameters": [
+          {
+            "name": "X-Organization-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Organization ID"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "organization ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "organization preference defaults",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationPreferencesResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "org id required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "not a member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update organization preference defaults",
+        "description": "Upserts each key in a flat map. A null or empty-string value clears the option so the next tier applies. Every key is validated against the same schema the user-preference endpoint uses; an unknown key is 400.",
+        "tags": [
+          "organizations"
+        ],
+        "parameters": [
+          {
+            "name": "X-Organization-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Organization ID"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "organization ID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "preference updates",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganizationPreferencesUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "updated preference defaults",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationPreferencesResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "org id required / invalid preference",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organizations/{id}/resume": {
+      "post": {
+        "summary": "Resume organization",
+        "description": "Resumes a paused organization, restoring access for its members. Requires super_admin.",
+        "tags": [
+          "organizations"
+        ],
+        "parameters": [
+          {
+            "name": "X-Organization-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Organization ID"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "organization ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "resumed organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Organization"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "organization id required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "organization not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "organization is not paused",
             "content": {
               "application/json": {
                 "schema": {
@@ -13569,7 +14664,7 @@
     "/provisioning/connections": {
       "get": {
         "summary": "List provisioning connections",
-        "description": "Lists an organisation's stored git credentials. Token material is never returned.",
+        "description": "Lists an organisation's stored git credentials \u2014 the tokens a source reads the repository of app installs with. Token material is never returned.",
         "tags": [
           "provisioning"
         ],
@@ -14135,7 +15230,7 @@
     "/provisioning/instance": {
       "get": {
         "summary": "Instance provisioning summary",
-        "description": "Reports whether a boot provisioning file is configured and how many GitOps repositories, resources, and connections exist.",
+        "description": "Reports whether a boot provisioning file is configured, and how many GitOps sources, application installs (resources) and credentials exist.",
         "tags": [
           "provisioning"
         ],
@@ -14187,7 +15282,7 @@
     "/provisioning/repositories": {
       "get": {
         "summary": "List provisioning repositories",
-        "description": "Lists an organisation's repositories with their sync state.",
+        "description": "Lists an organisation's sources \u2014 one branch of one repository whose device files install applications into device containers \u2014 with their sync state.",
         "tags": [
           "provisioning"
         ],
@@ -14237,7 +15332,7 @@
       },
       "post": {
         "summary": "Create provisioning repository",
-        "description": "Validates the remote and branch against the provider before storing. An unreachable remote is rejected rather than stored as a permanently failing row.",
+        "description": "Validates the remote and branch against the provider before storing. An unreachable remote is rejected rather than stored as a source that installs applications for a permanently failing row.",
         "tags": [
           "provisioning"
         ],
@@ -14320,7 +15415,7 @@
     "/provisioning/repositories/{id}": {
       "get": {
         "summary": "Get provisioning repository",
-        "description": "Returns one repository with its sync state.",
+        "description": "Returns one source with its sync state.",
         "tags": [
           "provisioning"
         ],
@@ -14389,7 +15484,7 @@
       },
       "delete": {
         "summary": "Delete provisioning repository",
-        "description": "Removes a repository. Its resources and job history are removed with it; devices keep the config they already run.",
+        "description": "Removes a source. Its resources and job history are removed with it; devices keep running the applications already installed in their containers.",
         "tags": [
           "provisioning"
         ],
@@ -14569,7 +15664,7 @@
     "/provisioning/repositories/{id}/discovery": {
       "get": {
         "summary": "Discover a repository's contents",
-        "description": "Lists every manifest the repository declares with the action a sync would take, plus the device directories it does not manage. Nothing is applied.",
+        "description": "Lists every device file the source declares with the action a sync would take to install its applications, plus the device directories it does not manage. Nothing is installed.",
         "tags": [
           "provisioning"
         ],
@@ -14650,7 +15745,7 @@
     "/provisioning/repositories/{id}/events": {
       "get": {
         "summary": "List a repository's provisioning events",
-        "description": "Lists who caused each action against this repository, newest first.",
+        "description": "Lists who caused each action against this source, newest first.",
         "tags": [
           "provisioning"
         ],
@@ -14980,7 +16075,7 @@
     "/provisioning/repositories/{id}/jobs": {
       "get": {
         "summary": "List sync jobs",
-        "description": "Returns a repository's recent sync runs, newest first.",
+        "description": "Returns a source's recent sync runs, newest first.",
         "tags": [
           "provisioning"
         ],
@@ -15050,7 +16145,7 @@
     "/provisioning/repositories/{id}/jobs/{jobId}": {
       "get": {
         "summary": "Get a sync job",
-        "description": "Returns one sync run with its per-manifest results.",
+        "description": "Returns one sync run with its per-file results.",
         "tags": [
           "provisioning"
         ],
@@ -15130,7 +16225,7 @@
     "/provisioning/repositories/{id}/resources": {
       "get": {
         "summary": "List provisioned resources",
-        "description": "Lists the manifests a repository owns, with each one's drift state.",
+        "description": "Lists the application installs the source owns, with each one's drift state.",
         "tags": [
           "provisioning"
         ],
@@ -15201,7 +16296,7 @@
     "/provisioning/repositories/{id}/resources/{resourceId}/document": {
       "get": {
         "summary": "Get a provisioned resource's signed document",
-        "description": "Returns the signed config the device currently holds, as text. This is the document this repository's manifest produced, not a rebuild.",
+        "description": "Returns the signed document the device currently holds, as text \u2014 the document this source's device file produced, which the container installs its applications from. Not a rebuild.",
         "tags": [
           "provisioning"
         ],
@@ -15503,7 +16598,7 @@
     "/provisioning/repositories/{id}/resources/{resourceId}/secrets": {
       "get": {
         "summary": "List a provisioned resource's declared secrets and whether each is set",
-        "description": "Reads the names the device's current config declares and reports which are set. Never returns a value.",
+        "description": "Reads the secret names the apps installed in the device container declare, and reports which are set. Never returns a value.",
         "tags": [
           "provisioning"
         ],
@@ -15583,7 +16678,7 @@
     "/provisioning/repositories/{id}/resources/{resourceId}/sync": {
       "post": {
         "summary": "Sync a single provisioned resource",
-        "description": "Fetches the branch and plans as a full sync does, then applies only this one resource. The job records the rest as skipped. The repository's sync state is not stamped, because the repository was not synced.",
+        "description": "Fetches the branch and plans as a full sync does, then installs only this one resource into its device container. The job records the rest as skipped. The source's sync state is not stamped, because the source was not synced.",
         "tags": [
           "provisioning"
         ],
@@ -15682,7 +16777,7 @@
     "/provisioning/repositories/{id}/sync": {
       "post": {
         "summary": "Sync a provisioning repository",
-        "description": "Fetches the branch, discovers manifests, diffs them against the resources this repository owns, and applies the new or changed ones through the deploy service. With dry_run=true nothing is applied; the response is the preview.",
+        "description": "Fetches the branch, discovers device files, diffs them against the resources this source owns, and installs the new or changed applications into each device container through the deploy service. With dry_run=true nothing is installed; the response is the preview.",
         "tags": [
           "provisioning"
         ],
@@ -15861,7 +16956,7 @@
     "/provisioning/scheduler": {
       "get": {
         "summary": "Scheduler status",
-        "description": "Reports whether the interval scheduler is running, its tick, which repositories are due now, and when the next one becomes due.",
+        "description": "Reports whether the interval scheduler is running, its tick, which sources are due now, and when the next one becomes due.",
         "tags": [
           "provisioning"
         ],
@@ -18465,6 +19560,174 @@
           },
           "pollIntervalSeconds": {
             "description": "PollIntervalSeconds is how often the device should ask for its config while\nit waits to be claimed. The config normally arrives over the held WebSocket\nthe moment a user claims the code, so this is the fallback for a device\nwhose socket is not up \u2014 it bounds how long a claimed device can sit\nunconfigured. The server owns the value so the cadence can be tuned without\nshipping a new APK.",
+            "type": "integer"
+          }
+        }
+      },
+      "entryJSON": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "actor_type": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "ip_address": {
+            "type": "string"
+          },
+          "message": {
+            "description": "Message is the human-readable sentence, so a client shows \"Deleted user jane\" rather\nthan \"admin_action\". The action stays for filtering.",
+            "type": "string"
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "new_value": {
+            "type": "string"
+          },
+          "old_value": {
+            "description": "OldValue/NewValue are the before/after state of a mutated resource, JSON-encoded.\nThey are what makes an entry an explanation rather than a note.",
+            "type": "string"
+          },
+          "org_id": {
+            "type": "string"
+          },
+          "resource_id": {
+            "type": "string"
+          },
+          "resource_type": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string"
+          },
+          "risk_tier": {
+            "description": "RiskTier classifies how dangerous the audited operation was, when the writer set it\n(command execution and other high-risk paths). Empty means \"not classified\".",
+            "type": "string"
+          },
+          "trace_id": {
+            "type": "string"
+          },
+          "user_agent": {
+            "type": "string"
+          },
+          "user_id": {
+            "type": "string"
+          }
+        }
+      },
+      "facetJSON": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "facetsJSON": {
+        "type": "object",
+        "properties": {
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/facetJSON"
+            }
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/facetJSON"
+            }
+          },
+          "scope": {
+            "type": "string"
+          }
+        }
+      },
+      "listJSON": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/entryJSON"
+            }
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "next_before": {
+            "type": "integer"
+          },
+          "scope": {
+            "type": "string"
+          }
+        }
+      },
+      "volumeBucketJSON": {
+        "type": "object",
+        "properties": {
+          "counts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          },
+          "end": {
+            "type": "integer"
+          },
+          "start": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          }
+        }
+      },
+      "volumeJSON": {
+        "type": "object",
+        "properties": {
+          "bucket_ms": {
+            "type": "integer"
+          },
+          "buckets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/volumeBucketJSON"
+            }
+          },
+          "by": {
+            "type": "string"
+          },
+          "max": {
+            "type": "integer"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "total": {
             "type": "integer"
           }
         }
@@ -21110,6 +22373,23 @@
           }
         }
       },
+      "GrantInstanceRoleRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "ttl_minutes": {
+            "type": "integer"
+          },
+          "user_id": {
+            "type": "string"
+          }
+        }
+      },
       "InboxAckRequest": {
         "type": "object",
         "properties": {
@@ -21275,6 +22555,37 @@
           },
           "status": {
             "type": "string"
+          }
+        }
+      },
+      "InstanceUser": {
+        "type": "object",
+        "properties": {
+          "disabled": {
+            "type": "boolean"
+          },
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "instance_role": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "InstanceUserListResult": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InstanceUser"
+            }
           }
         }
       },
@@ -21736,6 +23047,14 @@
           }
         }
       },
+      "MemberActionRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
       "MessageResult": {
         "type": "object",
         "properties": {
@@ -21984,6 +23303,9 @@
           "is_active": {
             "type": "boolean"
           },
+          "lifecycle": {
+            "type": "string"
+          },
           "max_members": {
             "type": "integer"
           },
@@ -22078,6 +23400,64 @@
           }
         }
       },
+      "OrganizationPolicyResult": {
+        "type": "object",
+        "properties": {
+          "defaults": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "policy": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        }
+      },
+      "OrganizationPolicyUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "policy": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        }
+      },
+      "OrganizationPreferencesResult": {
+        "type": "object",
+        "properties": {
+          "enforced": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "preferences": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        }
+      },
+      "OrganizationPreferencesUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "enforcedKeys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "preferences": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "unenforcedKeys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "OrganizationSettingsResult": {
         "type": "object",
         "properties": {
@@ -22144,6 +23524,18 @@
           }
         }
       },
+      "PreferenceValue": {
+        "type": "object",
+        "properties": {
+          "enforced": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string"
+          },
+          "value": {}
+        }
+      },
       "PreferencesResult": {
         "type": "object",
         "properties": {
@@ -22155,6 +23547,12 @@
             "type": "object",
             "additionalProperties": {
               "type": "string"
+            }
+          },
+          "sources": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PreferenceValue"
             }
           },
           "theme": {
@@ -23118,6 +24516,14 @@
             "type": "string"
           },
           "status": {
+            "type": "string"
+          }
+        }
+      },
+      "UpdateInstanceRoleRequest": {
+        "type": "object",
+        "properties": {
+          "role": {
             "type": "string"
           }
         }

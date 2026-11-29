@@ -11,6 +11,12 @@ export const ORG_ROLE_LEVEL: Record<string, number> = {
 export interface Capabilities {
   grants: ReadonlySet<string>;
   myRole: string | undefined;
+
+  instanceRole: string | undefined;
+
+  isInstanceAdmin: boolean;
+
+  hasInstanceAccess: boolean;
   can: (action: string, scope?: string) => boolean;
   canManageMember: (targetRole: string | undefined) => boolean;
   isLoading: boolean;
@@ -41,6 +47,10 @@ export function useCapabilities(): Capabilities {
     ...(query.data?.org ?? []),
   ]);
 
+  const instanceRole = query.data?.instance_role;
+  const isInstanceAdmin = instanceRole === 'instance_admin';
+  const hasInstanceAccess = instanceRole === 'instance_admin' || instanceRole === 'instance_viewer';
+
   const can = (action: string, scope = 'org:*') => {
     for (const grant of grants) {
       if (matchesGrant(grant, action, scope)) return true;
@@ -55,5 +65,14 @@ export function useCapabilities(): Capabilities {
     return mine > theirs;
   };
 
-  return { grants, myRole, can, canManageMember, isLoading: query.isLoading };
+  return {
+    grants,
+    myRole,
+    instanceRole,
+    isInstanceAdmin,
+    hasInstanceAccess,
+    can,
+    canManageMember,
+    isLoading: query.isLoading,
+  };
 }

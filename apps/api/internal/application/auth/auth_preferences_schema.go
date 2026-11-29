@@ -3,6 +3,8 @@ package auth
 import (
 	"fmt"
 	"math"
+	"slices"
+	"sort"
 
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/theme"
 )
@@ -80,10 +82,78 @@ var preferenceSchema = map[string]preferenceSpec{
 	"notification_filter": {kind: preferenceString},
 }
 
+// EnforceablePreferenceKeys are the keys an organisation may make binding.
+//
+// It is deliberately not every key. Locking a person's theme, density or text
+// scale is hostile and has no compliance justification, so taste is excluded.
+// What remains is the set whose value is a decision the organisation is entitled
+// to make on a member's behalf: what gets masked, what is consented to, how long
+// an idle session lives, whether a destructive action needs confirmation, which
+// actions need a step-up, and the notification floor.
+var EnforceablePreferenceKeys = []string{
+	"mask_sensitive",
+	"analytics_consent",
+	"idle_timeout_minutes",
+	"confirm_destructive",
+	"step_up_actions",
+	"notify_severity_floor",
+}
+
+// IsEnforceablePreferenceKey reports whether an organisation may enforce key.
+func IsEnforceablePreferenceKey(key string) bool {
+	return slices.Contains(EnforceablePreferenceKeys, key)
+}
+
 // IsKnownPreferenceKey reports whether key is accepted by the API.
 func IsKnownPreferenceKey(key string) bool {
 	_, ok := preferenceSchema[key]
 	return ok
+}
+
+// PreferenceKeys returns every accepted preference key.
+//
+// The organisation tier and the user tier resolve the same vocabulary, so the
+// cascade cannot inherit a key that only one of them can set.
+func PreferenceKeys() []string {
+	keys := make([]string, 0, len(preferenceSchema))
+	for key := range preferenceSchema {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+
+	return keys
+}
+
+// ValidatePreference rejects an unknown key or a value of the wrong kind or
+// outside the accepted set. An empty string is a valid value for a string key:
+// it means "clear this preference".
+//
+// Exported so the organisation settings endpoint validates against exactly the
+// schema the user endpoint uses; a second, hand-written allowlist would let the
+// two tiers drift and produce keys that can be inherited but never set.
+func ValidatePreference(key string, value any) error {
+	return validatePreference(key, value)
+}
+
+// ValidatePreferenceUpdate validates a flat preference map, allowing a key to be
+// cleared by a nil or empty-string value. A key that is unknown is rejected even
+// when its value would clear it, so a typo never silently no-ops.
+func ValidatePreferenceUpdate(updates map[string]any) error {
+	for k, v := range updates {
+		if ClearsPreference(v) {
+			if !IsKnownPreferenceKey(k) {
+				return fmt.Errorf("%w: unknown preference %q", ErrValidationError, k)
+			}
+
+			continue
+		}
+
+		if err := validatePreference(k, v); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // validatePreference rejects an unknown key or a value of the wrong kind or
@@ -182,6 +252,12 @@ func clearsPreference(value any) bool {
 		return str == ""
 	}
 	return false
+}
+
+// ClearsPreference is the exported form of clearsPreference, so the organisation
+// tier clears an option with the same rule the user tier uses.
+func ClearsPreference(value any) bool {
+	return clearsPreference(value)
 }
 
 // asInt coerces the integer kinds a caller may use. JSON decoding yields

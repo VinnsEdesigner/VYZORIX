@@ -51,8 +51,8 @@ func (h *PushHandler) PublicKey(c *gin.Context) {
 // @Failure      401  {object}  openapi.ErrorResponse  "not authenticated"
 // @Router       /auth/me/notifications/push/subscribe [post]
 func (h *PushHandler) Subscribe(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
@@ -69,7 +69,7 @@ func (h *PushHandler) Subscribe(c *gin.Context) {
 
 	if err := h.repo.Upsert(c.Request.Context(), &push.Subscription{
 		Endpoint:  req.Endpoint,
-		UserID:    op.ID,
+		UserID:    user.ID,
 		P256dh:    req.Keys.P256dh,
 		Auth:      req.Keys.Auth,
 		UserAgent: c.GetHeader("User-Agent"),
@@ -91,8 +91,8 @@ func (h *PushHandler) Subscribe(c *gin.Context) {
 // @Failure      401  {object}  openapi.ErrorResponse  "not authenticated"
 // @Router       /auth/me/notifications/push/test [post]
 func (h *PushHandler) Test(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
@@ -101,7 +101,7 @@ func (h *PushHandler) Test(c *gin.Context) {
 		return
 	}
 
-	delivered, err := h.notifier.SendTestPush(c.Request.Context(), op.ID)
+	delivered, err := h.notifier.SendTestPush(c.Request.Context(), user.ID)
 	if err != nil {
 		h.presenter.InternalError(c, "failed to send test push")
 		return
@@ -121,8 +121,8 @@ func (h *PushHandler) Test(c *gin.Context) {
 // @Failure      401  {object}  openapi.ErrorResponse  "not authenticated"
 // @Router       /auth/me/notifications/push/unsubscribe [post]
 func (h *PushHandler) Unsubscribe(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
@@ -135,7 +135,7 @@ func (h *PushHandler) Unsubscribe(c *gin.Context) {
 
 	// Only the owner may remove a subscription. The endpoint is unguessable, but
 	// this still scopes the delete to the caller's own rows.
-	subs, err := h.repo.ListByUser(c.Request.Context(), op.ID)
+	subs, err := h.repo.ListByUser(c.Request.Context(), user.ID)
 	if err != nil {
 		h.presenter.InternalError(c, "failed to load subscriptions")
 		return

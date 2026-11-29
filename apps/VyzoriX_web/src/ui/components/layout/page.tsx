@@ -2,7 +2,7 @@ import { css, cx } from '@emotion/css';
 import { useStyles2, type VyzorixTheme } from '@vyzorix/ui';
 
 export interface PageProps {
-  title: string;
+  title: React.ReactNode;
   subTitle?: React.ReactNode;
   actions?: React.ReactNode;
   children: React.ReactNode;

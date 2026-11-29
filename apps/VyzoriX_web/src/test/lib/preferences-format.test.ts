@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatBytes, formatNumber, formatTimestamp } from '@/lib/preferences';
+import { formatBytes, formatNumber, formatShortDate, formatTimeOfDay, formatTimestamp } from '@/lib/preferences';
 
 describe('formatBytes', () => {
   it('uses binary units by default', () => {
@@ -46,5 +46,37 @@ describe('formatTimestamp', () => {
   it('returns a dash for empty input', () => {
     expect(formatTimestamp(null)).toBe('—');
     expect(formatTimestamp(undefined)).toBe('—');
+  });
+});
+
+describe('formatTimeOfDay', () => {
+
+  const at = Date.UTC(2026, 0, 15, 9, 41);
+
+  it('honours the 24-hour preference', () => {
+    expect(formatTimeOfDay(at, '24h')).toMatch(/^\d{2}:\d{2}$/);
+  });
+
+  it('honours the 12-hour preference', () => {
+
+    expect(formatTimeOfDay(at, '12h')).toMatch(/(AM|PM)/i);
+  });
+
+  it('returns a dash for empty input', () => {
+    expect(formatTimeOfDay(null)).toBe('—');
+    expect(formatTimeOfDay(undefined, '12h')).toBe('—');
+  });
+});
+
+describe('formatShortDate', () => {
+  it('renders a month and day without a clock time', () => {
+    const out = formatShortDate(Date.UTC(2026, 0, 15, 9, 41));
+
+    expect(out).toMatch(/Jan/);
+    expect(out).not.toMatch(/:/);
+  });
+
+  it('returns a dash for empty input', () => {
+    expect(formatShortDate(null)).toBe('—');
   });
 });

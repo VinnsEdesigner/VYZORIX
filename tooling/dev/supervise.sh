@@ -153,6 +153,7 @@ supervise() {
       PROXY_PORT="$PROXY_PORT" \
       API_TARGET="http://127.0.0.1:$API_PORT" \
       NODE_ENV="${NODE_ENV:-development}" \
+      SSR_TOOL="${SSR_TOOL:-$RUN_DIR/bin/vyzorix-ssr}" \
       exec node "$PROXY_ENTRY"
     ) >> "$LOG_DIR/proxy.log" 2>&1 &
     proxy_pid=$!

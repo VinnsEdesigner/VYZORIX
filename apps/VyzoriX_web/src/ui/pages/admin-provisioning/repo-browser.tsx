@@ -184,7 +184,7 @@ function FilePane({
         ) : null}
         {canWrite && !editing && !resourceId ? (
           <span className={styles.noEdit}>
-            This file is not a provisioned resource, so it cannot be edited here.
+            This file does not install an app on any device, so there is nothing to edit here.
           </span>
         ) : null}
       </div>

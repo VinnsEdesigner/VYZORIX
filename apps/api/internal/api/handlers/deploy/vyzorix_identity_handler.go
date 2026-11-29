@@ -90,8 +90,8 @@ func (h *Handler) Identity(c *gin.Context) {
 		return
 	}
 
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		responses.RespondWithErrorCode(c, apperrors.CodeAuthTokenInvalid, "authentication required")
 
 		return
@@ -101,9 +101,9 @@ func (h *Handler) Identity(c *gin.Context) {
 	// come from the store. A session already carries them. The loaded record fills
 	// only those two fields: replacing the user outright would drop the
 	// memberships the middleware established, which the role needs.
-	name, email := op.Name, op.Email
+	name, email := user.Name, user.Email
 	if h.users != nil && (name == "" || email == "") {
-		if loaded, err := h.users.FindByID(c.Request.Context(), op.ID); err == nil && loaded != nil {
+		if loaded, err := h.users.FindByID(c.Request.Context(), user.ID); err == nil && loaded != nil {
 			if name == "" {
 				name = loaded.Name
 			}
@@ -117,7 +117,7 @@ func (h *Handler) Identity(c *gin.Context) {
 	c.JSON(200, identityResponse{
 		UserName: name,
 		Email:    email,
-		Role:     h.role(c, op, orgID),
+		Role:     h.role(c, user, orgID),
 		OrgID:    orgID,
 		OrgName:  h.orgName(c.Request.Context(), orgID),
 		Device:   h.deviceSummary(c.Request.Context(), orgID, deviceID),
@@ -126,8 +126,8 @@ func (h *Handler) Identity(c *gin.Context) {
 
 // role returns the user's role in the org, from the in-memory membership the
 // session carries or the database the API-key path falls back to.
-func (h *Handler) role(c *gin.Context, op *user.User, orgID string) string {
-	if member := h.membership(c, op, orgID); member != nil {
+func (h *Handler) role(c *gin.Context, user *user.User, orgID string) string {
+	if member := h.membership(c, user, orgID); member != nil {
 		return string(member.Role)
 	}
 

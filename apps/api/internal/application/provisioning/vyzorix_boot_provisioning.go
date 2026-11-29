@@ -385,15 +385,15 @@ func (p *Provisioner) applyCatalog(apps []CatalogAppConfig) {
 // whose org_name matches, else the first user declared. Returns "" when no
 // user is available (the org cannot be created without one).
 func (p *Provisioner) orgCreatorFor(orgName string, ops []UserConfig, opMap map[string]string) string {
-	for _, op := range ops {
-		if op.OrgName == orgName {
-			if id := opMap[op.Email]; id != "" {
+	for _, user := range ops {
+		if user.OrgName == orgName {
+			if id := opMap[user.Email]; id != "" {
 				return id
 			}
 		}
 	}
-	for _, op := range ops {
-		if id := opMap[op.Email]; id != "" {
+	for _, user := range ops {
+		if id := opMap[user.Email]; id != "" {
 			return id
 		}
 	}

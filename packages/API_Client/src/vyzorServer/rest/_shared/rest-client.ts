@@ -1,7 +1,7 @@
 import axios, { type AxiosInstance, type AxiosRequestConfig, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
 import { getRESTConfig, type RESTConfig } from '../../config';
 import { parseApiError, type RateLimitInfo } from '../../auth/api-error';
-import { getConnectivityMonitor } from '../_connectivity';
+import { getConnectivityMonitor, resetConnectivityMonitor } from '../_connectivity';
 import { getRequestQueue, resetRequestQueue } from './request-queue';
 import { signHttpRequestBrowser } from '../../crypto/browser-sign';
 
@@ -197,6 +197,17 @@ function getRecentFailures(): FailureEvent[] {
   const cutoff = now - CIRCUIT_BREAKER_CONFIG.windowMs;
   clientState.circuitBreaker.failures = clientState.circuitBreaker.failures.filter((f) => f.timestamp > cutoff);
   return clientState.circuitBreaker.failures;
+}
+
+/**
+ * isServerFailure reports whether a response is evidence the server is unhealthy.
+ *
+ * The breaker exists to stop hammering a server that is failing. A 5xx or a transport
+ * failure is that evidence; a 4xx is the server working correctly and rejecting a bad
+ * request, so it must not count.
+ */
+function isServerFailure(status: number): boolean {
+  return status === 0 || status >= 500;
 }
 
 function shouldRetry(error: unknown): boolean {
@@ -444,6 +455,9 @@ function createAxiosInstance(config: RESTConfig): AxiosInstance {
   instance.interceptors.response.use(
     (response: AxiosResponse) => {
       recordSuccess();
+      // A completed response is the strongest evidence the server is reachable, so it also
+      // clears an offline state the moment any real request succeeds.
+      getConnectivityMonitor().reportRequestSucceeded();
 
       const rateLimit = response.headers['x-rate-limit'];
       if (rateLimit) {
@@ -467,6 +481,16 @@ function createAxiosInstance(config: RESTConfig): AxiosInstance {
 
       const status = error.response?.status ?? 0;
       const retryCount = (error.config as { __retryCount?: number }).__retryCount ?? 0;
+
+      // status 0 means no HTTP response at all: the request never reached the server. That
+      // is the one error that means "offline". Any real status, even a 500, proves the server
+      // is reachable, so it must not raise the offline banner.
+      const monitor = getConnectivityMonitor();
+      if (status === 0) {
+        monitor.reportRequestFailed();
+      } else {
+        monitor.reportRequestSucceeded();
+      }
 
       if (status === 401 && !error.config.headers?.['X-Retry']) {
         const refreshed = await handleTokenRefresh();
@@ -497,7 +521,13 @@ function createAxiosInstance(config: RESTConfig): AxiosInstance {
       }
 
       const apiError = parseApiError(error);
-      recordFailure(apiError);
+      // A client error is not a signal that the server is down. Counting a 4xx (a bad
+      // filter, a validation failure, a missing record) toward the breaker would let five
+      // such responses in a row take every other request offline for a minute, which is
+      // exactly what made a filtered Logs query look like an outage.
+      if (isServerFailure(status)) {
+        recordFailure(apiError);
+      }
 
       if (!canAttempt()) {
         throw getCircuitBreakerError();
@@ -516,6 +546,19 @@ function getAxios(): AxiosInstance {
     clientState.axiosInstance = createAxiosInstance(getRESTConfig());
   }
   return clientState.axiosInstance;
+}
+
+/**
+ * mustNotQueue reports whether a request has to be attempted now even while offline.
+ *
+ * Queueing is right for ordinary work: it is replayed when the connection returns and the
+ * person's edit is not lost. It is wrong for the session endpoints. A queued `POST /auth/logout`
+ * never settles, so sign-out hangs and the session is never cleared; a queued login or token
+ * refresh never settles either, so the app sits on a spinner instead of saying it cannot reach
+ * the server. These must fail fast, and the caller decides what to show.
+ */
+function mustNotQueue(url: string): boolean {
+  return url.startsWith('/auth/') || url.startsWith('/v1/auth/');
 }
 
 export const restClient = {
@@ -547,6 +590,10 @@ export const restClient = {
     }
 
     const monitor = getConnectivityMonitor();
+    if (!monitor.isOnline() && mustNotQueue(url)) {
+      throw new Error('You are offline; this request cannot be sent right now.');
+    }
+
     if (!monitor.isOnline()) {
       console.warn(`[REST] Offline POST: ${url} - queueing`);
       return monitor.queueRequest({
@@ -577,6 +624,10 @@ export const restClient = {
     }
 
     const monitor = getConnectivityMonitor();
+    if (!monitor.isOnline() && mustNotQueue(url)) {
+      throw new Error('You are offline; this request cannot be sent right now.');
+    }
+
     if (!monitor.isOnline()) {
       console.warn(`[REST] Offline PUT: ${url} - queueing`);
       return monitor.queueRequest({
@@ -607,6 +658,10 @@ export const restClient = {
     }
 
     const monitor = getConnectivityMonitor();
+    if (!monitor.isOnline() && mustNotQueue(url)) {
+      throw new Error('You are offline; this request cannot be sent right now.');
+    }
+
     if (!monitor.isOnline()) {
       console.warn(`[REST] Offline PATCH: ${url} - queueing`);
       return monitor.queueRequest({
@@ -637,6 +692,10 @@ export const restClient = {
     }
 
     const monitor = getConnectivityMonitor();
+    if (!monitor.isOnline() && mustNotQueue(url)) {
+      throw new Error('You are offline; this request cannot be sent right now.');
+    }
+
     if (!monitor.isOnline()) {
       console.warn(`[REST] Offline DELETE: ${url} - queueing`);
       return monitor.queueRequest({
@@ -709,4 +768,7 @@ export function resetClientState(): void {
   clientState.circuitBreaker.cachedException = null;
   clientState.axiosInstance = null;
   resetRequestQueue();
+  // Connectivity is part of the client's state, not a separate concern: a stale offline flag
+  // would make the next request queue instead of sending, so it resets with everything else.
+  resetConnectivityMonitor();
 }

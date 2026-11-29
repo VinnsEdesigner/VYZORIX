@@ -232,8 +232,6 @@ describe('resource mapping', () => {
     expect(online.deviceLastSeen).toBeInstanceOf(Date);
     expect(online.deviceReportedVersion).toBe(7);
 
-    // A device the server could not read, and an org resource, both arrive with no presence.
-    // Both must map to null — "unknown" — not to a fabricated offline.
     const unknown = resourceFromWire({ id: 'res2', kind: 'alerts', path: 'orgs/acme/alerts.toml' });
     expect(unknown.deviceOnline).toBeNull();
     expect(unknown.deviceLastSeen).toBeNull();

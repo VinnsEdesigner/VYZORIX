@@ -1,4 +1,5 @@
-// Package provisioninghandler exposes the GitOps provisioning surface over HTTP.
+// Package provisioninghandler exposes, over HTTP, the GitOps surface that installs
+// applications into device containers from a git repository.
 package provisioninghandler
 
 import (
@@ -83,7 +84,7 @@ func toConnectionJSON(c *domain.Connection) connectionJSON {
 
 // List handles GET /v1/provisioning/connections.
 // @Summary      List provisioning connections
-// @Description  Lists an organisation's stored git credentials. Token material is never returned.
+// @Description  Lists an organisation's stored git credentials — the tokens a source reads the repository of app installs with. Token material is never returned.
 // @Tags         provisioning
 // @Accept       json
 // @Produce      json

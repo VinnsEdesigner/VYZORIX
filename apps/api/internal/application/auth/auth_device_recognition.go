@@ -318,7 +318,7 @@ func (s *AuthService) LoginWithDevice(ctx context.Context, req *dto.LoginRequest
 
 	// MFA check.
 	if op.MFARequired || op.HasMFA() {
-		resp := s.buildLoginResponse(op)
+		resp := s.buildLoginResponse(op, "")
 		resp.MFAEnabled = true
 		return resp, nil, application.ErrMFARequired
 	}
@@ -334,8 +334,14 @@ func (s *AuthService) LoginWithDevice(ctx context.Context, req *dto.LoginRequest
 		_ = s.deviceStore.RegisterDevice(ctx, op.ID, device.DeviceFingerprint, device.IPAddress, device.UserAgent)
 	}
 
-	resp := s.buildLoginResponse(op)
+	// Auto-resolve and set organisation, the same as the plain login path. Without
+	// this the browser login (which uses this method) would place a session in an
+	// organisation that requires MFA, silently skipping the policy.
+	blockedOrg := s.resolveAndSetOrganization(ctx, op, sess)
+
+	resp := s.buildLoginResponse(op, blockedOrg)
 	resp.SigningKey = sess.SigningKey
+
 	return resp, sess, nil
 }
 

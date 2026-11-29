@@ -6,7 +6,12 @@
  * OpenAPI spec version: 0.0.01
  */
 import type {
-  SuccessResult
+  GetInstanceUsersLookupParams,
+  GrantInstanceRoleRequest,
+  InstanceUser,
+  InstanceUserListResult,
+  SuccessResult,
+  UpdateInstanceRoleRequest
 } from '../vyzorixUpdateServerAPI.schemas';
 
 import { customAxios } from '.././rest-bridge';
@@ -17,6 +22,32 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
   export const getInstance = () => {
 /**
+ * Instance admin only. Returns the accounts that currently hold instance authority — administrators only, never the deployment's full roster of users.
+ * @summary List instance administrators
+ */
+const getInstanceAdmins = (
+
+ options?: SecondParameter<typeof customAxios<InstanceUserListResult>>,) => {
+      return customAxios<InstanceUserListResult>(
+      {url: `/instance/admins`, method: 'GET'
+    },
+      options);
+    }
+  /**
+ * Instance admin only. Grants instance_admin or instance_viewer to a user. With a ttl_minutes value the grant is a just-in-time elevation that lapses on its own.
+ * @summary Grant instance authority, optionally time-boxed
+ */
+const postInstanceAdmins = (
+    grantInstanceRoleRequest: GrantInstanceRoleRequest,
+ options?: SecondParameter<typeof customAxios<SuccessResult>>,) => {
+      return customAxios<SuccessResult>(
+      {url: `/instance/admins`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: grantInstanceRoleRequest
+    },
+      options);
+    }
+  /**
  * Clears a user's account lockout. Instance-scoped: requires admin.lockout on the deployment, not an organization role. Locking a user out of the deployment is not contained by any single organization.
  * @summary Unlock account
  */
@@ -25,6 +56,19 @@ const postInstanceLockoutUnlockUserId = (
  options?: SecondParameter<typeof customAxios<SuccessResult>>,) => {
       return customAxios<SuccessResult>(
       {url: `/instance/lockout/unlock/${userId}`, method: 'POST'
+    },
+      options);
+    }
+  /**
+ * Instance admin only. Resolves a single account by its email AND display name. Returns it only when the pair matches a verified, existing account; otherwise a 404 whose message is the same regardless of which part was wrong.
+ * @summary Look up one account by email and name
+ */
+const getInstanceUsersLookup = (
+    params: GetInstanceUsersLookupParams,
+ options?: SecondParameter<typeof customAxios<InstanceUser>>,) => {
+      return customAxios<InstanceUser>(
+      {url: `/instance/users/lookup`, method: 'GET',
+        params
     },
       options);
     }
@@ -64,8 +108,27 @@ const postInstanceUsersIdEnable = (
     },
       options);
     }
-  return {postInstanceLockoutUnlockUserId,deleteInstanceUsersId,postInstanceUsersIdDisable,postInstanceUsersIdEnable}};
+  /**
+ * Sets a user's instance role (instance_admin or none). Refuses self-changes and refuses to remove the last instance admin.
+ * @summary Grant or revoke deployment-wide authority
+ */
+const putInstanceUsersIdInstanceRole = (
+    id: string,
+    updateInstanceRoleRequest: UpdateInstanceRoleRequest,
+ options?: SecondParameter<typeof customAxios<SuccessResult>>,) => {
+      return customAxios<SuccessResult>(
+      {url: `/instance/users/${id}/instance-role`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: updateInstanceRoleRequest
+    },
+      options);
+    }
+  return {getInstanceAdmins,postInstanceAdmins,postInstanceLockoutUnlockUserId,getInstanceUsersLookup,deleteInstanceUsersId,postInstanceUsersIdDisable,postInstanceUsersIdEnable,putInstanceUsersIdInstanceRole}};
+export type GetInstanceAdminsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getInstance>['getInstanceAdmins']>>>
+export type PostInstanceAdminsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getInstance>['postInstanceAdmins']>>>
 export type PostInstanceLockoutUnlockUserIdResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getInstance>['postInstanceLockoutUnlockUserId']>>>
+export type GetInstanceUsersLookupResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getInstance>['getInstanceUsersLookup']>>>
 export type DeleteInstanceUsersIdResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getInstance>['deleteInstanceUsersId']>>>
 export type PostInstanceUsersIdDisableResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getInstance>['postInstanceUsersIdDisable']>>>
 export type PostInstanceUsersIdEnableResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getInstance>['postInstanceUsersIdEnable']>>>
+export type PutInstanceUsersIdInstanceRoleResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getInstance>['putInstanceUsersIdInstanceRole']>>>

@@ -74,6 +74,7 @@ type ServerDependencies struct {
 	InvitationService     *orgapplication.InvitationService
 	InvitationStorage     *storage.InvitationStorage
 	OrgSettingsService    *orgapplication.OrganizationSettingsService
+	PolicyService         *orgapplication.PolicyService
 	IdempotencyRepo       *storage.IdempotencyRepository
 	ConfirmationService   *confirmation.Service
 	Config                infraConfig.Config
@@ -110,10 +111,18 @@ func WireServer(deps ServerDependencies) *ServerResult {
 
 	// Wire middleware first.
 	mwCfg := MiddlewareConfig{
-		Log:              deps.Log,
-		SessionManager:   deps.SessionManager,
-		AuthService:      deps.AuthService,
-		ClientService:    deps.ClientService,
+		Log:            deps.Log,
+		SessionManager: deps.SessionManager,
+		AuthService:    deps.AuthService,
+		ClientService:  deps.ClientService,
+		APIKeyService:  deps.APIKeyService,
+		// AuditLogger is required by the API-key middleware's wiring guard: without it
+		// TenantAPIKeyAuth is never created here, and the server's backfill builds one with
+		// no user lookup — which is how an API key ended up carrying an empty instance role.
+		AuditLogger: deps.AuditLogger,
+		// Passed so the API-key middleware can load the caller's real account. Without it a
+		// guard reads an empty InstanceRole and an API key can never reach an instance route.
+		UserRepo:         deps.UserRepo,
 		AllowedOrigins:   deps.Config.AllowedOrigins,
 		EnforceHMAC:      deps.Config.EnforceHMAC,
 		HMACWindow:       deps.Config.HMACWindow,
@@ -168,6 +177,7 @@ func WireServer(deps ServerDependencies) *ServerResult {
 		MemberService:         deps.MemberService,
 		InvitationService:     deps.InvitationService,
 		OrgSettingsService:    deps.OrgSettingsService,
+		PolicyService:         deps.PolicyService,
 		DeviceSettingsService: deps.DeviceSettingsService,
 		DeviceRepo:            deps.DeviceRepo,
 		ConfirmationService:   deps.ConfirmationService,

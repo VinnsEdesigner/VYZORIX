@@ -10,18 +10,6 @@ import (
 	"time"
 )
 
-// SSRConfig holds SSR server configuration.
-type SSRConfig struct {
-	SSRServerURL           string
-	SSRPort                string
-	SSRBuildTimeout        int
-	SSRHealthCheckInterval int
-	SSRRetryAttempts       int
-	EnableSSR              bool
-	SSRAutoStart           bool
-	SSRAutoBuild           bool
-}
-
 // SigningConfig holds request signing configuration.
 type SigningConfig struct {
 	TimestampWindow       int
@@ -77,9 +65,14 @@ func LoadSigningConfig() SigningConfig {
 
 // Config holds all application configuration loaded from environment variables.
 type Config struct {
-	APIKeys                 map[string]string
-	SlackConfig             SlackConfig
-	DeploymentMode          string
+	APIKeys        map[string]string
+	SlackConfig    SlackConfig
+	DeploymentMode string
+	// InstanceAdmins is the declarative bootstrap list of instance administrator
+	// identities (comma-separated emails or user ids), read from
+	// VYZORIX_INSTANCE_ADMINS. It is reconciled additively at boot and is the documented
+	// break-glass path when no administrator remains.
+	InstanceAdmins          string
 	GitHubWebhookSecret     string
 	GitHubOAuthClientSecret string
 	FirebaseCreds           string
@@ -163,6 +156,11 @@ type Config struct {
 	AuditLogSeparateDB            bool
 	EnableGraphQL                 bool
 	EnablePprof                   bool
+	// AllowPrivateWebhooks lets an outbound notification webhook target http:// and
+	// loopback/private addresses. Development only: it defeats the SSRF guard that
+	// keeps a stored URL from reaching the deployment's own network, so it is refused
+	// outright when NODE_ENV is production.
+	AllowPrivateWebhooks bool
 	MetricsEnabled                bool
 }
 
@@ -341,6 +339,7 @@ func Load() (Config, error) {
 		GitHubWebhookSecret:      os.Getenv("GITHUB_WEBHOOK_SECRET"),
 		BaseURL:                  get("BASE_URL", "http://localhost:3000"),
 		FrontendURL:              get("FRONTEND_URL", "http://localhost:5173"),
+		InstanceAdmins:           os.Getenv("VYZORIX_INSTANCE_ADMINS"),
 		BrevoAPIKey:              os.Getenv("BREVO_API_KEY"),
 		EmailFrom:                get("EMAIL_FROM", "noreply@vyzorix.app"),
 		EmailFromName:            get("EMAIL_FROM_NAME", "Vyzorix"),
@@ -349,6 +348,7 @@ func Load() (Config, error) {
 		PasswordResetTokenExpiry: passwordResetExpiry,
 		EnableGraphQL:            getBool("ENABLE_GRAPHQL", true),
 		EnablePprof:              getBool("ENABLE_PPROF", false),
+		AllowPrivateWebhooks:     getBool("ALLOW_PRIVATE_WEBHOOKS", false) && !strings.EqualFold(get("NODE_ENV", get("GO_ENV", "development")), "production"),
 		MetricsEnabled:           getBool("METRICS_ENABLED", true),
 		MetricsToken:             get("METRICS_TOKEN", ""),
 		MetricsAllowedCIDRs:      splitCSV(get("METRICS_ALLOWED_CIDRS", "")),
@@ -624,59 +624,6 @@ func splitCSV(v string) []string {
 	}
 
 	return out
-}
-
-// DefaultSSRConfig returns default SSR configuration.
-func DefaultSSRConfig() SSRConfig {
-	return SSRConfig{
-		EnableSSR:              true,
-		SSRServerURL:           "http://localhost:3001",
-		SSRPort:                "3001",
-		SSRAutoStart:           true,
-		SSRBuildTimeout:        60,
-		SSRAutoBuild:           true,
-		SSRHealthCheckInterval: 5,
-		SSRRetryAttempts:       3,
-	}
-}
-
-// LoadSSRConfig loads SSR configuration from environment.
-func LoadSSRConfig() SSRConfig {
-	cfg := DefaultSSRConfig()
-
-	cfg.EnableSSR = parseBoolEnv("SSR_ENABLED", cfg.EnableSSR)
-	cfg.SSRServerURL = parseStringEnv("SSR_SERVER_URL", cfg.SSRServerURL)
-	cfg.SSRPort = parseStringEnv("SSR_PORT", cfg.SSRPort)
-	cfg.SSRAutoStart = parseBoolEnv("SSR_AUTO_START", cfg.SSRAutoStart)
-	cfg.SSRBuildTimeout = parseIntEnv("SSR_BUILD_TIMEOUT", cfg.SSRBuildTimeout)
-	cfg.SSRAutoBuild = parseBoolEnv("SSR_AUTO_BUILD", cfg.SSRAutoBuild)
-	cfg.SSRHealthCheckInterval = parseIntEnv("SSR_HEALTH_CHECK_INTERVAL", cfg.SSRHealthCheckInterval)
-	cfg.SSRRetryAttempts = parseIntEnv("SSR_RETRY_ATTEMPTS", cfg.SSRRetryAttempts)
-
-	return cfg
-}
-
-func parseStringEnv(key, fallback string) string {
-	if v := os.Getenv(key); v != "" {
-		return v
-	}
-	return fallback
-}
-
-func parseBoolEnv(key string, fallback bool) bool {
-	if v := os.Getenv(key); v != "" {
-		return v == "true" || v == "1" || v == "yes"
-	}
-	return fallback
-}
-
-func parseIntEnv(key string, fallback int) int {
-	if v := os.Getenv(key); v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n > 0 {
-			return n
-		}
-	}
-	return fallback
 }
 
 // loadAPIKeys loads API keys from environment variables.

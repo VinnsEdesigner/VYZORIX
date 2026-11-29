@@ -55,8 +55,8 @@ type TransferRequest struct {
 // @Failure      500  {object}  openapi.ErrorResponse  "internal error"
 // @Router       /organizations/{id}/devices/{imei}/transfer [post]
 func (h *TransferHandler) Transfer(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "authentication required")
 		return
 	}
@@ -92,16 +92,16 @@ func (h *TransferHandler) Transfer(c *gin.Context) {
 	// Authorization: only a super_admin of the source org may move its devices,
 	// and only into an org the user is an active member of. The route group
 	// only enforces cookie auth, so the check must happen here.
-	if !op.IsSuperAdminIn(sourceOrgID) {
+	if !user.IsSuperAdminIn(sourceOrgID) {
 		h.presenter.Forbidden(c, "super_admin role required in the source organization")
 		return
 	}
-	if m := op.GetMembership(req.TargetOrgID); m == nil || !m.IsActive() {
+	if m := user.GetMembership(req.TargetOrgID); m == nil || !m.IsActive() {
 		h.presenter.Forbidden(c, "not a member of the target organization")
 		return
 	}
 
-	err := h.deviceService.TransferDevice(c.Request.Context(), imei, sourceOrgID, req.TargetOrgID, op.ID)
+	err := h.deviceService.TransferDevice(c.Request.Context(), imei, sourceOrgID, req.TargetOrgID, user.ID)
 	if err != nil {
 		// The domain→HTTP classification (device not found → 404, device online →
 		// 400, forbidden → 403, anything else → 500) lives in one place now.

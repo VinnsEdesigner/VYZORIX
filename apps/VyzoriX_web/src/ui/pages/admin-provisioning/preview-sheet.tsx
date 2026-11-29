@@ -30,13 +30,13 @@ export function PreviewSheet({ job, repositoryName, onClose, onApply, isApplying
       {job ? (
         <div className={styles.body}>
           <div className={styles.counts}>
-            <Count label="Files to apply" value={job.applied} tone="success" />
+            <Count label="Files to install" value={job.applied} tone="success" />
             <Count label="Files unchanged" value={job.skipped} tone="neutral" />
             <Count label="Files to fail" value={job.failed} tone={job.failed > 0 ? 'error' : 'neutral'} />
           </div>
 
           {results.length === 0 ? (
-            <p className={styles.empty}>This source declares nothing a sync would act on.</p>
+            <p className={styles.empty}>This source declares nothing a sync would install.</p>
           ) : (
             <ul className={styles.list}>
               {results.map((result) => {

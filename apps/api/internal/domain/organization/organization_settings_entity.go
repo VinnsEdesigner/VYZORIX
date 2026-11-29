@@ -72,6 +72,44 @@ func NewOrganizationSettings(organizationID string) *OrganizationSettings {
 	}
 }
 
+// LegacyPreferenceColumns maps the fixed preference columns on the old
+// organization_settings table to the option key each becomes.
+//
+// It is the one definition both the migration (which copies the columns) and the
+// legacy PATCH (which mirrors them into the option table) read, so the two
+// cannot disagree about which columns are preference options.
+//
+// alert_cooldown_minutes and default_thresholds are absent deliberately: they are
+// alerting configuration, not preference keys, so they are outside the cascade.
+var LegacyPreferenceColumns = []struct {
+	Column string
+	Key    string
+}{
+	{"theme", "theme"},
+	{"timezone", "timezone"},
+	{"date_format", "date_format"},
+	{"week_start", "week_start"},
+}
+
+// LegacyOption returns the value of one of the legacy preference columns by its
+// option key, or "" when it is unset. It exists only for the migration path: the
+// cascade reads the option table, and the legacy PATCH mirrors its columns into
+// it so the two cannot disagree.
+func (s *OrganizationSettings) LegacyOption(key string) string {
+	switch key {
+	case "theme":
+		return s.Theme
+	case "timezone":
+		return s.Timezone
+	case "date_format":
+		return s.DateFormat
+	case "week_start":
+		return s.WeekStart
+	default:
+		return ""
+	}
+}
+
 // IsValid validates the organization settings.
 func (s *OrganizationSettings) IsValid() bool {
 	return s.OrganizationID != ""

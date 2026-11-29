@@ -219,6 +219,18 @@ package vyzorix
         thresholds?: #UserThresholds
 }
 
+// PreferenceValue is one resolved preference together with the tier that
+// supplied it. Without the source a client cannot tell "the organisation set
+// this" from "this is the system default".
+#PreferenceValue: {
+        value: _
+        source: string
+        // enforced is true when the organisation has made this key binding, so a
+        // client can say "locked by your organisation" instead of offering an
+        // override that will not take effect.
+        enforced?: bool
+}
+
 // PreferencesResult.
 #PreferencesResult: {
         preferences: {[string]: _}
@@ -227,6 +239,42 @@ package vyzorix
         // system default), so a client applies the cascade without reading the
         // organisation's settings, which a non-admin cannot.
         resolved?: {[string]: string}
+        // The same effective set with per-key provenance.
+        sources?: {[string]: #PreferenceValue}
+}
+
+// OrganizationPreferencesResult is the organisation tier of the cascade: only
+// the values the organisation has explicitly set, never system defaults, plus
+// the keys it has made binding.
+#OrganizationPreferencesResult: {
+        preferences: {[string]: _}
+        enforced: [...string]
+}
+
+// OrganizationPreferencesUpdateRequest is a flat map of option keys. A null or
+// empty-string value clears the option so the next tier applies.
+//
+// enforcedKeys and unenforcedKeys change which options are binding without
+// touching their values, so an administrator can lock a setting and still edit
+// it later without the edit silently unlocking it.
+#OrganizationPreferencesUpdateRequest: {
+        preferences: {[string]: _}
+        enforcedKeys?: [...string]
+        unenforcedKeys?: [...string]
+}
+
+// OrganizationPolicyResult is the organisation's explicit policy values, plus
+// the schema default and metadata for every known key so a console can render
+// the full set without a second call.
+#OrganizationPolicyResult: {
+        policy: {[string]: _}
+        defaults: {[string]: _}
+}
+
+// OrganizationPolicyUpdateRequest is a flat map of policy keys. A null value
+// clears the key, returning it to its schema default.
+#OrganizationPolicyUpdateRequest: {
+        policy: {[string]: _}
 }
 
 // WebhookTestResult.

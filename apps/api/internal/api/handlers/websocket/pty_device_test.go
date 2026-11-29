@@ -31,35 +31,35 @@ func newPTYHandlerWithSession(t *testing.T, deviceID, sessionID string) (*PTYDev
 	}
 
 	relay := hub.NewPTYRelay(reg, nil, discardLogger())
-	op := &captureUser{}
+	user := &captureUser{}
 
-	return NewPTYDeviceHandler(relay, &stubUserLookup{op: op}, discardLogger()), op
+	return NewPTYDeviceHandler(relay, &stubUserLookup{op: user}, discardLogger()), user
 }
 
 func TestPTYDeviceHandlerRoutesDataToUser(t *testing.T) {
-	h, op := newPTYHandlerWithSession(t, "dev-1", "11111111-1111-4111-8111-111111111111")
+	h, user := newPTYHandlerWithSession(t, "dev-1", "11111111-1111-4111-8111-111111111111")
 
 	frame := hub.EncodePTYFrame(hub.ChannelPTY, hub.PTYTypeData, hub.EncodeSessionData("11111111-1111-4111-8111-111111111111", []byte("output")))
 	if !h.HandleDeviceBinary("dev-1", frame) {
 		t.Fatal("a well-formed pty frame must be reported as handled")
 	}
 
-	if len(op.got) != 1 || string(op.got[0]) != "output" {
-		t.Fatalf("delivered = %v, want [output]", op.got)
+	if len(user.got) != 1 || string(user.got[0]) != "output" {
+		t.Fatalf("delivered = %v, want [output]", user.got)
 	}
 }
 
 // TestPTYDeviceHandlerRejectsForeignSession proves a device cannot inject output
 // into another device's session by naming its ID.
 func TestPTYDeviceHandlerRejectsForeignSession(t *testing.T) {
-	h, op := newPTYHandlerWithSession(t, "dev-1", "11111111-1111-4111-8111-111111111111")
+	h, user := newPTYHandlerWithSession(t, "dev-1", "11111111-1111-4111-8111-111111111111")
 
 	// The frame names s1, but arrives from dev-2.
 	frame := hub.EncodePTYFrame(hub.ChannelPTY, hub.PTYTypeData, hub.EncodeSessionData("11111111-1111-4111-8111-111111111111", []byte("injected")))
 	h.HandleDeviceBinary("dev-2", frame)
 
-	if len(op.got) != 0 {
-		t.Fatalf("delivered = %v, want nothing for a foreign device", op.got)
+	if len(user.got) != 0 {
+		t.Fatalf("delivered = %v, want nothing for a foreign device", user.got)
 	}
 }
 
@@ -86,14 +86,14 @@ func TestPTYDeviceHandlerIgnoresUnknownChannel(t *testing.T) {
 }
 
 func TestPTYDeviceHandlerCloseEndsSession(t *testing.T) {
-	h, op := newPTYHandlerWithSession(t, "dev-1", "11111111-1111-4111-8111-111111111111")
+	h, user := newPTYHandlerWithSession(t, "dev-1", "11111111-1111-4111-8111-111111111111")
 
 	frame := hub.EncodePTYFrame(hub.ChannelPTY, hub.PTYTypeClose, hub.EncodeSessionData("11111111-1111-4111-8111-111111111111", nil))
 	if !h.HandleDeviceBinary("dev-1", frame) {
 		t.Fatal("a close frame must be handled")
 	}
 
-	if len(op.got) != 0 {
+	if len(user.got) != 0 {
 		t.Fatal("a close frame must not deliver terminal output")
 	}
 }
@@ -124,7 +124,7 @@ func TestPTYDeviceHandlerWithoutUserLookupDoesNotPanic(t *testing.T) {
 }
 
 func TestDeviceFrameHandlerRoutesBinaryToPTYSink(t *testing.T) {
-	h, op := newPTYHandlerWithSession(t, "dev-1", "11111111-1111-4111-8111-111111111111")
+	h, user := newPTYHandlerWithSession(t, "dev-1", "11111111-1111-4111-8111-111111111111")
 	handler := NewDeviceFrameHandler(nil, h, discardLogger())
 
 	frame := hub.EncodePTYFrame(hub.ChannelPTY, hub.PTYTypeData, hub.EncodeSessionData("11111111-1111-4111-8111-111111111111", []byte("via-frame-handler")))
@@ -132,8 +132,8 @@ func TestDeviceFrameHandlerRoutesBinaryToPTYSink(t *testing.T) {
 		t.Fatal("a binary frame must be routed to the PTY sink")
 	}
 
-	if len(op.got) != 1 || string(op.got[0]) != "via-frame-handler" {
-		t.Fatalf("delivered = %v, want [via-frame-handler]", op.got)
+	if len(user.got) != 1 || string(user.got[0]) != "via-frame-handler" {
+		t.Fatalf("delivered = %v, want [via-frame-handler]", user.got)
 	}
 }
 

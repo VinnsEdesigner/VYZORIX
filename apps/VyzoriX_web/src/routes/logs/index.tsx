@@ -1,15 +1,21 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { EmptyState } from '@vyzorix/ui';
-import { Page } from '@/ui/components/layout';
+import { LogsPage, type LogsTab } from '@/ui/pages/logs/logs-page';
+
+const TABS: readonly LogsTab[] = ['entries', 'volume'];
+
+function isLogsTab(value: string | undefined): value is LogsTab {
+  return value !== undefined && (TABS as readonly string[]).includes(value);
+}
 
 function LogsRoute() {
-  return (
-    <Page title="Logs" subTitle="The device log stream">
-      <EmptyState message="Logs is being built." icon="file-text" />
-    </Page>
-  );
+  const { tab } = Route.useSearch();
+
+  return <LogsPage tab={isLogsTab(tab) ? tab : 'entries'} />;
 }
 
 export const Route = createFileRoute('/logs/')({
+  validateSearch: (search: Record<string, unknown>): { tab?: string } => ({
+    tab: typeof search.tab === 'string' ? search.tab : undefined,
+  }),
   component: LogsRoute,
 });

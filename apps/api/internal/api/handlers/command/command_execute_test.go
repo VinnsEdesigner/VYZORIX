@@ -56,13 +56,13 @@ func newHandlerWithFakes(t *testing.T, confirm cmdSvc.ConfirmationConsumer) (*Ex
 	return h, f
 }
 
-func newContextWithActor(op *user.User) (*gin.Context, *httptest.ResponseRecorder) {
+func newContextWithActor(user *user.User) (*gin.Context, *httptest.ResponseRecorder) {
 	w := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(w)
 	c.Request = httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/v1/device/imei/command", nil)
 	c.Set(middleware.ContextKeyOrganizationID, "org-1")
-	if op != nil {
-		c.Set(middleware.ContextKeyUser, op)
+	if user != nil {
+		c.Set(middleware.ContextKeyUser, user)
 	}
 	return c, w
 }
@@ -76,7 +76,7 @@ func withMFASession(c *gin.Context) {
 
 func TestAuthorizeCommand_AllowsLowRisk(t *testing.T) {
 	h, aud := newHandlerWithFakes(t, nil)
-	c, _ := newContextWithActor(&user.User{ID: "op-1"})
+	c, _ := newContextWithActor(&user.User{ID: "user-1"})
 
 	if !h.authorizeCommand(c, commandRequest{Command: domaincommand.TypeCheckUpdate}, "imei-1") {
 		t.Fatal("expected low-risk command to be authorized")
@@ -86,73 +86,12 @@ func TestAuthorizeCommand_AllowsLowRisk(t *testing.T) {
 	}
 }
 
-func TestAuthorizeCommand_BlocksHighRiskWithoutToken(t *testing.T) {
-	h, aud := newHandlerWithFakes(t, &fakeConfirmation{})
-	c, w := newContextWithActor(&user.User{ID: "op-1"})
-
-	if h.authorizeCommand(c, commandRequest{Command: "device.reboot"}, "imei-1") {
-		t.Fatal("expected high-risk command without token to be blocked")
-	}
-	if w.Code != http.StatusTooEarly {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusTooEarly)
-	}
-	if len(aud.events) != 1 {
-		t.Fatalf("expected 1 blocked audit event, got %d", len(aud.events))
-	}
-	ev := aud.events[0]
-	if ev.Result != audit.ResultBlocked {
-		t.Errorf("audit result = %s, want blocked", ev.Result)
-	}
-	if ev.RiskTier != "high" {
-		t.Errorf("audit risk_tier = %s, want high", ev.RiskTier)
-	}
-	if ev.Reason != "confirmation required" {
-		t.Errorf("audit reason = %q, want 'confirmation required'", ev.Reason)
-	}
-	if ev.UserID != "op-1" {
-		t.Errorf("audit user_id = %q, want op-1", ev.UserID)
-	}
-}
-
-func TestAuthorizeCommand_AllowsHighRiskWithValidToken(t *testing.T) {
-	confirm := &fakeConfirmation{}
-	h, aud := newHandlerWithFakes(t, confirm)
-	c, _ := newContextWithActor(&user.User{ID: "op-1"})
-
-	if !h.authorizeCommand(c, commandRequest{Command: "device.reboot", ConfirmationToken: "tok-123"}, "imei-1") {
-		t.Fatal("expected high-risk command with valid token to be authorized")
-	}
-	if confirm.calls != 1 {
-		t.Errorf("expected confirmation consumer to be called once, got %d", confirm.calls)
-	}
-	if len(aud.events) != 0 {
-		t.Errorf("expected no audit event on confirmed allow, got %d", len(aud.events))
-	}
-}
-
-func TestAuthorizeCommand_BlocksHighRiskWhenConfirmationsDisabled(t *testing.T) {
-	// A nil confirmation consumer means confirmations are disabled: even with a.
-	// token, the command must be blocked.
-	h, aud := newHandlerWithFakes(t, nil)
-	c, w := newContextWithActor(&user.User{ID: "op-1"})
-
-	if h.authorizeCommand(c, commandRequest{Command: "device.reboot", ConfirmationToken: "tok-123"}, "imei-1") {
-		t.Fatal("expected high-risk command to be blocked when confirmations are disabled")
-	}
-	if w.Code != http.StatusTooEarly {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusTooEarly)
-	}
-	if len(aud.events) != 1 || aud.events[0].Reason != "confirmation required" {
-		t.Fatalf("expected 1 blocked audit event, got %v", aud.events)
-	}
-}
-
-func TestAuthorizeCommand_BlocksHighRiskWithExpiredToken(t *testing.T) {
+func TestAuthorizeCommand_BlocksExpiredConfirmationToken(t *testing.T) {
 	confirm := &fakeConfirmation{consumeErr: domainconfirmation.ErrExpired}
 	h, aud := newHandlerWithFakes(t, confirm)
-	c, w := newContextWithActor(&user.User{ID: "op-1"})
+	c, w := newContextWithActor(&user.User{ID: "user-1"})
 
-	if h.authorizeCommand(c, commandRequest{Command: "device.reboot", ConfirmationToken: "tok-expired"}, "imei-1") {
+	if h.authorizeCommand(c, commandRequest{Command: "PTY_SESSION_OPEN", ConfirmationToken: "tok-expired"}, "imei-1") {
 		t.Fatal("expected expired token to be rejected")
 	}
 	if w.Code != http.StatusTooEarly {
@@ -163,12 +102,12 @@ func TestAuthorizeCommand_BlocksHighRiskWithExpiredToken(t *testing.T) {
 	}
 }
 
-func TestAuthorizeCommand_BlocksHighRiskWithMismatchedToken(t *testing.T) {
+func TestAuthorizeCommand_BlocksMismatchedConfirmationToken(t *testing.T) {
 	confirm := &fakeConfirmation{consumeErr: domainconfirmation.ErrMismatch}
 	h, _ := newHandlerWithFakes(t, confirm)
-	c, w := newContextWithActor(&user.User{ID: "op-1"})
+	c, w := newContextWithActor(&user.User{ID: "user-1"})
 
-	if h.authorizeCommand(c, commandRequest{Command: "device.reboot", ConfirmationToken: "tok-other"}, "imei-1") {
+	if h.authorizeCommand(c, commandRequest{Command: "PTY_SESSION_OPEN", ConfirmationToken: "tok-other"}, "imei-1") {
 		t.Fatal("expected mismatched token to be rejected")
 	}
 	if w.Code != http.StatusTooEarly {
@@ -181,9 +120,9 @@ func TestAuthorizeCommand_BlocksCriticalWithoutMFAEvenWithToken(t *testing.T) {
 	// MFA-verified session.
 	confirm := &fakeConfirmation{}
 	h, aud := newHandlerWithFakes(t, confirm)
-	c, w := newContextWithActor(&user.User{ID: "op-1"})
+	c, w := newContextWithActor(&user.User{ID: "user-1"})
 
-	if h.authorizeCommand(c, commandRequest{Command: "device.factory_reset", ConfirmationToken: "tok-1"}, "imei-1") {
+	if h.authorizeCommand(c, commandRequest{Command: "PTY_SESSION_OPEN", ConfirmationToken: "tok-1"}, "imei-1") {
 		t.Fatal("expected critical command without MFA to be blocked")
 	}
 	if w.Code != http.StatusTooEarly {
@@ -199,10 +138,10 @@ func TestAuthorizeCommand_AllowsCriticalWithMFAAndValidToken(t *testing.T) {
 	// evaluator returns Allow for a critical command and the handler proceeds.
 	confirm := &fakeConfirmation{}
 	h, aud := newHandlerWithFakes(t, confirm)
-	c, _ := newContextWithActor(&user.User{ID: "op-1"})
+	c, _ := newContextWithActor(&user.User{ID: "user-1"})
 	withMFASession(c)
 
-	if !h.authorizeCommand(c, commandRequest{Command: "device.factory_reset", ConfirmationToken: "tok-1"}, "imei-1") {
+	if !h.authorizeCommand(c, commandRequest{Command: "PTY_SESSION_OPEN", ConfirmationToken: "tok-1"}, "imei-1") {
 		t.Fatal("expected critical command with MFA + valid token to be authorized")
 	}
 	if confirm.calls != 1 {
@@ -216,10 +155,10 @@ func TestAuthorizeCommand_AllowsCriticalWithMFAAndValidToken(t *testing.T) {
 func TestAuthorizeCommand_BlocksCriticalWithMFAButNoToken(t *testing.T) {
 	confirm := &fakeConfirmation{}
 	h, aud := newHandlerWithFakes(t, confirm)
-	c, w := newContextWithActor(&user.User{ID: "op-1"})
+	c, w := newContextWithActor(&user.User{ID: "user-1"})
 	withMFASession(c)
 
-	if h.authorizeCommand(c, commandRequest{Command: "device.factory_reset"}, "imei-1") {
+	if h.authorizeCommand(c, commandRequest{Command: "PTY_SESSION_OPEN"}, "imei-1") {
 		t.Fatal("expected critical command with MFA but no token to be blocked")
 	}
 	if w.Code != http.StatusTooEarly {
@@ -234,9 +173,9 @@ func TestAuthorizeCommand_BlocksCriticalWithMFAButNoToken(t *testing.T) {
 func TestAuthorizeCommand_BlocksOnUnknownConsumeError(t *testing.T) {
 	confirm := &fakeConfirmation{consumeErr: errors.New("db unavailable")}
 	h, _ := newHandlerWithFakes(t, confirm)
-	c, w := newContextWithActor(&user.User{ID: "op-1"})
+	c, w := newContextWithActor(&user.User{ID: "user-1"})
 
-	if h.authorizeCommand(c, commandRequest{Command: "device.reboot", ConfirmationToken: "tok-1"}, "imei-1") {
+	if h.authorizeCommand(c, commandRequest{Command: "PTY_SESSION_OPEN", ConfirmationToken: "tok-1"}, "imei-1") {
 		t.Fatal("expected unknown consume error to block")
 	}
 	if w.Code != http.StatusTooEarly {

@@ -80,10 +80,12 @@ func DefaultScopesForRole(roleName string) ScopedPermissions {
 			ScopedPermission{ActionUsb, devicesAll},
 		)
 	}
-	// super_admin adds no org-scoped action over admin: its extra authority
-	// (admin.lockout, admin.impersonate) is instance-scoped, granted by the
-	// user's InstanceRole rather than an org membership. See
-	// DefaultScopesForInstanceRole.
+	// super_admin adds exactly one org-scoped action over admin: deploying
+	// applications. Installing what runs on a device is a capability an
+	// organisation's owner must hold, and withholding it from the owner is a gap
+	// rather than a precaution. Its other extra authority (admin.lockout,
+	// admin.impersonate) is instance-scoped, granted by the user's InstanceRole
+	// rather than an org membership — see DefaultScopesForInstanceRole.
 
 	switch roleName {
 	case "viewer":
@@ -99,6 +101,7 @@ func DefaultScopesForRole(roleName string) ScopedPermissions {
 		appendViewer()
 		appendUser()
 		appendAdmin()
+		perms = append(perms, ScopedPermission{ActionDeviceDeploy, devicesAll})
 	default:
 		// Unknown role: fall back to viewer-only (fail to the least privilege).
 		appendViewer()

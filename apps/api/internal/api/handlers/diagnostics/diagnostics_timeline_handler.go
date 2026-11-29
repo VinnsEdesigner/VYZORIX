@@ -63,10 +63,10 @@ func (h *TimelineHandler) GetDeviceTimeline(c *gin.Context) {
 	}
 
 	// Get user from context for DOA check.
-	op := middleware.GetUserFromContext(c)
+	user := middleware.GetUserFromContext(c)
 	userID := ""
-	if op != nil {
-		userID = op.ID
+	if user != nil {
+		userID = user.ID
 	}
 
 	// Verify user authorization (DOA check).

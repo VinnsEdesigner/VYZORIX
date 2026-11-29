@@ -33,6 +33,8 @@ import type {
   EmailVerifyResult,
   ErrorResponse,
   ForgotPasswordRequest,
+  GetAuthGithubParams,
+  GetAuthGoogleParams,
   GetAuthPollVerificationParams,
   GetAuthResendVerificationParams,
   GetAuthVerifyEmailParams,
@@ -45,8 +47,6 @@ import type {
   MessageResult,
   OrganizationListResult,
   PollVerificationResult,
-  PostAuthOauthGithubParams,
-  PostAuthOauthGoogleParams,
   ProfileActionResult,
   ProfileSummaryResult,
   RefreshTokenRequest,
@@ -62,6 +62,8 @@ import type {
 
 import { customAxios } from '../../../../../packages/API_Client/src/generated/rest-bridge';
 import organizationScopedQueryKey from '.././query-key-mutator';
+import { getGetInstanceAdminsQueryKey } from '../instance/instance';
+import { getGetMeCapabilitiesQueryKey } from '../me/me';
 import { getGetAuthMeNotificationsHistoryQueryKey } from '../notifications/notifications';
 import { getGetMeNotificationsQueryKey, getGetMePreferencesQueryKey, getGetMeSettingsQueryKey, getGetMeThresholdsQueryKey } from '../settings/user-settings';
 
@@ -140,7 +142,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   const onSuccess = (data: Awaited<ReturnType<typeof postAuthCancelVerification>>, variables: {data: CancelVerificationRequest}, onMutateResult: TContext, context: MutationFunctionContext) => {
         if (!options?.skipInvalidation) {
-        queryClient.invalidateQueries({ queryKey: getGetAuthLockoutStatusQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getGetMeCapabilitiesQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetInstanceAdminsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthLockoutStatusQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthMeQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthOrganizationsQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthPollVerificationQueryKey() });
@@ -228,7 +232,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   const onSuccess = (data: Awaited<ReturnType<typeof postAuthForgotPassword>>, variables: {data: ForgotPasswordRequest}, onMutateResult: TContext, context: MutationFunctionContext) => {
         if (!options?.skipInvalidation) {
-        queryClient.invalidateQueries({ queryKey: getGetAuthLockoutStatusQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getGetMeCapabilitiesQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetInstanceAdminsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthLockoutStatusQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthMeQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthOrganizationsQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthPollVerificationQueryKey() });
@@ -261,7 +267,239 @@ export const usePostAuthForgotPassword = <TError = ErrorResponse,
       const backupQueryClient = useQueryClient();
       return useMutation(getPostAuthForgotPasswordMutationOptions(queryClient ?? backupQueryClient, options), queryClient);
     }
-    export const getGetAuthLockoutStatusUrl = () => {
+    export const getGetAuthGithubUrl = (params?: GetAuthGithubParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/auth/github?${stringifiedParams}` : `/auth/github`
+}
+
+/**
+ * Initiates GitHub OAuth flow with a 307 redirect to GitHub
+ * @summary GitHub OAuth login
+ */
+export const getAuthGithub = async (params?: GetAuthGithubParams, options?: Parameters<typeof customAxios>[1]): Promise<unknown> => {
+
+  return customAxios<unknown>(getGetAuthGithubUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAuthGithubQueryKey = (params?: GetAuthGithubParams,) =>
+    organizationScopedQueryKey({ params }, { url: `/auth/github` });
+
+
+export const useGetAuthGithubQueryOptions = <TData = Awaited<ReturnType<typeof getAuthGithub>>, TError = string | ErrorResponse>(params?: GetAuthGithubParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthGithub>>, TError, TData>>, request?: SecondParameter<typeof customAxios>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  organizationScopedQueryKey({ params }, { url: `/auth/github`, queryOptions });
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAuthGithub>>> = ({ signal }) => getAuthGithub(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAuthGithub>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAuthGithubQueryResult = NonNullable<Awaited<ReturnType<typeof getAuthGithub>>>
+export type GetAuthGithubQueryError = string | ErrorResponse
+
+
+export function useGetAuthGithub<TData = Awaited<ReturnType<typeof getAuthGithub>>, TError = string | ErrorResponse>(
+ params: undefined |  GetAuthGithubParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthGithub>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAuthGithub>>,
+          TError,
+          Awaited<ReturnType<typeof getAuthGithub>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAuthGithub<TData = Awaited<ReturnType<typeof getAuthGithub>>, TError = string | ErrorResponse>(
+ params?: GetAuthGithubParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthGithub>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAuthGithub>>,
+          TError,
+          Awaited<ReturnType<typeof getAuthGithub>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAuthGithub<TData = Awaited<ReturnType<typeof getAuthGithub>>, TError = string | ErrorResponse>(
+ params?: GetAuthGithubParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthGithub>>, TError, TData>>, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary GitHub OAuth login
+ */
+
+export function useGetAuthGithub<TData = Awaited<ReturnType<typeof getAuthGithub>>, TError = string | ErrorResponse>(
+ params?: GetAuthGithubParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthGithub>>, TError, TData>>, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = useGetAuthGithubQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+/**
+ * @summary GitHub OAuth login
+ */
+export const invalidateGetAuthGithub = async (
+ queryClient: QueryClient, params?: GetAuthGithubParams, options?: InvalidateOptions
+  ): Promise<QueryClient> => {
+
+  await queryClient.invalidateQueries({ queryKey: organizationScopedQueryKey({ params }, { url: `/auth/github` }) }, options);
+
+  return queryClient;
+}
+
+
+
+
+export const getGetAuthGoogleUrl = (params?: GetAuthGoogleParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/auth/google?${stringifiedParams}` : `/auth/google`
+}
+
+/**
+ * Initiates Google OAuth flow with a 307 redirect to Google
+ * @summary Google OAuth login
+ */
+export const getAuthGoogle = async (params?: GetAuthGoogleParams, options?: Parameters<typeof customAxios>[1]): Promise<unknown> => {
+
+  return customAxios<unknown>(getGetAuthGoogleUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAuthGoogleQueryKey = (params?: GetAuthGoogleParams,) =>
+    organizationScopedQueryKey({ params }, { url: `/auth/google` });
+
+
+export const useGetAuthGoogleQueryOptions = <TData = Awaited<ReturnType<typeof getAuthGoogle>>, TError = string | ErrorResponse>(params?: GetAuthGoogleParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthGoogle>>, TError, TData>>, request?: SecondParameter<typeof customAxios>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  organizationScopedQueryKey({ params }, { url: `/auth/google`, queryOptions });
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAuthGoogle>>> = ({ signal }) => getAuthGoogle(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAuthGoogle>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAuthGoogleQueryResult = NonNullable<Awaited<ReturnType<typeof getAuthGoogle>>>
+export type GetAuthGoogleQueryError = string | ErrorResponse
+
+
+export function useGetAuthGoogle<TData = Awaited<ReturnType<typeof getAuthGoogle>>, TError = string | ErrorResponse>(
+ params: undefined |  GetAuthGoogleParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthGoogle>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAuthGoogle>>,
+          TError,
+          Awaited<ReturnType<typeof getAuthGoogle>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAuthGoogle<TData = Awaited<ReturnType<typeof getAuthGoogle>>, TError = string | ErrorResponse>(
+ params?: GetAuthGoogleParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthGoogle>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAuthGoogle>>,
+          TError,
+          Awaited<ReturnType<typeof getAuthGoogle>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAuthGoogle<TData = Awaited<ReturnType<typeof getAuthGoogle>>, TError = string | ErrorResponse>(
+ params?: GetAuthGoogleParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthGoogle>>, TError, TData>>, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Google OAuth login
+ */
+
+export function useGetAuthGoogle<TData = Awaited<ReturnType<typeof getAuthGoogle>>, TError = string | ErrorResponse>(
+ params?: GetAuthGoogleParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthGoogle>>, TError, TData>>, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = useGetAuthGoogleQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+/**
+ * @summary Google OAuth login
+ */
+export const invalidateGetAuthGoogle = async (
+ queryClient: QueryClient, params?: GetAuthGoogleParams, options?: InvalidateOptions
+  ): Promise<QueryClient> => {
+
+  await queryClient.invalidateQueries({ queryKey: organizationScopedQueryKey({ params }, { url: `/auth/google` }) }, options);
+
+  return queryClient;
+}
+
+
+
+
+export const getGetAuthLockoutStatusUrl = () => {
 
 
 
@@ -425,7 +663,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   const onSuccess = (data: Awaited<ReturnType<typeof postAuthLogin>>, variables: {data: LoginRequest}, onMutateResult: TContext, context: MutationFunctionContext) => {
         if (!options?.skipInvalidation) {
-        queryClient.invalidateQueries({ queryKey: getGetAuthLockoutStatusQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getGetMeCapabilitiesQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetInstanceAdminsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthLockoutStatusQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthMeQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthOrganizationsQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthPollVerificationQueryKey() });
@@ -513,7 +753,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   const onSuccess = (data: Awaited<ReturnType<typeof postAuthLoginTokens>>, variables: {data: LoginRequest}, onMutateResult: TContext, context: MutationFunctionContext) => {
         if (!options?.skipInvalidation) {
-        queryClient.invalidateQueries({ queryKey: getGetAuthLockoutStatusQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getGetMeCapabilitiesQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetInstanceAdminsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthLockoutStatusQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthMeQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthOrganizationsQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthPollVerificationQueryKey() });
@@ -601,7 +843,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   const onSuccess = (data: Awaited<ReturnType<typeof postAuthLogout>>, variables: {data?: LogoutRequest}, onMutateResult: TContext, context: MutationFunctionContext) => {
         if (!options?.skipInvalidation) {
-        queryClient.invalidateQueries({ queryKey: getGetAuthLockoutStatusQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getGetMeCapabilitiesQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetInstanceAdminsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthLockoutStatusQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthMeQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthOrganizationsQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthPollVerificationQueryKey() });
@@ -935,185 +1179,7 @@ export const invalidateGetAuthMeProfileSummary = async (
 
 
 
-export const getPostAuthOauthGithubUrl = (params?: PostAuthOauthGithubParams,) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value))
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0 ? `/auth/oauth/github?${stringifiedParams}` : `/auth/oauth/github`
-}
-
-/**
- * Initiates GitHub OAuth flow with a 307 redirect to GitHub
- * @summary GitHub OAuth login
- */
-export const postAuthOauthGithub = async (params?: PostAuthOauthGithubParams, options?: Parameters<typeof customAxios>[1]): Promise<unknown> => {
-
-  return customAxios<unknown>(getPostAuthOauthGithubUrl(params),
-  {
-    ...options,
-    method: 'POST'
-
-
-  }
-);}
-
-
-
-
-
-export const getPostAuthOauthGithubMutationOptions = <TError = string | ErrorResponse,
-    TContext = unknown>(queryClient: QueryClient, options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postAuthOauthGithub>>, TError,{params?: PostAuthOauthGithubParams}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
-): UseMutationOptions<Awaited<ReturnType<typeof postAuthOauthGithub>>, TError,{params?: PostAuthOauthGithubParams}, TContext> => {
-
-const mutationKey = ['postAuthOauthGithub'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postAuthOauthGithub>>, {params?: PostAuthOauthGithubParams}> = (props) => {
-          const {params} = props ?? {};
-
-          return  postAuthOauthGithub(params,requestOptions)
-        }
-
-  const onSuccess = (data: Awaited<ReturnType<typeof postAuthOauthGithub>>, variables: {params?: PostAuthOauthGithubParams}, onMutateResult: TContext, context: MutationFunctionContext) => {
-        if (!options?.skipInvalidation) {
-        queryClient.invalidateQueries({ queryKey: getGetAuthLockoutStatusQueryKey() });
-    queryClient.invalidateQueries({ queryKey: getGetAuthMeQueryKey() });
-    queryClient.invalidateQueries({ queryKey: getGetAuthOrganizationsQueryKey() });
-    queryClient.invalidateQueries({ queryKey: getGetAuthPollVerificationQueryKey() });
-    queryClient.invalidateQueries({ queryKey: getGetAuthResendVerificationQueryKey() });
-    queryClient.invalidateQueries({ queryKey: getGetAuthVerifyEmailQueryKey() });
-        }
-        mutationOptions?.onSuccess?.(data, variables, onMutateResult, context);
-      };
-
-
-
-
-  return  { ...mutationOptions, mutationFn, onSuccess }}
-
-    export type PostAuthOauthGithubMutationResult = NonNullable<Awaited<ReturnType<typeof postAuthOauthGithub>>>
-
-    export type PostAuthOauthGithubMutationError = string | ErrorResponse
-
-    /**
- * @summary GitHub OAuth login
- */
-export const usePostAuthOauthGithub = <TError = string | ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postAuthOauthGithub>>, TError,{params?: PostAuthOauthGithubParams}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof postAuthOauthGithub>>,
-        TError,
-        {params?: PostAuthOauthGithubParams},
-        TContext
-      > => {
-      const backupQueryClient = useQueryClient();
-      return useMutation(getPostAuthOauthGithubMutationOptions(queryClient ?? backupQueryClient, options), queryClient);
-    }
-    export const getPostAuthOauthGoogleUrl = (params?: PostAuthOauthGoogleParams,) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value))
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0 ? `/auth/oauth/google?${stringifiedParams}` : `/auth/oauth/google`
-}
-
-/**
- * Initiates Google OAuth flow with a 307 redirect to Google
- * @summary Google OAuth login
- */
-export const postAuthOauthGoogle = async (params?: PostAuthOauthGoogleParams, options?: Parameters<typeof customAxios>[1]): Promise<unknown> => {
-
-  return customAxios<unknown>(getPostAuthOauthGoogleUrl(params),
-  {
-    ...options,
-    method: 'POST'
-
-
-  }
-);}
-
-
-
-
-
-export const getPostAuthOauthGoogleMutationOptions = <TError = string | ErrorResponse,
-    TContext = unknown>(queryClient: QueryClient, options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postAuthOauthGoogle>>, TError,{params?: PostAuthOauthGoogleParams}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
-): UseMutationOptions<Awaited<ReturnType<typeof postAuthOauthGoogle>>, TError,{params?: PostAuthOauthGoogleParams}, TContext> => {
-
-const mutationKey = ['postAuthOauthGoogle'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postAuthOauthGoogle>>, {params?: PostAuthOauthGoogleParams}> = (props) => {
-          const {params} = props ?? {};
-
-          return  postAuthOauthGoogle(params,requestOptions)
-        }
-
-  const onSuccess = (data: Awaited<ReturnType<typeof postAuthOauthGoogle>>, variables: {params?: PostAuthOauthGoogleParams}, onMutateResult: TContext, context: MutationFunctionContext) => {
-        if (!options?.skipInvalidation) {
-        queryClient.invalidateQueries({ queryKey: getGetAuthLockoutStatusQueryKey() });
-    queryClient.invalidateQueries({ queryKey: getGetAuthMeQueryKey() });
-    queryClient.invalidateQueries({ queryKey: getGetAuthOrganizationsQueryKey() });
-    queryClient.invalidateQueries({ queryKey: getGetAuthPollVerificationQueryKey() });
-    queryClient.invalidateQueries({ queryKey: getGetAuthResendVerificationQueryKey() });
-    queryClient.invalidateQueries({ queryKey: getGetAuthVerifyEmailQueryKey() });
-        }
-        mutationOptions?.onSuccess?.(data, variables, onMutateResult, context);
-      };
-
-
-
-
-  return  { ...mutationOptions, mutationFn, onSuccess }}
-
-    export type PostAuthOauthGoogleMutationResult = NonNullable<Awaited<ReturnType<typeof postAuthOauthGoogle>>>
-
-    export type PostAuthOauthGoogleMutationError = string | ErrorResponse
-
-    /**
- * @summary Google OAuth login
- */
-export const usePostAuthOauthGoogle = <TError = string | ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postAuthOauthGoogle>>, TError,{params?: PostAuthOauthGoogleParams}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof postAuthOauthGoogle>>,
-        TError,
-        {params?: PostAuthOauthGoogleParams},
-        TContext
-      > => {
-      const backupQueryClient = useQueryClient();
-      return useMutation(getPostAuthOauthGoogleMutationOptions(queryClient ?? backupQueryClient, options), queryClient);
-    }
-    export const getGetAuthOrganizationsUrl = () => {
+export const getGetAuthOrganizationsUrl = () => {
 
 
 
@@ -1267,7 +1333,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   const onSuccess = (data: Awaited<ReturnType<typeof postAuthOrganizationsSelect>>, variables: {data: SelectOrganizationRequest}, onMutateResult: TContext, context: MutationFunctionContext) => {
         if (!options?.skipInvalidation) {
-        queryClient.invalidateQueries({ queryKey: getGetAuthLockoutStatusQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getGetMeCapabilitiesQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetInstanceAdminsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthLockoutStatusQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthMeQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthOrganizationsQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthPollVerificationQueryKey() });
@@ -1471,7 +1539,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   const onSuccess = (data: Awaited<ReturnType<typeof postAuthRefresh>>, variables: {data: RefreshTokenRequest}, onMutateResult: TContext, context: MutationFunctionContext) => {
         if (!options?.skipInvalidation) {
-        queryClient.invalidateQueries({ queryKey: getGetAuthLockoutStatusQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getGetMeCapabilitiesQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetInstanceAdminsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthLockoutStatusQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthMeQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthOrganizationsQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthPollVerificationQueryKey() });
@@ -1559,7 +1629,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   const onSuccess = (data: Awaited<ReturnType<typeof postAuthRegister>>, variables: {data: RegisterRequest}, onMutateResult: TContext, context: MutationFunctionContext) => {
         if (!options?.skipInvalidation) {
-        queryClient.invalidateQueries({ queryKey: getGetAuthLockoutStatusQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getGetMeCapabilitiesQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetInstanceAdminsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthLockoutStatusQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthMeQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthOrganizationsQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthPollVerificationQueryKey() });
@@ -1647,7 +1719,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   const onSuccess = (data: Awaited<ReturnType<typeof postAuthResendPasswordReset>>, variables: {data: ForgotPasswordRequest}, onMutateResult: TContext, context: MutationFunctionContext) => {
         if (!options?.skipInvalidation) {
-        queryClient.invalidateQueries({ queryKey: getGetAuthLockoutStatusQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getGetMeCapabilitiesQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetInstanceAdminsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthLockoutStatusQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthMeQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthOrganizationsQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthPollVerificationQueryKey() });
@@ -1851,7 +1925,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   const onSuccess = (data: Awaited<ReturnType<typeof postAuthResendVerification>>, variables: {data: ResendVerificationRequest}, onMutateResult: TContext, context: MutationFunctionContext) => {
         if (!options?.skipInvalidation) {
-        queryClient.invalidateQueries({ queryKey: getGetAuthLockoutStatusQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getGetMeCapabilitiesQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetInstanceAdminsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthLockoutStatusQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthMeQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthOrganizationsQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthPollVerificationQueryKey() });
@@ -1939,7 +2015,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   const onSuccess = (data: Awaited<ReturnType<typeof postAuthResetPassword>>, variables: {data: ResetPasswordRequest}, onMutateResult: TContext, context: MutationFunctionContext) => {
         if (!options?.skipInvalidation) {
-        queryClient.invalidateQueries({ queryKey: getGetAuthLockoutStatusQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getGetMeCapabilitiesQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetInstanceAdminsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthLockoutStatusQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthMeQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthOrganizationsQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthPollVerificationQueryKey() });
@@ -2143,7 +2221,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   const onSuccess = (data: Awaited<ReturnType<typeof postAuthVerifyEmail>>, variables: {data: EmailVerifyRequest}, onMutateResult: TContext, context: MutationFunctionContext) => {
         if (!options?.skipInvalidation) {
-        queryClient.invalidateQueries({ queryKey: getGetAuthLockoutStatusQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getGetMeCapabilitiesQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetInstanceAdminsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthLockoutStatusQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthMeQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthOrganizationsQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthPollVerificationQueryKey() });

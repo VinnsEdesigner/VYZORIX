@@ -58,7 +58,7 @@ func TestTerminalGateRejectsUnauthenticated(t *testing.T) {
 	c, _ := gin.CreateTestContext(w)
 	c.Request = httptest.NewRequest(http.MethodGet, "/v1/dashboard/device/dev-1/terminal", nil)
 
-	if op := middleware.GetUserFromContext(c); op != nil {
+	if user := middleware.GetUserFromContext(c); user != nil {
 		t.Fatal("expected no operator in a bare context")
 	}
 }
@@ -67,19 +67,19 @@ func TestTerminalGateRejectsUnauthenticated(t *testing.T) {
 // org membership: a user without an active membership is refused before the
 // scope check, so a shell cannot be opened cross-org.
 func TestUserMembershipGate(t *testing.T) {
-	op := &user.User{ID: "op-1"}
+	user := &user.User{ID: "op-1"}
 
 	// No membership for the org -> the gate's membership check fails.
-	if m := op.GetMembership("org-1"); m != nil {
+	if m := user.GetMembership("org-1"); m != nil {
 		t.Fatal("an operator with no memberships must resolve none")
 	}
 
 	// With an active membership the lookup succeeds.
-	op.Memberships = []*organization.OrganizationMember{
-		organization.NewMember("m-1", "org-1", op.ID, organization.RoleAdmin),
+	user.Memberships = []*organization.OrganizationMember{
+		organization.NewMember("m-1", "org-1", user.ID, organization.RoleAdmin),
 	}
 
-	if m := op.GetMembership("org-1"); m == nil || !m.IsActive() {
+	if m := user.GetMembership("org-1"); m == nil || !m.IsActive() {
 		t.Fatal("an active membership must resolve")
 	}
 }

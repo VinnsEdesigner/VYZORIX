@@ -12,4 +12,8 @@ export const PREFERENCE_KEYS_UNDER_TEST = [
   'live_updates',
   'confirm_destructive',
   'idle_timeout_minutes',
+  'step_up_actions',
+  'high_contrast',
+  'underline_links',
+  'always_show_focus',
 ] as const;

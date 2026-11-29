@@ -160,6 +160,16 @@ type Repository interface {
 	// Update because that method does not carry the instance role and would
 	// otherwise reset it on every profile write.
 	UpdateInstanceRole(ctx context.Context, userID string, role permission.InstanceRole) error
+
+	// CountInstanceAdmins reports how many enabled users hold instance authority.
+	// It exists so a demotion, disable or delete can refuse to leave the deployment
+	// with no administrator — a state with no in-app way back.
+	CountInstanceAdmins(ctx context.Context) (int, error)
+
+	// ListInstanceAdmins returns the enabled users holding instance authority, so a
+	// reconcile can compute which holders are no longer configured without listing every
+	// user in the deployment.
+	ListInstanceAdmins(ctx context.Context) ([]*User, error)
 }
 
 // OrganizationUser is a user together with their membership in one

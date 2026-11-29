@@ -8,6 +8,7 @@ import (
 
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/refresh_token"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/session"
+	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/transaction"
 )
 
 // Ensure SessionRepository implements session.Repository.
@@ -21,6 +22,18 @@ type SessionRepository struct {
 // NewSessionRepository creates a new SessionRepository.
 func NewSessionRepository(db *sql.DB) *SessionRepository {
 	return &SessionRepository{db: db}
+}
+
+// getQuerier returns the transaction from context when one is active, otherwise the
+// pool. This repository is used from inside organisation deletion, which runs in a
+// transaction: writing through the pool while that transaction holds the write lock
+// waits on a lock the caller itself is holding, until the request context expires.
+func (r *SessionRepository) getQuerier(ctx context.Context) Querier {
+	if tx, ok := transaction.TxFromContext(ctx); ok {
+		return tx
+	}
+
+	return r.db
 }
 
 // FindByID retrieves a session by ID.
@@ -68,7 +81,7 @@ func (r *SessionRepository) FindByID(ctx context.Context, id string) (*session.S
 func (r *SessionRepository) FindByUserID(ctx context.Context, userID string) ([]*session.Session, error) {
 	query := `SELECT id, user_id, expires_at, created_at, ip_address, user_agent, organization_id, mfa_verified_at FROM auth_sessions WHERE user_id = ?`
 
-	rows, err := r.db.QueryContext(ctx, query, userID)
+	rows, err := r.getQuerier(ctx).QueryContext(ctx, query, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -281,7 +294,10 @@ func (r *SessionRepository) UpdateOrganizationID(ctx context.Context, sessionID,
 // UpdateUserSessionsOrgID sets the selected org on all active sessions
 // for a user (used when an invite is accepted).
 func (r *SessionRepository) UpdateUserSessionsOrgID(ctx context.Context, userID, organizationID string) error {
-	_, err := r.db.ExecContext(ctx,
+	// Via the querier so this joins the caller's transaction. Writing through the pool
+	// while that transaction holds the write lock deadlocks until the request context
+	// expires — which is exactly what made accepting an invitation take 30s and 500.
+	_, err := r.getQuerier(ctx).ExecContext(ctx,
 		"UPDATE auth_sessions SET organization_id = ? WHERE user_id = ? AND expires_at > ?",
 		nullString(organizationID), userID, time.Now().Unix(),
 	)
@@ -314,7 +330,7 @@ func (r *SessionRepository) SetMFAVerifiedAt(ctx context.Context, sessionID stri
 // AddSessionRevocation adds a session token hash to the revocation list.
 func (r *SessionRepository) AddSessionRevocation(ctx context.Context, tokenHash, reason string) error {
 	query := `INSERT INTO session_revocations (session_id, revoked_at, reason) VALUES (?, ?, ?)`
-	_, err := r.db.ExecContext(ctx, query, tokenHash, time.Now().UnixMilli(), reason)
+	_, err := r.getQuerier(ctx).ExecContext(ctx, query, tokenHash, time.Now().UnixMilli(), reason)
 
 	return err
 }
@@ -412,25 +428,28 @@ func (r *SessionRepository) CleanupSessionRevocations(ctx context.Context, older
 func (r *SessionRepository) RevokeAllUserSessions(ctx context.Context, userID string) error {
 	query := `SELECT id FROM auth_sessions WHERE user_id = ?`
 
-	rows, err := r.db.QueryContext(ctx, query, userID)
+	rows, err := r.getQuerier(ctx).QueryContext(ctx, query, userID)
 	if err != nil {
 		return err
 	}
 
-	defer func() { _ = rows.Close() }()
+	// Collected and CLOSED inside the helper, so the cursor is gone before any write
+	// below. Iterating rows while writing deadlocks when the caller is inside a
+	// transaction: the open cursor holds the read lock and each revocation write waits on
+	// that same connection's write lock until the request context expires. Deleting an
+	// organisation paid 30s for exactly that.
+	sessionIDs, err := drainSessionIDs(rows)
+	if err != nil {
+		return err
+	}
 
-	for rows.Next() {
-		var sessionID string
-		if err := rows.Scan(&sessionID); err != nil {
-			continue
-		}
-
+	for _, sessionID := range sessionIDs {
 		if err := r.AddSessionRevocation(ctx, sessionID, "operator_logout"); err != nil {
 			return err
 		}
 	}
 
-	return rows.Err()
+	return nil
 }
 
 // =============================================================================.
@@ -553,4 +572,27 @@ func (r *RefreshTokenRepository) CleanupExpired(ctx context.Context, olderThan t
 	rows, err := result.RowsAffected()
 
 	return int(rows), err
+}
+
+// drainSessionIDs reads every id from a session-id result set and closes it.
+//
+// The close must happen BEFORE the caller writes, which is why it is not a plain defer in
+// the caller: an open cursor holds the transaction's read lock, and each revocation write
+// then waits on that same connection's write lock until the request context expires.
+// Deleting an organisation paid 30s for exactly that.
+func drainSessionIDs(rows *sql.Rows) ([]string, error) {
+	defer func() { _ = rows.Close() }()
+
+	var ids []string
+
+	for rows.Next() {
+		var sessionID string
+		if err := rows.Scan(&sessionID); err != nil {
+			continue
+		}
+
+		ids = append(ids, sessionID)
+	}
+
+	return ids, rows.Err()
 }

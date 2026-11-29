@@ -21,16 +21,16 @@ import (
 
 // terminalGate mimics requireScope(ActionShell, devices:*) for one user: it
 // runs the scope evaluation and reports the HTTP status the gate would produce.
-func terminalGate(op *user.User, orgID string) int {
+func terminalGate(user *user.User, orgID string) int {
 	w := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(w)
 	c.Request = httptest.NewRequest(http.MethodGet, "/v1/dashboard/device/dev-1/terminal", nil)
 
-	if op == nil {
+	if user == nil {
 		return http.StatusUnauthorized
 	}
 
-	m := op.GetMembership(orgID)
+	m := user.GetMembership(orgID)
 	if m == nil || !m.IsActive() {
 		return http.StatusForbidden
 	}
@@ -58,20 +58,20 @@ func userWithRole(id, orgID string, role organization.OrganizationRole) *user.Us
 func TestTerminalGateOverHTTP(t *testing.T) {
 	cases := []struct {
 		name string
-		op   *user.User
+		user *user.User
 		want int
 	}{
 		{"unauthenticated", nil, http.StatusUnauthorized},
-		{"viewer denied", userWithRole("op-1", "org-1", organization.RoleViewer), http.StatusForbidden},
-		{"operator denied", userWithRole("op-1", "org-1", organization.RoleOperator), http.StatusForbidden},
-		{"admin allowed", userWithRole("op-1", "org-1", organization.RoleAdmin), http.StatusOK},
-		{"super admin allowed", userWithRole("op-1", "org-1", organization.RoleSuperAdmin), http.StatusOK},
-		{"member of another org denied", userWithRole("op-1", "org-2", organization.RoleAdmin), http.StatusForbidden},
+		{"viewer denied", userWithRole("user-1", "org-1", organization.RoleViewer), http.StatusForbidden},
+		{"operator denied", userWithRole("user-1", "org-1", organization.RoleOperator), http.StatusForbidden},
+		{"admin allowed", userWithRole("user-1", "org-1", organization.RoleAdmin), http.StatusOK},
+		{"super admin allowed", userWithRole("user-1", "org-1", organization.RoleSuperAdmin), http.StatusOK},
+		{"member of another org denied", userWithRole("user-1", "org-2", organization.RoleAdmin), http.StatusForbidden},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := terminalGate(tc.op, "org-1"); got != tc.want {
+			if got := terminalGate(tc.user, "org-1"); got != tc.want {
 				t.Fatalf("terminal gate = %d, want %d", got, tc.want)
 			}
 		})
@@ -82,9 +82,9 @@ func TestTerminalGateOverHTTP(t *testing.T) {
 // scope check, so an admin of one org cannot open a shell on another's device.
 func TestTerminalGateDeniesNonMember(t *testing.T) {
 	// A super_admin role, but only in a different org.
-	op := userWithRole("op-1", "org-other", organization.RoleSuperAdmin)
+	user := userWithRole("user-1", "org-other", organization.RoleSuperAdmin)
 
-	if got := terminalGate(op, "org-1"); got != http.StatusForbidden {
+	if got := terminalGate(user, "org-1"); got != http.StatusForbidden {
 		t.Fatalf("cross-org terminal gate = %d, want 403", got)
 	}
 }

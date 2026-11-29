@@ -13,6 +13,13 @@ package vyzorix
         message: string
 }
 
+// MemberActionRequest carries the explanation for a membership change. The reason is
+// shown to the affected member, so a suspension or removal is explainable rather than
+// mysterious.
+#MemberActionRequest: {
+        reason?: string
+}
+
 // MeResult.
 #MeResult: {
         selected_organization?: #OrganizationInfo

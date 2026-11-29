@@ -33,3 +33,6 @@ export * from './Menu';
 export * from './Tabs';
 export * from './Branding';
 export * from './Layout';
+export * from './Chart';
+export * from './SurfaceState';
+export * from './ConnectionBanner';

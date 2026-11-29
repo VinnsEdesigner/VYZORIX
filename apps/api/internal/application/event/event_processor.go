@@ -217,11 +217,12 @@ func (p *Processor) ProcessDeviceConnected(ctx context.Context, deviceID string,
 	// Send notification for device online event.
 	if p.notificationSvc != nil && userID != "" {
 		notifData := notification.EventData{
-			EventType:  notification.EventTypeDeviceOnline,
-			DeviceID:   deviceID,
-			DeviceName: getDeviceName(device),
-			UserID:     userID,
-			Timestamp:  evt.Timestamp,
+			EventType:      notification.EventTypeDeviceOnline,
+			DeviceID:       deviceID,
+			DeviceName:     getDeviceName(device),
+			UserID:         userID,
+			Timestamp:      evt.Timestamp,
+			OrganizationID: deviceOrganizationID(device),
 		}
 		if err := p.notificationSvc.SendNotification(ctx, notifData); err != nil {
 			p.log.Warn("failed to send device online notification", "deviceId", deviceID, "err", err)
@@ -295,11 +296,12 @@ func (p *Processor) ProcessDeviceDisconnected(ctx context.Context, deviceID stri
 	// Send notification for device offline event.
 	if p.notificationSvc != nil && userID != "" {
 		notifData := notification.EventData{
-			EventType:  notification.EventTypeDeviceOffline,
-			DeviceID:   deviceID,
-			DeviceName: getDeviceName(device),
-			UserID:     userID,
-			Timestamp:  evt.Timestamp,
+			EventType:      notification.EventTypeDeviceOffline,
+			DeviceID:       deviceID,
+			DeviceName:     getDeviceName(device),
+			UserID:         userID,
+			Timestamp:      evt.Timestamp,
+			OrganizationID: deviceOrganizationID(device),
 		}
 		if err := p.notificationSvc.SendNotification(ctx, notifData); err != nil {
 			p.log.Warn("failed to send device offline notification", "deviceId", deviceID, "err", err)
@@ -389,14 +391,15 @@ func (p *Processor) ProcessTelemetry(ctx context.Context, deviceID string, telem
 			}
 
 			notifData := notification.EventData{
-				EventType:    notification.EventTypeThresholdBreach,
-				DeviceID:     deviceID,
-				DeviceName:   getDeviceName(device),
-				UserID:       userID,
-				AlertType:    alertType,
-				CurrentValue: currentValue,
-				Threshold:    thresholdValue,
-				Timestamp:    evt.Timestamp,
+				EventType:      notification.EventTypeThresholdBreach,
+				DeviceID:       deviceID,
+				DeviceName:     getDeviceName(device),
+				UserID:         userID,
+				AlertType:      alertType,
+				CurrentValue:   currentValue,
+				Threshold:      thresholdValue,
+				Timestamp:      evt.Timestamp,
+				OrganizationID: deviceOrganizationID(device),
 			}
 			if err := p.notificationSvc.SendNotification(ctx, notifData); err != nil {
 				p.log.Warn("failed to send threshold breach notification", "deviceId", deviceID, "err", err)
@@ -462,13 +465,14 @@ func (p *Processor) ProcessCommandEvent(ctx context.Context, deviceID string, co
 		}
 
 		notifData := notification.EventData{
-			EventType:     notification.EventTypeCommandFailed,
-			DeviceID:      deviceID,
-			DeviceName:    getDeviceName(device),
-			UserID:        userID,
-			CommandName:   commandName,
-			FailureReason: failureReason,
-			Timestamp:     evt.Timestamp,
+			EventType:      notification.EventTypeCommandFailed,
+			DeviceID:       deviceID,
+			DeviceName:     getDeviceName(device),
+			UserID:         userID,
+			CommandName:    commandName,
+			FailureReason:  failureReason,
+			Timestamp:      evt.Timestamp,
+			OrganizationID: deviceOrganizationID(device),
 		}
 		if err := p.notificationSvc.SendNotification(ctx, notifData); err != nil {
 			p.log.Warn("failed to send command failed notification", "deviceId", deviceID, "err", err)
@@ -527,12 +531,13 @@ func (p *Processor) ProcessError(ctx context.Context, deviceID string, errMsg st
 	// Send notification for error events.
 	if p.notificationSvc != nil && userID != "" {
 		notifData := notification.EventData{
-			EventType:    notification.EventTypeError,
-			DeviceID:     deviceID,
-			DeviceName:   getDeviceName(device),
-			UserID:       userID,
-			ErrorMessage: errMsg,
-			Timestamp:    evt.Timestamp,
+			EventType:      notification.EventTypeError,
+			DeviceID:       deviceID,
+			DeviceName:     getDeviceName(device),
+			UserID:         userID,
+			ErrorMessage:   errMsg,
+			Timestamp:      evt.Timestamp,
+			OrganizationID: deviceOrganizationID(device),
 		}
 		if err := p.notificationSvc.SendNotification(ctx, notifData); err != nil {
 			p.log.Warn("failed to send error notification", "deviceId", deviceID, "err", err)
@@ -842,4 +847,15 @@ func generateEventID() string {
 // EventToJSON converts an event to JSON bytes.
 func EventToJSON(evt *event.Event) ([]byte, error) {
 	return json.Marshal(evt)
+}
+
+// deviceOrganizationID returns the organisation a device belongs to, or "" when
+// the device is unknown. The notification severity floor is an organisation
+// policy, so an event with no organisation simply has no floor to apply.
+func deviceOrganizationID(device *device.Device) string {
+	if device == nil {
+		return ""
+	}
+
+	return device.OrganizationID
 }

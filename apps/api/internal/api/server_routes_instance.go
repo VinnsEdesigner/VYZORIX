@@ -39,6 +39,31 @@ func (s *Server) setupInstanceRoutes(r *gin.RouterGroup) {
 			instance.DELETE("/users/:id",
 				s.requireInstanceScope(permission.ActionAdminUsers),
 				s.authHandlers.Admin.DeleteUser)
+			// Deployment-wide authority is the same action as disable/delete: it reaches every
+			// organisation the person belongs to. Guarded by admin.users on the instance store.
+			// The handler refuses self-changes and the service refuses to remove the last admin,
+			// so this cannot be used to lock a deployment out.
+			instance.PUT("/users/:id/instance-role",
+				s.requireInstanceScope(permission.ActionAdminUsers),
+				s.authHandlers.Admin.SetInstanceRole)
+			// Look up ONE account by email AND display name, for the promote/demote flow.
+			// There is deliberately no deployment-wide listing: the roster of accounts is
+			// personal data, and an administrator acting on a person does not need to read
+			// everyone. The org-scoped /v1/auth/admin/users is cookie-only and joins on one
+			// organisation's memberships, which is a different question.
+			instance.GET("/users/lookup",
+				s.requireInstanceScope(permission.ActionAdminUsers),
+				s.authHandlers.Admin.LookupInstanceUser)
+			// Administrators only — never the deployment's full roster. Seeing who holds
+			// authority is needed to avoid locking yourself out; seeing every account is
+			// personal data an administrator has no need for.
+			instance.GET("/admins",
+				s.requireInstanceScope(permission.ActionAdminUsers),
+				s.authHandlers.Admin.ListInstanceAdmins)
+			// Grant, optionally time-boxed (ttl_minutes) for just-in-time elevation.
+			instance.POST("/admins",
+				s.requireInstanceScope(permission.ActionAdminUsers),
+				s.authHandlers.Admin.GrantInstanceRole)
 		}
 	}
 }

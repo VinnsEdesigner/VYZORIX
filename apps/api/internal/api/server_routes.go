@@ -12,7 +12,6 @@ import (
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/middleware"
 	apperrors "github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/errors"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/permission"
-	infraConfig "github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/config"
 
 	"github.com/gin-gonic/gin"
 )
@@ -109,13 +108,6 @@ func (s *Server) setupGlobalMiddleware() {
 
 	// Apply API key authentication to all routes except /health and /healthz.
 	// Public paths handled internally by TenantAPIKeyAuth.
-
-	ssrConfig := infraConfig.LoadSSRConfig()
-	if ssrConfig.EnableSSR {
-		s.engine.Use(s.mwFactory.SSRProxy(ssrConfig))
-	} else {
-		s.log.Warn("SSR disabled - serving static HTML files only")
-	}
 }
 
 func (s *Server) setupStaticRoutes() {
@@ -312,6 +304,10 @@ func (s *Server) setupAuthenticatedRoutes() {
 	// provisioning.write. The group is registered only when the handler is
 	// wired, so an unwired deployment simply has no provisioning surface.
 	s.setupProvisioningRoutes(tenantGroup)
+
+	// Global activity log: personal scope needs no organisation; organization scope
+	// needs audit.read in the caller's org.
+	s.setupLogsRoutes(tenantGroup)
 
 	// Instance routes: Session required, deployment-scoped (InstanceRole).
 	s.setupInstanceRoutes(tenantGroup)
@@ -1011,6 +1007,12 @@ func (s *Server) setupOrganizationRoutes(r *gin.RouterGroup) {
 		orgScoped.GET("/:id", s.requireScope(permission.ActionSettingsRead, permission.WildcardScope(permission.ScopeOrg)), s.organizationHandler.Get)
 		orgScoped.PATCH("/:id", s.requireScope(permission.ActionSettingsWrite, permission.WildcardScope(permission.ScopeOrg)), s.organizationHandler.Update)
 		orgScoped.DELETE("/:id", s.requireScope(permission.ActionSettingsWrite, permission.WildcardScope(permission.ScopeOrg)), s.organizationHandler.Delete)
+		// Pause and resume. Both are settings.write to reach the handler; the handler
+		// enforces super_admin, which is the authority that matches deleting the
+		// organisation. They are also the only org-scoped writes a paused
+		// organisation still accepts (see the pause gate in the membership middleware).
+		orgScoped.POST("/:id/pause", s.requireScope(permission.ActionSettingsWrite, permission.WildcardScope(permission.ScopeOrg)), s.organizationHandler.Pause)
+		orgScoped.POST("/:id/resume", s.requireScope(permission.ActionSettingsWrite, permission.WildcardScope(permission.ScopeOrg)), s.organizationHandler.Resume)
 
 		// Member routes: member management (suspend/reinstate/remove/role) requires members:write.
 		orgScoped.GET("/:id/members", s.requireScope(permission.ActionMembersRead, permission.WildcardScope(permission.ScopeOrg)), s.memberHandler.List)
@@ -1028,8 +1030,16 @@ func (s *Server) setupOrganizationRoutes(r *gin.RouterGroup) {
 			orgScoped.GET("/:id/settings", s.requireScope(permission.ActionSettingsRead, permission.WildcardScope(permission.ScopeOrg)), s.organizationSettingsHandler.GetSettings)
 			// The inheritable preference defaults, readable by any member (settings.read is
 			// granted to viewer and up) so a non-admin can inherit them. The full settings
-			// above stay admin-only.
+			// above stay admin-only. The write reaches every member, so it is settings.write.
 			orgScoped.GET("/:id/preferences", s.requireScope(permission.ActionSettingsRead, permission.WildcardScope(permission.ScopeOrg)), s.organizationSettingsHandler.GetPreferences)
+			orgScoped.PATCH("/:id/preferences", s.requireScope(permission.ActionSettingsWrite, permission.WildcardScope(permission.ScopeOrg)), s.organizationSettingsHandler.UpdatePreferences)
+			// Organisation policy: binding settings no member can inherit or override.
+			// Read is settings.read so a member can see the rules that apply to them;
+			// write is settings.write because it reaches every member.
+			if s.organizationPolicyHandler != nil {
+				orgScoped.GET("/:id/policy", s.requireScope(permission.ActionSettingsRead, permission.WildcardScope(permission.ScopeOrg)), s.organizationPolicyHandler.GetPolicy)
+				orgScoped.PATCH("/:id/policy", s.requireScope(permission.ActionSettingsWrite, permission.WildcardScope(permission.ScopeOrg)), s.organizationPolicyHandler.UpdatePolicy)
+			}
 			orgScoped.PATCH("/:id/settings", s.requireScope(permission.ActionSettingsWrite, permission.WildcardScope(permission.ScopeOrg)), s.organizationSettingsHandler.UpdateSettings)
 			orgScoped.GET("/:id/settings/thresholds", s.requireScope(permission.ActionSettingsRead, permission.WildcardScope(permission.ScopeOrg)), s.organizationSettingsHandler.GetThresholds)
 			orgScoped.PATCH("/:id/settings/thresholds", s.requireScope(permission.ActionSettingsWrite, permission.WildcardScope(permission.ScopeOrg)), s.organizationSettingsHandler.UpdateThresholds)

@@ -34,13 +34,13 @@ func pprofTestServer(t *testing.T, enablePprof bool) *gin.Engine {
 		// Inject a super-admin user + org context, then the real guard.
 		admin.Use(func(c *gin.Context) {
 			orgID := c.GetHeader("X-Organization-ID")
-			op := &user.User{
+			user := &user.User{
 				ID: "op-1",
 				Memberships: []*organization.OrganizationMember{
 					organization.NewMember("m-1", orgID, "op-1", organization.RoleSuperAdmin),
 				},
 			}
-			c.Set(middleware.ContextKeyUser, op)
+			c.Set(middleware.ContextKeyUser, user)
 			c.Set(middleware.ContextKeyOrganizationID, orgID)
 			c.Next()
 		})

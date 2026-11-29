@@ -16,6 +16,12 @@ export interface ConfirmModalProps {
 
   destructive?: boolean;
   isConfirming?: boolean;
+  /**
+   * confirmDisabled blocks the confirm action without hiding it. A destructive
+   * confirmation that requires the caller to type a name uses this: the button stays
+   * visible, so the requirement is discoverable, and stays inert until it is met.
+   */
+  confirmDisabled?: boolean;
 }
 
 const getStyles = (theme: VyzorixTheme) => ({
@@ -32,6 +38,7 @@ export function ConfirmModal({
   isOpen,
   destructive,
   isConfirming,
+  confirmDisabled,
 }: ConfirmModalProps) {
   const styles = useStyles2(getStyles);
 
@@ -43,7 +50,12 @@ export function ConfirmModal({
         <Button variant="secondary" fill="text" onClick={onDismiss}>
           {dismissText}
         </Button>
-        <Button variant={destructive ? 'destructive' : 'primary'} onClick={onConfirm} disabled={isConfirming}>
+        <Button
+          variant={destructive ? 'destructive' : 'primary'}
+          onClick={onConfirm}
+          disabled={isConfirming || confirmDisabled}
+          loading={isConfirming}
+        >
           {confirmText}
         </Button>
       </div>

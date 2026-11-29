@@ -15,14 +15,14 @@ import (
 
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/permission"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/transaction"
-	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/user"
+	userdomain "github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/user"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/security/password"
 )
 
-// Ensure UserRepository implements user.Repository.
-var _ user.Repository = (*UserRepository)(nil)
+// Ensure UserRepository implements userdomain.Repository.
+var _ userdomain.Repository = (*UserRepository)(nil)
 
-// UserRepository implements user.Repository using SQLite.
+// UserRepository implements userdomain.Repository using SQLite.
 type UserRepository struct {
 	db     *sql.DB
 	cipher *secretCipher
@@ -84,14 +84,14 @@ func (r *UserRepository) exec(ctx context.Context, query string, args ...interfa
 }
 
 // FindByID retrieves a user by ID.
-func (r *UserRepository) FindByID(ctx context.Context, id string) (*user.User, error) {
+func (r *UserRepository) FindByID(ctx context.Context, id string) (*userdomain.User, error) {
 	query := `
 		SELECT id, email, name, avatar_url, password_hash, google_id, github_id, 
 		       mfa_secret, mfa_secret_mac, mfa_enabled, mfa_enabled_at, backup_codes, email_verified, created_at, updated_at, fcm_token,
 		       last_organization_id, instance_role, disabled_at
 		FROM users WHERE id = ?`
 
-	var op user.User
+	var user userdomain.User
 
 	var googleID, githubID, mfaSecret, mfaSecretMAC, mfaBackupCodes, fcmToken, lastOrgID sql.NullString
 	var instanceRole sql.NullString
@@ -100,57 +100,57 @@ func (r *UserRepository) FindByID(ctx context.Context, id string) (*user.User, e
 	var createdAt, updatedAt interface{} // Handle both TEXT and INTEGER.
 
 	err := r.queryRow(ctx, query, id).Scan(
-		&op.ID, &op.Email, &op.Name, &op.AvatarURL, &op.PasswordHash,
-		&googleID, &githubID, &mfaSecret, &mfaSecretMAC, &op.MFAEnabled, &mfaEnabledAt,
-		&mfaBackupCodes, &op.EmailVerified, &createdAt, &updatedAt, &fcmToken, &lastOrgID, &instanceRole, &disabledAt,
+		&user.ID, &user.Email, &user.Name, &user.AvatarURL, &user.PasswordHash,
+		&googleID, &githubID, &mfaSecret, &mfaSecretMAC, &user.MFAEnabled, &mfaEnabledAt,
+		&mfaBackupCodes, &user.EmailVerified, &createdAt, &updatedAt, &fcmToken, &lastOrgID, &instanceRole, &disabledAt,
 	)
 
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, user.ErrNotFound
+		return nil, userdomain.ErrNotFound
 	}
 
 	if err != nil {
 		return nil, err
 	}
 
-	op.GoogleID = googleID.String
-	op.GitHubID = githubID.String
-	op.MFASecret = mfaSecret.String
-	op.MFASecretMAC = mfaSecretMAC.String
-	op.FCMToken = fcmToken.String
-	op.LastOrganizationID = lastOrgID.String
-	op.InstanceRole = permission.ParseInstanceRole(instanceRole.String)
-	op.Disabled = disabledAt.Valid
+	user.GoogleID = googleID.String
+	user.GitHubID = githubID.String
+	user.MFASecret = mfaSecret.String
+	user.MFASecretMAC = mfaSecretMAC.String
+	user.FCMToken = fcmToken.String
+	user.LastOrganizationID = lastOrgID.String
+	user.InstanceRole = permission.ParseInstanceRole(instanceRole.String)
+	user.Disabled = disabledAt.Valid
 
 	// Parse timestamps - handle both TEXT and INTEGER formats.
-	op.CreatedAt = parseTimestamp(createdAt)
-	op.UpdatedAt = parseTimestamp(updatedAt)
+	user.CreatedAt = parseTimestamp(createdAt)
+	user.UpdatedAt = parseTimestamp(updatedAt)
 	if mfaEnabledAt.Valid {
 		t := time.UnixMilli(mfaEnabledAt.Int64)
-		op.MFAEnabledAt = &t
+		user.MFAEnabledAt = &t
 	}
 
 	// Parse backup codes from JSON.
 	if mfaBackupCodes.Valid && mfaBackupCodes.String != "" {
-		if err := json.Unmarshal([]byte(mfaBackupCodes.String), &op.BackupCodes); err != nil {
-			op.BackupCodes = []string{}
+		if err := json.Unmarshal([]byte(mfaBackupCodes.String), &user.BackupCodes); err != nil {
+			user.BackupCodes = []string{}
 		}
 	} else {
-		op.BackupCodes = []string{}
+		user.BackupCodes = []string{}
 	}
 
-	return &op, nil
+	return &user, nil
 }
 
 // FindByEmail retrieves a user by email.
-func (r *UserRepository) FindByEmail(ctx context.Context, email string) (*user.User, error) {
+func (r *UserRepository) FindByEmail(ctx context.Context, email string) (*userdomain.User, error) {
 	query := `
 		SELECT id, email, name, avatar_url, password_hash, google_id, github_id, 
 		       mfa_secret, mfa_secret_mac, mfa_enabled, mfa_enabled_at, email_verified, created_at, updated_at, fcm_token,
 		       last_organization_id, instance_role, disabled_at
 		FROM users WHERE email = ?`
 
-	var op user.User
+	var user userdomain.User
 
 	var googleID, githubID, mfaSecret, mfaSecretMAC, fcmToken, lastOrgID sql.NullString
 	var instanceRole sql.NullString
@@ -159,37 +159,37 @@ func (r *UserRepository) FindByEmail(ctx context.Context, email string) (*user.U
 	var createdAt, updatedAt interface{} // Handle both TEXT and INTEGER.
 
 	err := r.queryRow(ctx, query, strings.ToLower(email)).Scan(
-		&op.ID, &op.Email, &op.Name, &op.AvatarURL, &op.PasswordHash,
-		&googleID, &githubID, &mfaSecret, &mfaSecretMAC, &op.MFAEnabled, &mfaEnabledAt,
-		&op.EmailVerified, &createdAt, &updatedAt, &fcmToken, &lastOrgID, &instanceRole, &disabledAt,
+		&user.ID, &user.Email, &user.Name, &user.AvatarURL, &user.PasswordHash,
+		&googleID, &githubID, &mfaSecret, &mfaSecretMAC, &user.MFAEnabled, &mfaEnabledAt,
+		&user.EmailVerified, &createdAt, &updatedAt, &fcmToken, &lastOrgID, &instanceRole, &disabledAt,
 	)
 
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, user.ErrNotFound
+		return nil, userdomain.ErrNotFound
 	}
 
 	if err != nil {
 		return nil, err
 	}
 
-	op.GoogleID = googleID.String
-	op.GitHubID = githubID.String
-	op.MFASecret = mfaSecret.String
-	op.MFASecretMAC = mfaSecretMAC.String
-	op.FCMToken = fcmToken.String
-	op.LastOrganizationID = lastOrgID.String
-	op.InstanceRole = permission.ParseInstanceRole(instanceRole.String)
-	op.Disabled = disabledAt.Valid
+	user.GoogleID = googleID.String
+	user.GitHubID = githubID.String
+	user.MFASecret = mfaSecret.String
+	user.MFASecretMAC = mfaSecretMAC.String
+	user.FCMToken = fcmToken.String
+	user.LastOrganizationID = lastOrgID.String
+	user.InstanceRole = permission.ParseInstanceRole(instanceRole.String)
+	user.Disabled = disabledAt.Valid
 
 	// Parse timestamps - handle both TEXT (ISO8601) and INTEGER (Unix ms).
-	op.CreatedAt = parseTimestamp(createdAt)
-	op.UpdatedAt = parseTimestamp(updatedAt)
+	user.CreatedAt = parseTimestamp(createdAt)
+	user.UpdatedAt = parseTimestamp(updatedAt)
 	if mfaEnabledAt.Valid {
 		t := time.UnixMilli(mfaEnabledAt.Int64)
-		op.MFAEnabledAt = &t
+		user.MFAEnabledAt = &t
 	}
 
-	return &op, nil
+	return &user, nil
 }
 
 // parseTimestamp handles both TEXT (ISO8601) and INTEGER (Unix milliseconds) timestamp formats.
@@ -249,14 +249,14 @@ func parseTimestamp(value interface{}) time.Time {
 }
 
 // FindByGoogleID retrieves a user by Google ID.
-func (r *UserRepository) FindByGoogleID(ctx context.Context, googleID string) (*user.User, error) {
+func (r *UserRepository) FindByGoogleID(ctx context.Context, googleID string) (*userdomain.User, error) {
 	query := `
 		SELECT id, email, name, avatar_url, password_hash, google_id, github_id, 
 		       mfa_secret, mfa_secret_mac, mfa_enabled, mfa_enabled_at, backup_codes, email_verified, created_at, updated_at, fcm_token,
 		       last_organization_id, instance_role, disabled_at
 		FROM users WHERE google_id = ?`
 
-	var op user.User
+	var user userdomain.User
 
 	var googleIDVal, githubID, mfaSecret, mfaSecretMAC, mfaBackupCodes, fcmToken, lastOrgID sql.NullString
 	var instanceRole sql.NullString
@@ -265,52 +265,52 @@ func (r *UserRepository) FindByGoogleID(ctx context.Context, googleID string) (*
 	var createdAt, updatedAt interface{} // Handle both TEXT and INTEGER.
 
 	err := r.queryRow(ctx, query, googleID).Scan(
-		&op.ID, &op.Email, &op.Name, &op.AvatarURL, &op.PasswordHash,
-		&googleIDVal, &githubID, &mfaSecret, &mfaSecretMAC, &op.MFAEnabled, &mfaEnabledAt,
-		&mfaBackupCodes, &op.EmailVerified, &createdAt, &updatedAt, &fcmToken, &lastOrgID, &instanceRole, &disabledAt,
+		&user.ID, &user.Email, &user.Name, &user.AvatarURL, &user.PasswordHash,
+		&googleIDVal, &githubID, &mfaSecret, &mfaSecretMAC, &user.MFAEnabled, &mfaEnabledAt,
+		&mfaBackupCodes, &user.EmailVerified, &createdAt, &updatedAt, &fcmToken, &lastOrgID, &instanceRole, &disabledAt,
 	)
 
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, user.ErrNotFound
+		return nil, userdomain.ErrNotFound
 	}
 
 	if err != nil {
 		return nil, err
 	}
 
-	op.GoogleID = googleIDVal.String
-	op.GitHubID = githubID.String
-	op.MFASecret = mfaSecret.String
-	op.MFASecretMAC = mfaSecretMAC.String
-	op.FCMToken = fcmToken.String
-	op.LastOrganizationID = lastOrgID.String
-	op.InstanceRole = permission.ParseInstanceRole(instanceRole.String)
-	op.Disabled = disabledAt.Valid
+	user.GoogleID = googleIDVal.String
+	user.GitHubID = githubID.String
+	user.MFASecret = mfaSecret.String
+	user.MFASecretMAC = mfaSecretMAC.String
+	user.FCMToken = fcmToken.String
+	user.LastOrganizationID = lastOrgID.String
+	user.InstanceRole = permission.ParseInstanceRole(instanceRole.String)
+	user.Disabled = disabledAt.Valid
 
 	// Parse timestamps - handle both TEXT and INTEGER formats.
-	op.CreatedAt = parseTimestamp(createdAt)
-	op.UpdatedAt = parseTimestamp(updatedAt)
+	user.CreatedAt = parseTimestamp(createdAt)
+	user.UpdatedAt = parseTimestamp(updatedAt)
 	if mfaEnabledAt.Valid {
 		t := time.UnixMilli(mfaEnabledAt.Int64)
-		op.MFAEnabledAt = &t
+		user.MFAEnabledAt = &t
 	}
 
 	if mfaBackupCodes.Valid && mfaBackupCodes.String != "" {
-		_ = json.Unmarshal([]byte(mfaBackupCodes.String), &op.BackupCodes)
+		_ = json.Unmarshal([]byte(mfaBackupCodes.String), &user.BackupCodes)
 	}
 
-	return &op, nil
+	return &user, nil
 }
 
 // FindByGitHubID retrieves a user by GitHub ID.
-func (r *UserRepository) FindByGitHubID(ctx context.Context, githubID string) (*user.User, error) {
+func (r *UserRepository) FindByGitHubID(ctx context.Context, githubID string) (*userdomain.User, error) {
 	query := `
 		SELECT id, email, name, avatar_url, password_hash, google_id, github_id, 
 		       mfa_secret, mfa_secret_mac, mfa_enabled, mfa_enabled_at, backup_codes, email_verified, created_at, updated_at, fcm_token,
 		       last_organization_id, instance_role, disabled_at
 		FROM users WHERE github_id = ?`
 
-	var op user.User
+	var user userdomain.User
 
 	var googleID, githubIDVal, mfaSecret, mfaSecretMAC, mfaBackupCodes, fcmToken, lastOrgID sql.NullString
 	var instanceRole sql.NullString
@@ -319,45 +319,45 @@ func (r *UserRepository) FindByGitHubID(ctx context.Context, githubID string) (*
 	var createdAt, updatedAt interface{} // Handle both TEXT and INTEGER.
 
 	err := r.queryRow(ctx, query, githubID).Scan(
-		&op.ID, &op.Email, &op.Name, &op.AvatarURL, &op.PasswordHash,
-		&googleID, &githubIDVal, &mfaSecret, &mfaSecretMAC, &op.MFAEnabled, &mfaEnabledAt,
-		&mfaBackupCodes, &op.EmailVerified, &createdAt, &updatedAt, &fcmToken, &lastOrgID, &instanceRole, &disabledAt,
+		&user.ID, &user.Email, &user.Name, &user.AvatarURL, &user.PasswordHash,
+		&googleID, &githubIDVal, &mfaSecret, &mfaSecretMAC, &user.MFAEnabled, &mfaEnabledAt,
+		&mfaBackupCodes, &user.EmailVerified, &createdAt, &updatedAt, &fcmToken, &lastOrgID, &instanceRole, &disabledAt,
 	)
 
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, user.ErrNotFound
+		return nil, userdomain.ErrNotFound
 	}
 
 	if err != nil {
 		return nil, err
 	}
 
-	op.GoogleID = googleID.String
-	op.GitHubID = githubIDVal.String
-	op.MFASecret = mfaSecret.String
-	op.MFASecretMAC = mfaSecretMAC.String
-	op.FCMToken = fcmToken.String
-	op.LastOrganizationID = lastOrgID.String
-	op.InstanceRole = permission.ParseInstanceRole(instanceRole.String)
-	op.Disabled = disabledAt.Valid
+	user.GoogleID = googleID.String
+	user.GitHubID = githubIDVal.String
+	user.MFASecret = mfaSecret.String
+	user.MFASecretMAC = mfaSecretMAC.String
+	user.FCMToken = fcmToken.String
+	user.LastOrganizationID = lastOrgID.String
+	user.InstanceRole = permission.ParseInstanceRole(instanceRole.String)
+	user.Disabled = disabledAt.Valid
 
 	// Parse timestamps - handle both TEXT and INTEGER formats.
-	op.CreatedAt = parseTimestamp(createdAt)
-	op.UpdatedAt = parseTimestamp(updatedAt)
+	user.CreatedAt = parseTimestamp(createdAt)
+	user.UpdatedAt = parseTimestamp(updatedAt)
 	if mfaEnabledAt.Valid {
 		t := time.UnixMilli(mfaEnabledAt.Int64)
-		op.MFAEnabledAt = &t
+		user.MFAEnabledAt = &t
 	}
 
 	if mfaBackupCodes.Valid && mfaBackupCodes.String != "" {
-		_ = json.Unmarshal([]byte(mfaBackupCodes.String), &op.BackupCodes)
+		_ = json.Unmarshal([]byte(mfaBackupCodes.String), &user.BackupCodes)
 	}
 
-	return &op, nil
+	return &user, nil
 }
 
 // Create creates a new user.
-func (r *UserRepository) Create(ctx context.Context, op *user.User) error {
+func (r *UserRepository) Create(ctx context.Context, user *userdomain.User) error {
 	query := `
 		INSERT INTO users (id, email, name, avatar_url, password_hash, google_id, github_id, 
 		                       mfa_secret, mfa_secret_mac, mfa_enabled, email_verified, created_at, updated_at, fcm_token,
@@ -365,20 +365,20 @@ func (r *UserRepository) Create(ctx context.Context, op *user.User) error {
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
 	_, err := r.exec(ctx, query,
-		op.ID, strings.ToLower(op.Email), op.Name, op.AvatarURL, op.PasswordHash,
-		nullString(op.GoogleID), nullString(op.GitHubID), nullString(op.MFASecret), nullString(op.MFASecretMAC),
-		op.MFAEnabled, op.EmailVerified, op.CreatedAt.UnixMilli(), op.UpdatedAt.UnixMilli(), nullString(op.FCMToken), nullString(op.LastOrganizationID), instanceRoleOrDefault(op.InstanceRole),
+		user.ID, strings.ToLower(user.Email), user.Name, user.AvatarURL, user.PasswordHash,
+		nullString(user.GoogleID), nullString(user.GitHubID), nullString(user.MFASecret), nullString(user.MFASecretMAC),
+		user.MFAEnabled, user.EmailVerified, user.CreatedAt.UnixMilli(), user.UpdatedAt.UnixMilli(), nullString(user.FCMToken), nullString(user.LastOrganizationID), instanceRoleOrDefault(user.InstanceRole),
 	)
 	// Handle race condition: if UNIQUE constraint fails, return ErrUserExists.
 	if err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed") {
-		return user.ErrEmailExists
+		return userdomain.ErrEmailExists
 	}
 
 	return err
 }
 
 // Update updates an existing user.
-func (r *UserRepository) Update(ctx context.Context, op *user.User) error {
+func (r *UserRepository) Update(ctx context.Context, user *userdomain.User) error {
 	query := `
 		UPDATE users 
 		SET email = ?, name = ?, avatar_url = ?, password_hash = ?, google_id = ?, github_id = ?,
@@ -387,9 +387,9 @@ func (r *UserRepository) Update(ctx context.Context, op *user.User) error {
 		WHERE id = ?`
 
 	result, err := r.exec(ctx, query,
-		strings.ToLower(op.Email), op.Name, op.AvatarURL, op.PasswordHash,
-		nullString(op.GoogleID), nullString(op.GitHubID), nullString(op.MFASecret), nullString(op.MFASecretMAC),
-		op.MFAEnabled, op.EmailVerified, nullString(op.FCMToken), nullString(op.LastOrganizationID), time.Now().UnixMilli(), op.ID,
+		strings.ToLower(user.Email), user.Name, user.AvatarURL, user.PasswordHash,
+		nullString(user.GoogleID), nullString(user.GitHubID), nullString(user.MFASecret), nullString(user.MFASecretMAC),
+		user.MFAEnabled, user.EmailVerified, nullString(user.FCMToken), nullString(user.LastOrganizationID), time.Now().UnixMilli(), user.ID,
 	)
 	if err != nil {
 		return err
@@ -401,7 +401,7 @@ func (r *UserRepository) Update(ctx context.Context, op *user.User) error {
 	}
 
 	if rows == 0 {
-		return user.ErrNotFound
+		return userdomain.ErrNotFound
 	}
 
 	return nil
@@ -420,7 +420,7 @@ func (r *UserRepository) Delete(ctx context.Context, id string) error {
 	}
 
 	if rows == 0 {
-		return user.ErrNotFound
+		return userdomain.ErrNotFound
 	}
 
 	return nil
@@ -444,7 +444,7 @@ var userSortColumns = map[string]string{
 }
 
 // List returns a paginated list of users, newest first.
-func (r *UserRepository) List(ctx context.Context, limit, offset int) ([]*user.User, int, error) {
+func (r *UserRepository) List(ctx context.Context, limit, offset int) ([]*userdomain.User, int, error) {
 	return r.ListFiltered(ctx, limit, offset, "", "created_at", true)
 }
 
@@ -452,7 +452,7 @@ func (r *UserRepository) List(ctx context.Context, limit, offset int) ([]*user.U
 // case-insensitive search over email and name, ordered by a whitelisted column.
 // An unknown sort column falls back to created_at rather than erroring, so a
 // stale client cannot break the list.
-func (r *UserRepository) ListFiltered(ctx context.Context, limit, offset int, search, sort string, desc bool) ([]*user.User, int, error) {
+func (r *UserRepository) ListFiltered(ctx context.Context, limit, offset int, search, sort string, desc bool) ([]*userdomain.User, int, error) {
 	col, ok := userSortColumns[sort]
 	if !ok {
 		col = "created_at"
@@ -483,9 +483,9 @@ func (r *UserRepository) ListFiltered(ctx context.Context, limit, offset int, se
 	}
 	defer func() { _ = rows.Close() }()
 
-	var users []*user.User
+	var users []*userdomain.User
 	for rows.Next() {
-		var op user.User
+		var user userdomain.User
 		var googleID, githubID, mfaSecret, mfaSecretMAC, lastOrgID sql.NullString
 		var instanceRole sql.NullString
 		var disabledAt sql.NullInt64
@@ -493,29 +493,29 @@ func (r *UserRepository) ListFiltered(ctx context.Context, limit, offset int, se
 		var createdAt, updatedAt interface{} // Handle both TEXT and INTEGER.
 
 		if err := rows.Scan(
-			&op.ID, &op.Email, &op.Name, &op.AvatarURL, &op.PasswordHash,
-			&googleID, &githubID, &mfaSecret, &mfaSecretMAC, &op.MFAEnabled, &mfaEnabledAt,
-			&op.EmailVerified, &createdAt, &updatedAt, &lastOrgID, &instanceRole, &disabledAt,
+			&user.ID, &user.Email, &user.Name, &user.AvatarURL, &user.PasswordHash,
+			&googleID, &githubID, &mfaSecret, &mfaSecretMAC, &user.MFAEnabled, &mfaEnabledAt,
+			&user.EmailVerified, &createdAt, &updatedAt, &lastOrgID, &instanceRole, &disabledAt,
 		); err != nil {
 			return nil, 0, err
 		}
 
-		op.GoogleID = googleID.String
-		op.GitHubID = githubID.String
-		op.MFASecret = mfaSecret.String
-		op.MFASecretMAC = mfaSecretMAC.String
-		op.LastOrganizationID = lastOrgID.String
-		op.InstanceRole = permission.ParseInstanceRole(instanceRole.String)
-		op.Disabled = disabledAt.Valid
+		user.GoogleID = googleID.String
+		user.GitHubID = githubID.String
+		user.MFASecret = mfaSecret.String
+		user.MFASecretMAC = mfaSecretMAC.String
+		user.LastOrganizationID = lastOrgID.String
+		user.InstanceRole = permission.ParseInstanceRole(instanceRole.String)
+		user.Disabled = disabledAt.Valid
 
-		op.CreatedAt = parseTimestamp(createdAt)
-		op.UpdatedAt = parseTimestamp(updatedAt)
+		user.CreatedAt = parseTimestamp(createdAt)
+		user.UpdatedAt = parseTimestamp(updatedAt)
 		if mfaEnabledAt.Valid {
 			t := time.UnixMilli(mfaEnabledAt.Int64)
-			op.MFAEnabledAt = &t
+			user.MFAEnabledAt = &t
 		}
 
-		users = append(users, &op)
+		users = append(users, &user)
 	}
 
 	var total int
@@ -533,7 +533,7 @@ func (r *UserRepository) ListFiltered(ctx context.Context, limit, offset int, se
 //
 // The role and status reported are the membership's, not the account's: a
 // person's role is per-organisation, so "admin" means admin of this org.
-func (r *UserRepository) ListByOrganization(ctx context.Context, orgID string, limit, offset int, search, sort string, desc bool, status string) ([]*user.OrganizationUser, int, error) {
+func (r *UserRepository) ListByOrganization(ctx context.Context, orgID string, limit, offset int, search, sort string, desc bool, status string) ([]*userdomain.OrganizationUser, int, error) {
 	col, ok := userSortColumns[sort]
 	if !ok {
 		col = "u.created_at"
@@ -576,9 +576,9 @@ func (r *UserRepository) ListByOrganization(ctx context.Context, orgID string, l
 	}
 	defer func() { _ = rows.Close() }()
 
-	var users []*user.OrganizationUser
+	var users []*userdomain.OrganizationUser
 	for rows.Next() {
-		var ou user.OrganizationUser
+		var ou userdomain.OrganizationUser
 		var disabledAt, lastLoginAt, joinedAtMs sql.NullInt64
 		var createdAt, updatedAt interface{}
 
@@ -618,7 +618,7 @@ func (r *UserRepository) ListByOrganization(ctx context.Context, orgID string, l
 }
 
 // SetDisabled stamps or clears the account-disable timestamp. A nil time
-// re-enables the account. Returns user.ErrNotFound when no row matched.
+// re-enables the account. Returns userdomain.ErrNotFound when no row matched.
 func (r *UserRepository) SetDisabled(ctx context.Context, id string, disabledAt *time.Time) error {
 	var value interface{}
 	if disabledAt != nil {
@@ -635,7 +635,7 @@ func (r *UserRepository) SetDisabled(ctx context.Context, id string, disabledAt 
 		return err
 	}
 	if n == 0 {
-		return user.ErrNotFound
+		return userdomain.ErrNotFound
 	}
 	return nil
 }
@@ -656,7 +656,7 @@ func (r *UserRepository) UpdatePassword(ctx context.Context, id, passwordHash st
 	}
 
 	if rows == 0 {
-		return user.ErrNotFound
+		return userdomain.ErrNotFound
 	}
 
 	return nil
@@ -700,7 +700,7 @@ func (r *UserRepository) UpdateMFA(ctx context.Context, id, secret, secretMAC st
 	}
 
 	if rows == 0 {
-		return user.ErrNotFound
+		return userdomain.ErrNotFound
 	}
 
 	return nil
@@ -733,7 +733,7 @@ func (r *UserRepository) UpdateUserMFA(ctx context.Context, userID, mfaSecret, m
 	}
 
 	if rows == 0 {
-		return user.ErrNotFound
+		return userdomain.ErrNotFound
 	}
 
 	return nil
@@ -755,7 +755,7 @@ func (r *UserRepository) VerifyEmail(ctx context.Context, id string) error {
 	}
 
 	if rows == 0 {
-		return user.ErrNotFound
+		return userdomain.ErrNotFound
 	}
 
 	return nil
@@ -777,7 +777,7 @@ func (r *UserRepository) UpdateEmailVerified(ctx context.Context, id string, ver
 	}
 
 	if rows == 0 {
-		return user.ErrNotFound
+		return userdomain.ErrNotFound
 	}
 
 	return nil
@@ -799,7 +799,7 @@ func (r *UserRepository) UpdateGoogleID(ctx context.Context, id, googleID string
 	}
 
 	if rows == 0 {
-		return user.ErrNotFound
+		return userdomain.ErrNotFound
 	}
 
 	return nil
@@ -821,7 +821,7 @@ func (r *UserRepository) UpdateGitHubID(ctx context.Context, id, githubID string
 	}
 
 	if rows == 0 {
-		return user.ErrNotFound
+		return userdomain.ErrNotFound
 	}
 
 	return nil
@@ -843,7 +843,7 @@ func (r *UserRepository) UpdateName(ctx context.Context, id, name string) error 
 	}
 
 	if rows == 0 {
-		return user.ErrNotFound
+		return userdomain.ErrNotFound
 	}
 	return nil
 }
@@ -865,7 +865,7 @@ func (r *UserRepository) UpdateAvatarURL(ctx context.Context, id, avatarURL stri
 	}
 
 	if rows == 0 {
-		return user.ErrNotFound
+		return userdomain.ErrNotFound
 	}
 
 	return nil
@@ -887,7 +887,7 @@ func (r *UserRepository) RecordLogin(ctx context.Context, id string, at time.Tim
 	}
 
 	if rows == 0 {
-		return user.ErrNotFound
+		return userdomain.ErrNotFound
 	}
 
 	return nil
@@ -899,7 +899,7 @@ func (r *UserRepository) LastLoginAt(ctx context.Context, id string) (time.Time,
 	var ms sql.NullInt64
 	if err := r.queryRow(ctx, "SELECT last_login_at FROM users WHERE id = ?", id).Scan(&ms); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return time.Time{}, false, user.ErrNotFound
+			return time.Time{}, false, userdomain.ErrNotFound
 		}
 		return time.Time{}, false, err
 	}
@@ -912,7 +912,7 @@ func (r *UserRepository) LastLoginAt(ctx context.Context, id string) (time.Time,
 }
 
 // UpdateThresholds updates the alert thresholds for a user.
-func (r *UserRepository) UpdateThresholds(ctx context.Context, id string, th user.Thresholds) error {
+func (r *UserRepository) UpdateThresholds(ctx context.Context, id string, th userdomain.Thresholds) error {
 	result, err := r.exec(ctx,
 		`UPDATE user_settings SET 
 		 risk_warn = ?, risk_crit = ?, thermal_warn = ?, thermal_crit = ?, 
@@ -956,19 +956,19 @@ func (r *UserRepository) UpdateThresholds(ctx context.Context, id string, th use
 }
 
 // GetThresholds retrieves the alert thresholds for a user.
-func (r *UserRepository) GetThresholds(ctx context.Context, id string) (user.Thresholds, error) {
+func (r *UserRepository) GetThresholds(ctx context.Context, id string) (userdomain.Thresholds, error) {
 	row := r.queryRow(ctx,
 		`SELECT risk_warn, risk_crit, thermal_warn, thermal_crit, buffer_warn, buffer_crit 
 		 FROM user_settings WHERE user_id = ?`,
 		id,
 	)
 
-	var th user.Thresholds
+	var th userdomain.Thresholds
 	err := row.Scan(&th.RiskWarn, &th.RiskCrit, &th.ThermalWarn, &th.ThermalCrit, &th.BufferWarn, &th.BufferCrit)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			// Return defaults if no settings exist.
-			return user.Thresholds{
+			return userdomain.Thresholds{
 				RiskWarn:    70,
 				RiskCrit:    85,
 				ThermalWarn: 45,
@@ -977,14 +977,14 @@ func (r *UserRepository) GetThresholds(ctx context.Context, id string) (user.Thr
 				BufferCrit:  15,
 			}, nil
 		}
-		return user.Thresholds{}, err
+		return userdomain.Thresholds{}, err
 	}
 
 	return th, nil
 }
 
 // UpdateClientSettings updates the client preferences for a user.
-func (r *UserRepository) UpdateClientSettings(ctx context.Context, id string, cs user.ClientSettings) error {
+func (r *UserRepository) UpdateClientSettings(ctx context.Context, id string, cs userdomain.ClientSettings) error {
 	result, err := r.exec(ctx,
 		`UPDATE user_settings SET 
 		 server_url = ?, device_id = ?, request_timeout_ms = ?, auto_reconnect = ?, 
@@ -1112,7 +1112,7 @@ func (r *UserRepository) GetEmailVerified(ctx context.Context, id string) (bool,
 		id,
 	).Scan(&verified)
 	if errors.Is(err, sql.ErrNoRows) {
-		return false, user.ErrNotFound
+		return false, userdomain.ErrNotFound
 	}
 
 	if err != nil {
@@ -1138,7 +1138,7 @@ func (r *UserRepository) DisableMFA(ctx context.Context, id string) error {
 	}
 
 	if rows == 0 {
-		return user.ErrNotFound
+		return userdomain.ErrNotFound
 	}
 
 	return nil
@@ -1216,7 +1216,7 @@ func (r *UserRepository) SetHMACWindowSeconds(ctx context.Context, seconds int) 
 
 // GetUserSettings retrieves all settings for a user from user_settings table.
 // OPTIMIZATION: Fetches all fields in single query (was making 2 queries before).
-func (r *UserRepository) GetUserSettings(ctx context.Context, userID string) (*user.UserSettings, error) {
+func (r *UserRepository) GetUserSettings(ctx context.Context, userID string) (*userdomain.UserSettings, error) {
 	// Single query fetches ALL settings fields.
 	query := `
 		SELECT 
@@ -1236,7 +1236,7 @@ func (r *UserRepository) GetUserSettings(ctx context.Context, userID string) (*u
 			notify_slack
 		FROM user_settings WHERE user_id = ?`
 
-	var settings user.UserSettings
+	var settings userdomain.UserSettings
 	var serverURL, deviceID, notifyEmail, webhookURL, webhookSecret, webhookTypes sql.NullString
 	var requestTimeoutMs, logBufferLimit, signalHistoryLimit int
 	var autoReconnect, strictHmac, notificationsEnabled int
@@ -1265,10 +1265,10 @@ func (r *UserRepository) GetUserSettings(ctx context.Context, userID string) (*u
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		// Return defaults if no settings exist.
-		return &user.UserSettings{
-			Client:        *user.DefaultClientSettings(),
-			Thresholds:    user.Thresholds{},
-			Notifications: user.DefaultNotificationSettings(),
+		return &userdomain.UserSettings{
+			Client:        *userdomain.DefaultClientSettings(),
+			Thresholds:    userdomain.Thresholds{},
+			Notifications: userdomain.DefaultNotificationSettings(),
 		}, nil
 	}
 	if err != nil {
@@ -1276,7 +1276,7 @@ func (r *UserRepository) GetUserSettings(ctx context.Context, userID string) (*u
 	}
 
 	// Build client settings.
-	settings.Client = user.ClientSettings{
+	settings.Client = userdomain.ClientSettings{
 		ServerURL:            serverURL.String,
 		DeviceID:             deviceID.String,
 		RequestTimeoutMs:     requestTimeoutMs,
@@ -1288,7 +1288,7 @@ func (r *UserRepository) GetUserSettings(ctx context.Context, userID string) (*u
 	}
 
 	// Build thresholds.
-	settings.Thresholds = user.Thresholds{
+	settings.Thresholds = userdomain.Thresholds{
 		RiskWarn:    riskWarn,
 		RiskCrit:    riskCrit,
 		ThermalWarn: thermalWarn,
@@ -1298,11 +1298,11 @@ func (r *UserRepository) GetUserSettings(ctx context.Context, userID string) (*u
 	}
 
 	// Build notifications (extracted from same row).
-	ns := &user.NotificationSettings{
+	ns := &userdomain.NotificationSettings{
 		Enabled:      notificationsEnabled == 1,
 		Channels:     []string{},
 		EmailAddress: notifyEmailAddress.String,
-		Slack: user.SlackNotifications{
+		Slack: userdomain.SlackNotifications{
 			Connected:   slackEnabled == 1,
 			TeamID:      slackTeamID.String,
 			TeamName:    slackTeamName.String,
@@ -1328,7 +1328,7 @@ func (r *UserRepository) GetUserSettings(ctx context.Context, userID string) (*u
 	}
 
 	// Email settings.
-	ns.Email = user.EmailNotifications{
+	ns.Email = userdomain.EmailNotifications{
 		ThresholdBreach:     notifyThresholdBreach == 1,
 		DeviceOffline:       notifyDeviceOffline == 1,
 		DeviceOnline:        notifyDeviceOnline == 1,
@@ -1338,7 +1338,7 @@ func (r *UserRepository) GetUserSettings(ctx context.Context, userID string) (*u
 	}
 
 	// Push settings (same as email in this implementation).
-	ns.Push = user.PushNotifications{
+	ns.Push = userdomain.PushNotifications{
 		ThresholdBreach:     notifyThresholdBreach == 1,
 		DeviceOffline:       notifyDeviceOffline == 1,
 		DeviceOnline:        notifyDeviceOnline == 1,
@@ -1348,7 +1348,7 @@ func (r *UserRepository) GetUserSettings(ctx context.Context, userID string) (*u
 	}
 
 	// Webhook settings (SECURITY: masked secret).
-	ns.Webhook = user.WebhookNotifications{
+	ns.Webhook = userdomain.WebhookNotifications{
 		Enabled: notifyWebhook == 1,
 	}
 	if webhookURL.Valid {
@@ -1371,7 +1371,7 @@ func (r *UserRepository) GetUserSettings(ctx context.Context, userID string) (*u
 // GetNotifications retrieves notification settings for a user.
 // Note: For full settings, use GetUserSettings which fetches all fields in single query.
 // SECURITY: Returns masked secret placeholder, not actual secret.
-func (r *UserRepository) GetNotifications(ctx context.Context, userID string) (*user.NotificationSettings, error) {
+func (r *UserRepository) GetNotifications(ctx context.Context, userID string) (*userdomain.NotificationSettings, error) {
 	query := `
 		SELECT notifications_enabled, notify_email, notify_push, notify_webhook,
 		       webhook_url, webhook_secret, webhook_types,
@@ -1383,7 +1383,7 @@ func (r *UserRepository) GetNotifications(ctx context.Context, userID string) (*
 		       notify_slack
 		FROM user_settings WHERE user_id = ?`
 
-	var ns user.NotificationSettings
+	var ns userdomain.NotificationSettings
 	var notifyEmail sql.NullString
 	var notifyPush, notifyWebhook int
 	var webhookURL, webhookSecret, webhookTypes sql.NullString
@@ -1404,7 +1404,7 @@ func (r *UserRepository) GetNotifications(ctx context.Context, userID string) (*
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		// Return defaults if no settings exist.
-		return user.DefaultNotificationSettings(), nil
+		return userdomain.DefaultNotificationSettings(), nil
 	}
 	if err != nil {
 		return nil, err
@@ -1426,7 +1426,7 @@ func (r *UserRepository) GetNotifications(ctx context.Context, userID string) (*
 	}
 
 	// Parse email settings from notify_email JSON or use defaults.
-	ns.Email = user.EmailNotifications{
+	ns.Email = userdomain.EmailNotifications{
 		ThresholdBreach:     notifyThresholdBreach == 1,
 		DeviceOffline:       notifyDeviceOffline == 1,
 		DeviceOnline:        notifyDeviceOnline == 1,
@@ -1436,7 +1436,7 @@ func (r *UserRepository) GetNotifications(ctx context.Context, userID string) (*
 	}
 
 	// Parse push settings - same as email in this implementation.
-	ns.Push = user.PushNotifications{
+	ns.Push = userdomain.PushNotifications{
 		ThresholdBreach:     notifyThresholdBreach == 1,
 		DeviceOffline:       notifyDeviceOffline == 1,
 		DeviceOnline:        notifyDeviceOnline == 1,
@@ -1446,7 +1446,7 @@ func (r *UserRepository) GetNotifications(ctx context.Context, userID string) (*
 	}
 
 	ns.EmailAddress = notifyEmailAddress.String
-	ns.Slack = user.SlackNotifications{
+	ns.Slack = userdomain.SlackNotifications{
 		Connected:   slackEnabled == 1,
 		TeamID:      slackTeamID.String,
 		TeamName:    slackTeamName.String,
@@ -1458,7 +1458,7 @@ func (r *UserRepository) GetNotifications(ctx context.Context, userID string) (*
 
 	// Parse webhook settings.
 	// SECURITY: Never return the raw webhook secret - only indicate if it exists.
-	ns.Webhook = user.WebhookNotifications{
+	ns.Webhook = userdomain.WebhookNotifications{
 		Enabled: notifyWebhook == 1,
 	}
 	if webhookURL.Valid {
@@ -1480,7 +1480,7 @@ func (r *UserRepository) GetNotifications(ctx context.Context, userID string) (*
 }
 
 // UpdateNotifications updates notification settings for a user.
-func (r *UserRepository) UpdateNotifications(ctx context.Context, userID string, settings *user.NotificationSettings) error {
+func (r *UserRepository) UpdateNotifications(ctx context.Context, userID string, settings *userdomain.NotificationSettings) error {
 	if err := r.validateNotificationSettings(settings); err != nil {
 		return err
 	}
@@ -1625,7 +1625,7 @@ func (r *UserRepository) UpdateFCMToken(ctx context.Context, userID, fcmToken st
 	}
 
 	if rows == 0 {
-		return user.ErrNotFound
+		return userdomain.ErrNotFound
 	}
 
 	return nil
@@ -1648,14 +1648,73 @@ func (r *UserRepository) UpdateInstanceRole(ctx context.Context, userID string, 
 	}
 
 	if rows == 0 {
-		return user.ErrNotFound
+		return userdomain.ErrNotFound
 	}
 
 	return nil
 }
 
+// CountInstanceAdmins reports how many enabled users hold instance authority.
+//
+// A disabled account cannot sign in, so it is not an administrator in any useful sense and
+// is excluded: counting it would let a demotion pass the guard while leaving nobody who can
+// actually administer the deployment.
+func (r *UserRepository) CountInstanceAdmins(ctx context.Context) (int, error) {
+	var count int
+
+	err := r.queryRow(ctx, `
+		SELECT COUNT(*) FROM users
+		WHERE instance_role = ? AND disabled_at IS NULL
+	`, string(permission.InstanceAdmin)).Scan(&count)
+	if err != nil {
+		return 0, err
+	}
+
+	return count, nil
+}
+
+// ListInstanceAdmins returns the enabled users who currently hold instance authority.
+//
+// Enabled only, matching CountInstanceAdmins: a disabled account cannot sign in, so it is not
+// an administrator for the purpose of the last-admin guard and must not be counted as one
+// when a reconcile decides what to revoke.
+func (r *UserRepository) ListInstanceAdmins(ctx context.Context) ([]*userdomain.User, error) {
+	rows, err := r.queryRows(ctx, `
+		SELECT id, email, name, instance_role
+		FROM users
+		WHERE instance_role = ? AND disabled_at IS NULL
+		ORDER BY created_at ASC
+	`, string(permission.InstanceAdmin))
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	var out []*userdomain.User
+
+	for rows.Next() {
+		var (
+			id, email, name string
+			role            sql.NullString
+		)
+
+		if scanErr := rows.Scan(&id, &email, &name, &role); scanErr != nil {
+			return nil, scanErr
+		}
+
+		out = append(out, &userdomain.User{
+			ID:           id,
+			Email:        email,
+			Name:         name,
+			InstanceRole: permission.ParseInstanceRole(role.String),
+		})
+	}
+
+	return out, rows.Err()
+}
+
 // validateNotificationSettings validates notification settings.
-func (r *UserRepository) validateNotificationSettings(settings *user.NotificationSettings) error {
+func (r *UserRepository) validateNotificationSettings(settings *userdomain.NotificationSettings) error {
 	if settings.Webhook.Enabled && settings.Webhook.URL == "" {
 		return fmt.Errorf("webhook URL is required when webhook is enabled")
 	}
@@ -1690,14 +1749,14 @@ func (r *UserRepository) GetNotificationsReadAt(ctx context.Context, userID stri
 }
 
 // SetNotificationsReadAt stamps the read watermark. A user with no settings row
-// yet is a no-op: there is nothing to mark read.
+// yet is a no-user: there is nothing to mark read.
 func (r *UserRepository) SetNotificationsReadAt(ctx context.Context, userID string, at int64) error {
 	_, err := r.exec(ctx, `UPDATE user_settings SET notifications_read_at = ? WHERE user_id = ?`, at, userID)
 	return err
 }
 
 // slackEnabledFlag returns the Slack channel flag as an int for the SQLite column.
-func slackEnabledFlag(settings *user.NotificationSettings) int {
+func slackEnabledFlag(settings *userdomain.NotificationSettings) int {
 	if settings.Slack.Connected {
 		return 1
 	}

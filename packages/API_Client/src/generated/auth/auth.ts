@@ -10,6 +10,8 @@ import type {
   EmailVerifyRequest,
   EmailVerifyResult,
   ForgotPasswordRequest,
+  GetAuthGithubParams,
+  GetAuthGoogleParams,
   GetAuthPollVerificationParams,
   GetAuthResendVerificationParams,
   GetAuthVerifyEmailParams,
@@ -22,8 +24,6 @@ import type {
   MessageResult,
   OrganizationListResult,
   PollVerificationResult,
-  PostAuthOauthGithubParams,
-  PostAuthOauthGoogleParams,
   ProfileActionResult,
   ProfileSummaryResult,
   RefreshTokenRequest,
@@ -69,6 +69,32 @@ const postAuthForgotPassword = (
       {url: `/auth/forgot-password`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: forgotPasswordRequest
+    },
+      options);
+    }
+  /**
+ * Initiates GitHub OAuth flow with a 307 redirect to GitHub
+ * @summary GitHub OAuth login
+ */
+const getAuthGithub = (
+    params?: GetAuthGithubParams,
+ options?: SecondParameter<typeof customAxios<unknown>>,) => {
+      return customAxios<unknown>(
+      {url: `/auth/github`, method: 'GET',
+        params
+    },
+      options);
+    }
+  /**
+ * Initiates Google OAuth flow with a 307 redirect to Google
+ * @summary Google OAuth login
+ */
+const getAuthGoogle = (
+    params?: GetAuthGoogleParams,
+ options?: SecondParameter<typeof customAxios<unknown>>,) => {
+      return customAxios<unknown>(
+      {url: `/auth/google`, method: 'GET',
+        params
     },
       options);
     }
@@ -159,32 +185,6 @@ const getAuthMeProfileSummary = (
  options?: SecondParameter<typeof customAxios<ProfileSummaryResult>>,) => {
       return customAxios<ProfileSummaryResult>(
       {url: `/auth/me/profile-summary`, method: 'GET'
-    },
-      options);
-    }
-  /**
- * Initiates GitHub OAuth flow with a 307 redirect to GitHub
- * @summary GitHub OAuth login
- */
-const postAuthOauthGithub = (
-    params?: PostAuthOauthGithubParams,
- options?: SecondParameter<typeof customAxios<unknown>>,) => {
-      return customAxios<unknown>(
-      {url: `/auth/oauth/github`, method: 'POST',
-        params
-    },
-      options);
-    }
-  /**
- * Initiates Google OAuth flow with a 307 redirect to Google
- * @summary Google OAuth login
- */
-const postAuthOauthGoogle = (
-    params?: PostAuthOauthGoogleParams,
- options?: SecondParameter<typeof customAxios<unknown>>,) => {
-      return customAxios<unknown>(
-      {url: `/auth/oauth/google`, method: 'POST',
-        params
     },
       options);
     }
@@ -333,9 +333,11 @@ const postAuthVerifyEmail = (
     },
       options);
     }
-  return {postAuthCancelVerification,postAuthForgotPassword,getAuthLockoutStatus,postAuthLogin,postAuthLoginTokens,postAuthLogout,getAuthMe,postAuthMeAvatar,getAuthMeProfileSummary,postAuthOauthGithub,postAuthOauthGoogle,getAuthOrganizations,postAuthOrganizationsSelect,getAuthPollVerification,postAuthRefresh,postAuthRegister,postAuthResendPasswordReset,getAuthResendVerification,postAuthResendVerification,postAuthResetPassword,getAuthVerifyEmail,postAuthVerifyEmail}};
+  return {postAuthCancelVerification,postAuthForgotPassword,getAuthGithub,getAuthGoogle,getAuthLockoutStatus,postAuthLogin,postAuthLoginTokens,postAuthLogout,getAuthMe,postAuthMeAvatar,getAuthMeProfileSummary,getAuthOrganizations,postAuthOrganizationsSelect,getAuthPollVerification,postAuthRefresh,postAuthRegister,postAuthResendPasswordReset,getAuthResendVerification,postAuthResendVerification,postAuthResetPassword,getAuthVerifyEmail,postAuthVerifyEmail}};
 export type PostAuthCancelVerificationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAuth>['postAuthCancelVerification']>>>
 export type PostAuthForgotPasswordResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAuth>['postAuthForgotPassword']>>>
+export type GetAuthGithubResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAuth>['getAuthGithub']>>>
+export type GetAuthGoogleResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAuth>['getAuthGoogle']>>>
 export type GetAuthLockoutStatusResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAuth>['getAuthLockoutStatus']>>>
 export type PostAuthLoginResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAuth>['postAuthLogin']>>>
 export type PostAuthLoginTokensResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAuth>['postAuthLoginTokens']>>>
@@ -343,8 +345,6 @@ export type PostAuthLogoutResult = NonNullable<Awaited<ReturnType<ReturnType<typ
 export type GetAuthMeResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAuth>['getAuthMe']>>>
 export type PostAuthMeAvatarResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAuth>['postAuthMeAvatar']>>>
 export type GetAuthMeProfileSummaryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAuth>['getAuthMeProfileSummary']>>>
-export type PostAuthOauthGithubResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAuth>['postAuthOauthGithub']>>>
-export type PostAuthOauthGoogleResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAuth>['postAuthOauthGoogle']>>>
 export type GetAuthOrganizationsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAuth>['getAuthOrganizations']>>>
 export type PostAuthOrganizationsSelectResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAuth>['postAuthOrganizationsSelect']>>>
 export type GetAuthPollVerificationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAuth>['getAuthPollVerification']>>>

@@ -14,6 +14,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 )
 
@@ -25,17 +26,30 @@ const (
 	baseRetryDelay = 1 * time.Second
 )
 
-// ValidateURL validates a webhook URL to prevent SSRF attacks.
-// Returns nil if valid, or ErrPrivateOrInternalIP if the URL resolves to a private/internal IP.
-// Requires HTTPS scheme.
+// ValidateURL validates a webhook URL to prevent SSRF attacks with the production guard.
 func ValidateURL(rawURL string) error {
+	return validateURL(rawURL, false)
+}
+
+// CheckURL applies this client's own guard to a URL without sending anything. It is how a
+// caller (and a test) answers "would this client accept that URL?" — the same question the
+// send path asks, so the two cannot disagree.
+func (c *Client) CheckURL(rawURL string) error {
+	return validateURL(rawURL, c.allowPrivate)
+}
+
+// validateURL is ValidateURL, with the development escape hatch that only NewDevClient
+// sets.
+//
+// The hatch is deliberately narrow: it permits **plain http to a private or loopback
+// address**, which is what a receiver on the developer's own machine is, and nothing more.
+// An earlier version skipped the scheme check entirely when the flag was on, which also
+// allowed `http://example.com` — dropping TLS for public hosts is not what the flag is
+// for, so the host is checked before the scheme is forgiven.
+func validateURL(rawURL string, allowPrivate bool) error {
 	parsedURL, err := url.Parse(rawURL)
 	if err != nil {
 		return errors.New("invalid URL format")
-	}
-
-	if parsedURL.Scheme != "https" {
-		return errors.New("webhook URL must use HTTPS")
 	}
 
 	hostname := parsedURL.Hostname()
@@ -43,9 +57,14 @@ func ValidateURL(rawURL string) error {
 		return errors.New("webhook URL must have a valid host")
 	}
 
-	// Check if hostname itself is an IP.
-	if ip := net.ParseIP(hostname); ip != nil {
-		if ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() {
+	if parsedURL.Scheme != "https" {
+		if parsedURL.Scheme != "http" || !allowPrivate || !isPrivateHost(hostname) {
+			return errors.New("webhook URL must use HTTPS")
+		}
+	}
+
+	if !allowPrivate {
+		if ip := net.ParseIP(hostname); ip != nil && (ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast()) {
 			return ErrPrivateOrInternalIP
 		}
 	}
@@ -59,12 +78,25 @@ func ValidateURL(rawURL string) error {
 	}
 
 	for _, ip := range ips {
-		if ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() {
+		if !allowPrivate && (ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast()) {
 			return ErrPrivateOrInternalIP
 		}
 	}
 
 	return nil
+}
+
+// isPrivateHost reports whether hostname is loopback or a private address. `localhost` is
+// accepted as the name it is; a DNS name that merely resolves privately is not, because
+// that is a name the deployment does not control.
+func isPrivateHost(hostname string) bool {
+	if strings.EqualFold(hostname, "localhost") {
+		return true
+	}
+
+	ip := net.ParseIP(hostname)
+
+	return ip != nil && (ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast())
 }
 
 // EventType represents the type of webhook event.
@@ -102,6 +134,9 @@ type TestResult struct {
 type Client struct {
 	httpClient *http.Client
 	timeout    time.Duration
+	// allowPrivate disables the HTTPS + public-address guard. Development only; see
+	// NewDevClient.
+	allowPrivate bool
 }
 
 // NewClient creates a new webhook client.
@@ -113,6 +148,19 @@ func NewClient(timeout time.Duration) *Client {
 		httpClient: &http.Client{Timeout: timeout},
 		timeout:    timeout,
 	}
+}
+
+// NewDevClient returns a client that also accepts http:// and loopback/private addresses.
+//
+// It exists so a developer can point a webhook at a receiver on their own machine and
+// actually see a notification arrive. The guard it bypasses is what stops a stored URL
+// from being used to reach the deployment's own network, so this is gated by
+// configuration, defaults OFF, and is refused outright in production mode.
+func NewDevClient(timeout time.Duration) *Client {
+	c := NewClient(timeout)
+	c.allowPrivate = true
+
+	return c
 }
 
 // Test sends a test ping to a webhook URL.
@@ -190,7 +238,7 @@ func (c *Client) Test(ctx context.Context, url string) (*TestResult, error) {
 // same SSRF validation, HMAC signing, and retry flow as Send, without the
 // wrapping Vyzorix payload structure.
 func (c *Client) SendRaw(ctx context.Context, url, secret string, body []byte) error {
-	if err := ValidateURL(url); err != nil {
+	if err := validateURL(url, c.allowPrivate); err != nil {
 		return fmt.Errorf("webhook URL rejected: %w", err)
 	}
 
@@ -219,7 +267,7 @@ func (c *Client) SendRaw(ctx context.Context, url, secret string, body []byte) e
 
 func (c *Client) Send(ctx context.Context, url, secret string, payload *Payload) error {
 	// Reject private/internal IPs to prevent SSRF.
-	if err := ValidateURL(url); err != nil {
+	if err := validateURL(url, c.allowPrivate); err != nil {
 		return fmt.Errorf("webhook URL rejected: %w", err)
 	}
 

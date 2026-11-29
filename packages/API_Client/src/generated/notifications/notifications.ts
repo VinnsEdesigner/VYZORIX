@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.0.01
  */
 import type {
+  GetAuthMeNotificationsDevicesParams,
   GetAuthMeNotificationsHistoryParams,
   MarkNotificationsReadResult,
   NotificationHistoryResult,
@@ -24,6 +25,19 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
   export const getNotifications = () => {
 /**
+ * Returns the current user's device-lifecycle notifications on every channel. These are excluded from the general history so a device event is reported in exactly one place; this is that place.
+ * @summary List device notifications
+ */
+const getAuthMeNotificationsDevices = (
+    params?: GetAuthMeNotificationsDevicesParams,
+ options?: SecondParameter<typeof customAxios<NotificationHistoryResult>>,) => {
+      return customAxios<NotificationHistoryResult>(
+      {url: `/auth/me/notifications/devices`, method: 'GET',
+        params
+    },
+      options);
+    }
+  /**
  * Returns the current user's delivered and failed notifications, newest first
  * @summary List notification history
  */
@@ -136,7 +150,8 @@ const getAuthMeNotificationsSlackConnect = (
     },
       options);
     }
-  return {getAuthMeNotificationsHistory,postAuthMeNotificationsHistoryRead,getAuthMeNotificationsPushPublicKey,postAuthMeNotificationsPushSubscribe,postAuthMeNotificationsPushTest,postAuthMeNotificationsPushUnsubscribe,getAuthMeNotificationsSlackCallback,getAuthMeNotificationsSlackChannels,getAuthMeNotificationsSlackConnect}};
+  return {getAuthMeNotificationsDevices,getAuthMeNotificationsHistory,postAuthMeNotificationsHistoryRead,getAuthMeNotificationsPushPublicKey,postAuthMeNotificationsPushSubscribe,postAuthMeNotificationsPushTest,postAuthMeNotificationsPushUnsubscribe,getAuthMeNotificationsSlackCallback,getAuthMeNotificationsSlackChannels,getAuthMeNotificationsSlackConnect}};
+export type GetAuthMeNotificationsDevicesResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getNotifications>['getAuthMeNotificationsDevices']>>>
 export type GetAuthMeNotificationsHistoryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getNotifications>['getAuthMeNotificationsHistory']>>>
 export type PostAuthMeNotificationsHistoryReadResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getNotifications>['postAuthMeNotificationsHistoryRead']>>>
 export type GetAuthMeNotificationsPushPublicKeyResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getNotifications>['getAuthMeNotificationsPushPublicKey']>>>

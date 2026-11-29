@@ -30,7 +30,10 @@ func NewPresenter(authService *auth.AuthService, auditLogger *audit.Logger, ipIn
 }
 
 // LoginSuccess handles successful login with audit and IP tracking.
-func (p *Presenter) LoginSuccess(c *gin.Context, userID string) {
+//
+// actorEmail is recorded with the entry so the activity log names the person rather than
+// showing the opaque user id.
+func (p *Presenter) LoginSuccess(c *gin.Context, userID, actorEmail string) {
 	if p.ipIntelligence != nil {
 		p.ipIntelligence.RecordAuthSuccess(c)
 	}
@@ -46,24 +49,28 @@ func (p *Presenter) LoginSuccess(c *gin.Context, userID string) {
 		}
 		ipAddress := c.ClientIP()
 		userAgent := c.GetHeader("User-Agent")
-		userID := userID
 		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			ctx, cancel := context.WithTimeout(audit.WithOrg(context.Background(), middleware.GetOrganizationID(c)), 2*time.Second)
 			defer cancel()
 			p.auditLogger.LogEvent(ctx, &audit.Entry{
-				UserID:    userID,
-				Action:    audit.ActionLoginSuccess,
-				IPAddress: ipAddress,
-				UserAgent: userAgent,
-				Result:    audit.ResultSuccess,
-				TraceID:   traceID,
-				ActorType: "user",
+				UserID:     userID,
+				ActorEmail: actorEmail,
+				Action:     audit.ActionLoginSuccess,
+				IPAddress:  ipAddress,
+				UserAgent:  userAgent,
+				Result:     audit.ResultSuccess,
+				TraceID:    traceID,
+				ActorType:  audit.ActorTypeUser,
 			})
 		}()
 	}
 }
 
 // LoginFailure handles failed login with audit and IP tracking.
+//
+// The attempted address belongs in metadata, not in the user id column: no user was
+// authenticated, so there is no id to record, and writing an email there would corrupt the
+// column the log joins on.
 func (p *Presenter) LoginFailure(c *gin.Context, email, reason string) {
 	if p.ipIntelligence != nil {
 		p.ipIntelligence.RecordAuthFailure(c)
@@ -71,20 +78,20 @@ func (p *Presenter) LoginFailure(c *gin.Context, email, reason string) {
 
 	if p.auditLogger != nil {
 		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			ctx, cancel := context.WithTimeout(audit.WithOrg(context.Background(), middleware.GetOrganizationID(c)), 2*time.Second)
 			defer cancel()
-			p.auditLogger.LoginFailed(ctx, email, c.ClientIP(), c.GetHeader("User-Agent"), reason)
+			p.auditLogger.LoginFailed(ctx, "", email, c.ClientIP(), c.GetHeader("User-Agent"), reason)
 		}()
 	}
 }
 
 // LogoutSuccess logs a successful logout.
-func (p *Presenter) LogoutSuccess(c *gin.Context, userID string) {
+func (p *Presenter) LogoutSuccess(c *gin.Context, userID, actorEmail string) {
 	if p.auditLogger != nil {
 		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			ctx, cancel := context.WithTimeout(audit.WithOrg(context.Background(), middleware.GetOrganizationID(c)), 2*time.Second)
 			defer cancel()
-			p.auditLogger.Logout(ctx, userID, c.ClientIP(), c.GetHeader("User-Agent"))
+			p.auditLogger.Logout(ctx, userID, actorEmail, c.ClientIP(), c.GetHeader("User-Agent"))
 		}()
 	}
 }
@@ -93,7 +100,7 @@ func (p *Presenter) LogoutSuccess(c *gin.Context, userID string) {
 func (p *Presenter) LogoutFailure(c *gin.Context, userID, reason string) {
 	if p.auditLogger != nil {
 		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			ctx, cancel := context.WithTimeout(audit.WithOrg(context.Background(), middleware.GetOrganizationID(c)), 2*time.Second)
 			defer cancel()
 			p.auditLogger.SessionRevoked(ctx, userID, c.ClientIP(), c.GetHeader("User-Agent"), reason)
 		}()
@@ -101,12 +108,12 @@ func (p *Presenter) LogoutFailure(c *gin.Context, userID, reason string) {
 }
 
 // RegisterSuccess logs a successful registration.
-func (p *Presenter) RegisterSuccess(c *gin.Context, userID string) {
+func (p *Presenter) RegisterSuccess(c *gin.Context, userID, actorEmail string) {
 	if p.auditLogger != nil {
 		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			ctx, cancel := context.WithTimeout(audit.WithOrg(context.Background(), middleware.GetOrganizationID(c)), 2*time.Second)
 			defer cancel()
-			p.auditLogger.Register(ctx, userID, c.ClientIP(), c.GetHeader("User-Agent"))
+			p.auditLogger.Register(ctx, userID, actorEmail, c.ClientIP(), c.GetHeader("User-Agent"))
 		}()
 	}
 }
@@ -115,7 +122,7 @@ func (p *Presenter) RegisterSuccess(c *gin.Context, userID string) {
 func (p *Presenter) PasswordChangeSuccess(c *gin.Context, userID string) {
 	if p.auditLogger != nil {
 		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			ctx, cancel := context.WithTimeout(audit.WithOrg(context.Background(), middleware.GetOrganizationID(c)), 2*time.Second)
 			defer cancel()
 			p.auditLogger.PasswordChange(ctx, userID, c.ClientIP(), c.GetHeader("User-Agent"))
 		}()
@@ -126,7 +133,7 @@ func (p *Presenter) PasswordChangeSuccess(c *gin.Context, userID string) {
 func (p *Presenter) AccountLocked(c *gin.Context, userID string, attempts int) {
 	if p.auditLogger != nil {
 		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			ctx, cancel := context.WithTimeout(audit.WithOrg(context.Background(), middleware.GetOrganizationID(c)), 2*time.Second)
 			defer cancel()
 			p.auditLogger.AccountLocked(ctx, userID, c.ClientIP(), attempts)
 		}()
@@ -137,7 +144,7 @@ func (p *Presenter) AccountLocked(c *gin.Context, userID string, attempts int) {
 func (p *Presenter) APIClientCreated(c *gin.Context, userID, clientID string) {
 	if p.auditLogger != nil {
 		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			ctx, cancel := context.WithTimeout(audit.WithOrg(context.Background(), middleware.GetOrganizationID(c)), 2*time.Second)
 			defer cancel()
 			p.auditLogger.APIClientCreated(ctx, userID, clientID, c.ClientIP())
 		}()
@@ -148,7 +155,7 @@ func (p *Presenter) APIClientCreated(c *gin.Context, userID, clientID string) {
 func (p *Presenter) APIClientRevoked(c *gin.Context, userID, clientID string) {
 	if p.auditLogger != nil {
 		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			ctx, cancel := context.WithTimeout(audit.WithOrg(context.Background(), middleware.GetOrganizationID(c)), 2*time.Second)
 			defer cancel()
 			p.auditLogger.APIClientRevoked(ctx, userID, clientID, c.ClientIP())
 		}()
@@ -159,7 +166,7 @@ func (p *Presenter) APIClientRevoked(c *gin.Context, userID, clientID string) {
 func (p *Presenter) APIClientSecretRotated(c *gin.Context, userID, clientID string) {
 	if p.auditLogger != nil {
 		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			ctx, cancel := context.WithTimeout(audit.WithOrg(context.Background(), middleware.GetOrganizationID(c)), 2*time.Second)
 			defer cancel()
 			p.auditLogger.APIClientSecretRotated(ctx, userID, clientID, c.ClientIP())
 		}()
@@ -170,7 +177,7 @@ func (p *Presenter) APIClientSecretRotated(c *gin.Context, userID, clientID stri
 func (p *Presenter) AdminAction(c *gin.Context, userID, action, resourceType, resourceID string, metadata map[string]string) {
 	if p.auditLogger != nil {
 		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			ctx, cancel := context.WithTimeout(audit.WithOrg(context.Background(), middleware.GetOrganizationID(c)), 2*time.Second)
 			defer cancel()
 			p.auditLogger.AdminAction(ctx, userID, action, resourceType, resourceID, c.ClientIP(), metadata)
 		}()

@@ -3,12 +3,12 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
-	"strconv"
 	"syscall"
 	"time"
 
@@ -18,6 +18,7 @@ import (
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/command"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/dashboard"
 	diagnosticsapp "github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/diagnostics"
+	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/instanceadmin"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/keys"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/logs"
 	appmetrics "github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/metrics"
@@ -30,8 +31,8 @@ import (
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/config"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/logging"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/serverlock"
-	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/ssr"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/storage"
+	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/storage/instancegrant"
 	infrawebhook "github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/webhook"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/worker"
 
@@ -96,11 +97,6 @@ func main() {
 	deps := server.Dependencies
 	result := server.Result
 
-	// Initialize SSR if enabled.
-	ssrConfig := config.LoadSSRConfig()
-	var ssrManager *ssr.Manager
-	initSSR(log, ssrConfig, &ssrManager)
-
 	// Create API server using wire outputs.
 	apiServer := api.NewServerWithDeps(&api.ServerConfigWithDeps{
 		Config:              cfg,
@@ -120,7 +116,32 @@ func main() {
 		DeviceRepo:          deps.DeviceRepo,
 		IdempotencyRepo:     deps.IdempotencyRepo,
 		Metrics:             deps.Metrics,
+		PolicyService:       deps.PolicyService,
 	})
+
+	// Reconcile the declarative instance-admin list before serving traffic, so the first
+	// request already sees the configured authority. It is additive and idempotent, and a
+	// no-op when VYZORIX_INSTANCE_ADMINS is unset, so it cannot change an existing
+	// deployment's behaviour. This is also the break-glass path: set the list and restart.
+	if deps.UserRepo != nil {
+		reconciler := instanceadmin.New(deps.UserRepo, deps.AuditLogger, deps.Log, cfg.InstanceAdmins)
+		if deps.DB != nil {
+			// Record bootstrap grants as grant rows too, so the grant table and the role
+			// column never disagree and "who granted this, and when" is answerable.
+			reconciler.WithGrants(instancegrant.NewRepository(deps.DB.DB()))
+		}
+
+		res, recErr := reconciler.Run(context.Background())
+		if recErr != nil {
+			// A failure here must not stop the server: an admin can still be granted through
+			// the API or the CLI, and refusing to boot would turn a config problem into an
+			// outage.
+			deps.Log.Error("instance admin bootstrap failed; continuing", slog.String("error", recErr.Error()))
+		} else if len(res.Granted) > 0 || len(res.Unknown) > 0 {
+			PrintStatus("Instance admins", fmt.Sprintf("granted=%d already=%d unknown=%d",
+				len(res.Granted), len(res.AlreadyAdmin), len(res.Unknown)))
+		}
+	}
 
 	// Register GraphQL if enabled.
 	if cfg.EnableGraphQL {
@@ -153,7 +174,7 @@ func main() {
 		// Create settings-related services for GraphQL.
 		settingsService := auth.NewClientSettingsService(deps.UserRepo, nil)
 		notificationSvc := appuser.NewNotificationService(deps.UserRepo)
-		webhookClient := infrawebhook.NewClient(10 * time.Second)
+		webhookClient := infrawebhook.NewForConfig(cfg.AllowPrivateWebhooks)
 
 		if regErr := apiServer.RegisterGraphQL(
 			deps.DeviceService,
@@ -189,28 +210,7 @@ func main() {
 		}
 	}
 
-	startServer(&cfg, log, apiServer, ssrConfig, ssrManager, deps.OrgService, deps.AuthService, deps.APIKeyService)
-}
-
-func initSSR(log *slog.Logger, ssrConfig config.SSRConfig, ssrManager **ssr.Manager) {
-	if ssrConfig.EnableSSR {
-		PrintSection("SSR Configuration")
-		PrintStatus("SSR Mode", "Enabled")
-		PrintStatus("SSR Auto-Start", strconv.FormatBool(ssrConfig.SSRAutoStart))
-		PrintStatus("SSR Auto-Build", strconv.FormatBool(ssrConfig.SSRAutoBuild))
-		PrintStatus("SSR URL", ssrConfig.SSRServerURL)
-
-		*ssrManager = ssr.NewManager(ssrConfig, log, "", "")
-		if err := (*ssrManager).Start(); err != nil {
-			log.Error("SSR server failed to start", "err", err)
-			PrintWarning("SSR Server", "Failed, using SPA fallback")
-		} else if (*ssrManager).IsReady() {
-			PrintStatus("SSR Server", "Ready")
-		}
-	} else {
-		PrintSection("SSR Configuration")
-		PrintStatus("SSR Mode", "Disabled")
-	}
+	startServer(&cfg, log, apiServer, deps.OrgService, deps.AuthService, deps.APIKeyService)
 }
 
 // bootstrapSlackContactPoint creates a Slack contact point at boot when
@@ -281,7 +281,6 @@ func bootstrapSlackContactPoint(log *slog.Logger, db *storage.SQLite, slackCfg c
 
 //nolint:gocyclo // startServer wires many optional services.
 func startServer(cfg *config.Config, log *slog.Logger, apiServer *api.Server,
-	ssrConfig config.SSRConfig, ssrManager *ssr.Manager,
 	orgService *orgapplication.OrganizationService, authService *auth.AuthService, keyService *keys.APIKeyService) {
 	PrintSection("Server")
 	PrintStatus("Go Server", "Starting on "+cfg.BindAddr+":"+cfg.Port)
@@ -327,6 +326,16 @@ func startServer(cfg *config.Config, log *slog.Logger, apiServer *api.Server,
 	}
 	if apiServer.DB != nil && apiServer.ServiceAccountHandler != nil {
 		lifecycleManager.Register("sa-leak-scan", worker.NewServiceAccountLeakWorker(apiServer.ServiceAccountHandler.Service(), lockSvc, log, 24*time.Hour))
+	}
+	if apiServer.DB != nil && apiServer.PolicyService() != nil {
+		retentionSvc := orgapplication.NewRetentionService(
+			storage.NewRetentionRepository(apiServer.DB.DB()),
+			apiServer.PolicyService(),
+			log,
+		)
+		// Retention is a policy, so it must actually delete. Hourly is frequent
+		// enough for day-granularity settings and cheap: one query per organisation.
+		lifecycleManager.Register("retention", worker.NewRetentionWorker(retentionSvc, lockSvc, log, time.Hour))
 	}
 	if apiServer.UsageStatsService() != nil {
 		lifecycleManager.Register("usage-stats", worker.NewUsageStatsWorker(apiServer.UsageStatsService(), lockSvc, log, 6*time.Hour))
@@ -439,11 +448,6 @@ func startServer(cfg *config.Config, log *slog.Logger, apiServer *api.Server,
 		} else {
 			log.Info("invitation service shutdown complete")
 		}
-	}
-
-	if ssrConfig.EnableSSR && ssrManager != nil {
-		_ = ssrManager.Stop()
-		log.Info("SSR server stopped")
 	}
 }
 

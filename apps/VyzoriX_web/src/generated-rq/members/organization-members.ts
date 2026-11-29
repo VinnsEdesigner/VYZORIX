@@ -30,6 +30,7 @@ import type {
 import type {
   ErrorResponse,
   GetOrganizationsIdMembersParams,
+  MemberActionRequest,
   MessageResult,
   OrganizationMember,
   OrganizationMemberListResult,
@@ -399,14 +400,21 @@ export const useDeleteOrganizationsIdMembersMemberId = <TError = ErrorResponse,
  * @summary Reinstate member
  */
 export const postOrganizationsIdMembersMemberIdReinstate = async (id: string,
-    memberId: string, options?: Parameters<typeof customAxios>[1]): Promise<MessageResult> => {
+    memberId: string,
+    memberActionRequest?: MemberActionRequest, options?: Parameters<typeof customAxios>[1]): Promise<MessageResult> => {
 
-  return customAxios<MessageResult>(getPostOrganizationsIdMembersMemberIdReinstateUrl(id,memberId),
+    const getHeaders = (h?: HeadersInit | Headers): Record<string, string> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return customAxios<MessageResult>(getPostOrganizationsIdMembersMemberIdReinstateUrl(id,memberId),
   {
     ...options,
-    method: 'POST'
-
-
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(memberActionRequest)
   }
 );}
 
@@ -415,8 +423,8 @@ export const postOrganizationsIdMembersMemberIdReinstate = async (id: string,
 
 
 export const getPostOrganizationsIdMembersMemberIdReinstateMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(queryClient: QueryClient, options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postOrganizationsIdMembersMemberIdReinstate>>, TError,{id: string;memberId: string}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
-): UseMutationOptions<Awaited<ReturnType<typeof postOrganizationsIdMembersMemberIdReinstate>>, TError,{id: string;memberId: string}, TContext> => {
+    TContext = unknown>(queryClient: QueryClient, options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postOrganizationsIdMembersMemberIdReinstate>>, TError,{id: string;memberId: string;data?: MemberActionRequest}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
+): UseMutationOptions<Awaited<ReturnType<typeof postOrganizationsIdMembersMemberIdReinstate>>, TError,{id: string;memberId: string;data?: MemberActionRequest}, TContext> => {
 
 const mutationKey = ['postOrganizationsIdMembersMemberIdReinstate'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -428,13 +436,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postOrganizationsIdMembersMemberIdReinstate>>, {id: string;memberId: string}> = (props) => {
-          const {id,memberId} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postOrganizationsIdMembersMemberIdReinstate>>, {id: string;memberId: string;data?: MemberActionRequest}> = (props) => {
+          const {id,memberId,data} = props ?? {};
 
-          return  postOrganizationsIdMembersMemberIdReinstate(id,memberId,requestOptions)
+          return  postOrganizationsIdMembersMemberIdReinstate(id,memberId,data,requestOptions)
         }
 
-  const onSuccess = (data: Awaited<ReturnType<typeof postOrganizationsIdMembersMemberIdReinstate>>, variables: {id: string;memberId: string}, onMutateResult: TContext, context: MutationFunctionContext) => {
+  const onSuccess = (data: Awaited<ReturnType<typeof postOrganizationsIdMembersMemberIdReinstate>>, variables: {id: string;memberId: string;data?: MemberActionRequest}, onMutateResult: TContext, context: MutationFunctionContext) => {
         if (!options?.skipInvalidation) {
         queryClient.invalidateQueries({ queryKey: getGetOrganizationsQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthAdminUsersQueryKey() });
@@ -449,18 +457,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { ...mutationOptions, mutationFn, onSuccess }}
 
     export type PostOrganizationsIdMembersMemberIdReinstateMutationResult = NonNullable<Awaited<ReturnType<typeof postOrganizationsIdMembersMemberIdReinstate>>>
-
+    export type PostOrganizationsIdMembersMemberIdReinstateMutationBody = MemberActionRequest | undefined
     export type PostOrganizationsIdMembersMemberIdReinstateMutationError = ErrorResponse
 
     /**
  * @summary Reinstate member
  */
 export const usePostOrganizationsIdMembersMemberIdReinstate = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postOrganizationsIdMembersMemberIdReinstate>>, TError,{id: string;memberId: string}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postOrganizationsIdMembersMemberIdReinstate>>, TError,{id: string;memberId: string;data?: MemberActionRequest}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof postOrganizationsIdMembersMemberIdReinstate>>,
         TError,
-        {id: string;memberId: string},
+        {id: string;memberId: string;data?: MemberActionRequest},
         TContext
       > => {
       const backupQueryClient = useQueryClient();
@@ -568,14 +576,21 @@ export const usePatchOrganizationsIdMembersMemberIdRole = <TError = ErrorRespons
  * @summary Suspend member
  */
 export const postOrganizationsIdMembersMemberIdSuspend = async (id: string,
-    memberId: string, options?: Parameters<typeof customAxios>[1]): Promise<MessageResult> => {
+    memberId: string,
+    memberActionRequest?: MemberActionRequest, options?: Parameters<typeof customAxios>[1]): Promise<MessageResult> => {
 
-  return customAxios<MessageResult>(getPostOrganizationsIdMembersMemberIdSuspendUrl(id,memberId),
+    const getHeaders = (h?: HeadersInit | Headers): Record<string, string> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return customAxios<MessageResult>(getPostOrganizationsIdMembersMemberIdSuspendUrl(id,memberId),
   {
     ...options,
-    method: 'POST'
-
-
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(memberActionRequest)
   }
 );}
 
@@ -584,8 +599,8 @@ export const postOrganizationsIdMembersMemberIdSuspend = async (id: string,
 
 
 export const getPostOrganizationsIdMembersMemberIdSuspendMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(queryClient: QueryClient, options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postOrganizationsIdMembersMemberIdSuspend>>, TError,{id: string;memberId: string}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
-): UseMutationOptions<Awaited<ReturnType<typeof postOrganizationsIdMembersMemberIdSuspend>>, TError,{id: string;memberId: string}, TContext> => {
+    TContext = unknown>(queryClient: QueryClient, options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postOrganizationsIdMembersMemberIdSuspend>>, TError,{id: string;memberId: string;data?: MemberActionRequest}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
+): UseMutationOptions<Awaited<ReturnType<typeof postOrganizationsIdMembersMemberIdSuspend>>, TError,{id: string;memberId: string;data?: MemberActionRequest}, TContext> => {
 
 const mutationKey = ['postOrganizationsIdMembersMemberIdSuspend'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -597,13 +612,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postOrganizationsIdMembersMemberIdSuspend>>, {id: string;memberId: string}> = (props) => {
-          const {id,memberId} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postOrganizationsIdMembersMemberIdSuspend>>, {id: string;memberId: string;data?: MemberActionRequest}> = (props) => {
+          const {id,memberId,data} = props ?? {};
 
-          return  postOrganizationsIdMembersMemberIdSuspend(id,memberId,requestOptions)
+          return  postOrganizationsIdMembersMemberIdSuspend(id,memberId,data,requestOptions)
         }
 
-  const onSuccess = (data: Awaited<ReturnType<typeof postOrganizationsIdMembersMemberIdSuspend>>, variables: {id: string;memberId: string}, onMutateResult: TContext, context: MutationFunctionContext) => {
+  const onSuccess = (data: Awaited<ReturnType<typeof postOrganizationsIdMembersMemberIdSuspend>>, variables: {id: string;memberId: string;data?: MemberActionRequest}, onMutateResult: TContext, context: MutationFunctionContext) => {
         if (!options?.skipInvalidation) {
         queryClient.invalidateQueries({ queryKey: getGetOrganizationsQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAuthAdminUsersQueryKey() });
@@ -618,18 +633,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { ...mutationOptions, mutationFn, onSuccess }}
 
     export type PostOrganizationsIdMembersMemberIdSuspendMutationResult = NonNullable<Awaited<ReturnType<typeof postOrganizationsIdMembersMemberIdSuspend>>>
-
+    export type PostOrganizationsIdMembersMemberIdSuspendMutationBody = MemberActionRequest | undefined
     export type PostOrganizationsIdMembersMemberIdSuspendMutationError = ErrorResponse
 
     /**
  * @summary Suspend member
  */
 export const usePostOrganizationsIdMembersMemberIdSuspend = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postOrganizationsIdMembersMemberIdSuspend>>, TError,{id: string;memberId: string}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postOrganizationsIdMembersMemberIdSuspend>>, TError,{id: string;memberId: string;data?: MemberActionRequest}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof postOrganizationsIdMembersMemberIdSuspend>>,
         TError,
-        {id: string;memberId: string},
+        {id: string;memberId: string;data?: MemberActionRequest},
         TContext
       > => {
       const backupQueryClient = useQueryClient();

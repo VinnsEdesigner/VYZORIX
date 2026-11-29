@@ -57,7 +57,7 @@ describe('NotificationHistoryPage', () => {
       ),
     );
     renderPage();
-    expect(await screen.findByText('No notifications have been sent yet.')).toBeInTheDocument();
+    expect(await screen.findByText('No notifications yet')).toBeInTheDocument();
   });
 
   it('shows the unread count and the toolbar options', async () => {

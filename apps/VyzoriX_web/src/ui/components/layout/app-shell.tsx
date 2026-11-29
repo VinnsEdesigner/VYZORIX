@@ -1,5 +1,5 @@
 import { css, cx } from '@emotion/css';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
 import {
   BrandLogo,
@@ -13,9 +13,9 @@ import {
 } from '@vyzorix/ui';
 import { useVyzorTranslation } from '@/hooks/i18n';
 import { appNav, pageTabs } from './app-nav';
+import { useCapabilities } from '@/hooks/_shared';
 import {
   backTargetFor,
-  humanisePath,
   isNavItemActive,
   navTrailLabels,
   resolveNavTrail,
@@ -37,14 +37,32 @@ const APPBAR_HEIGHT = 44;
 const TABBAR_HEIGHT = 40;
 
 export function AppShell({ children, nav = appNav, topBarActions, className }: AppShellProps) {
-  const styles = useStyles2(getStyles);
   const location = useLocation();
   const pathname = stripTrailingSlash(location.pathname);
   const [menuOpen, setMenuOpen] = useState(false);
   const branding = useBranding();
   const { t } = useVyzorTranslation();
+  const capabilities = useCapabilities();
 
-  const trail = resolveNavTrail(nav, pathname);
+  const visibleNav = useMemo(
+    () =>
+      nav.map((section) => ({
+        ...section,
+        items: section.items.map((item) =>
+          item.children
+            ? {
+                ...item,
+                children: item.children.filter(
+                  (child) => !child.requiresInstanceAdmin || capabilities.hasInstanceAccess,
+                ),
+              }
+            : item,
+        ),
+      })),
+    [nav, capabilities.hasInstanceAccess],
+  );
+
+  const trail = resolveNavTrail(visibleNav, pathname);
   const tabs = pageTabs[pathname] ?? [];
   const hasTabBar = tabs.length > 1;
   const childIsTab = Boolean(trail.child && tabs.some((tab) => tab.id === trail.child?.id));
@@ -53,6 +71,14 @@ export function AppShell({ children, nav = appNav, topBarActions, className }: A
   const activeTab = activeTabId ?? tabs[0]?.id;
   const activeTabLabel = tabs.find((tab) => tab.id === activeTab)?.text;
   const backTarget = backTargetFor(pathname);
+
+  const showAppBar = Boolean(backTarget) || crumbs.length > 0 || activeTabLabel !== undefined;
+  const showTabBar = tabs.length > 1;
+
+  const chromeHeight =
+    TOPBAR_HEIGHT + (showAppBar ? APPBAR_HEIGHT : 0) + (showTabBar ? TABBAR_HEIGHT : 0);
+
+  const styles = useStyles2((theme) => getStyles(theme, chromeHeight));
 
   const activeGroupId = trail.item?.children ? trail.item.id : undefined;
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set());
@@ -119,7 +145,11 @@ export function AppShell({ children, nav = appNav, topBarActions, className }: A
         />
         <div className={styles.search}>
           <Icon name="search" size="sm" />
-          <input className={styles.searchInput} placeholder={t('shell.search')} aria-label={t('shell.search')} />
+          <input
+            className={styles.searchInput}
+            placeholder={t('shell.search')}
+            aria-label={t('shell.search')}
+          />
           <kbd className={styles.kbd}>⌘K</kbd>
         </div>
         <div className={styles.spacer} />
@@ -127,52 +157,62 @@ export function AppShell({ children, nav = appNav, topBarActions, className }: A
         <AccountMenu />
       </header>
 
-      <div className={styles.appBar}>
-        {backTarget ? (
-          <Link
-            to={backTarget.to}
-            search={backTarget.tab ? { tab: backTarget.tab } : undefined}
-            className={styles.backNav}
-            aria-label={t('shell.back')}
-          >
-            <Icon name="arrow-left" size="xl" />
-          </Link>
-        ) : (
-          <nav className={styles.crumbs} aria-label={t('shell.breadcrumb')}>
-            {crumbs.length > 0 ? (
-              crumbs.map((label, index) => (
-                <span key={`${label}-${index}`} className={styles.crumbGroup}>
-                  {index > 0 ? <span className={styles.crumbSep}>›</span> : null}
-                  <b className={index === crumbs.length - 1 ? styles.crumbCurrent : styles.crumbAncestor}>{label}</b>
-                </span>
-              ))
-            ) : (
-              <b className={styles.crumbCurrent}>{humanisePath(pathname)}</b>
-            )}
-            {hasTabBar && activeTabLabel ? (
-              <>
-                <span className={styles.crumbSep}>›</span>
-                <span className={styles.crumbTab}>{activeTabLabel}</span>
-              </>
-            ) : null}
-          </nav>
-        )}
-        <div className={styles.spacer} />
-      </div>
+      {showAppBar ? (
+        <div className={styles.appBar}>
+          {backTarget ? (
+            <Link
+              to={backTarget.to}
+              search={backTarget.tab ? { tab: backTarget.tab } : undefined}
+              className={styles.backNav}
+              aria-label={t('shell.back')}
+            >
+              <Icon name="arrow-left" size="xl" />
+            </Link>
+          ) : (
+            <nav className={styles.crumbs} aria-label={t('shell.breadcrumb')}>
+              {crumbs.length > 0 ? (
+                crumbs.map((label, index) => (
+                  <span key={`${label}-${index}`} className={styles.crumbGroup}>
+                    {index > 0 ? <span className={styles.crumbSep}>›</span> : null}
+                    <b
+                      className={
+                        index === crumbs.length - 1 ? styles.crumbCurrent : styles.crumbAncestor
+                      }
+                    >
+                      {label}
+                    </b>
+                  </span>
+                ))
+              ) : (
+                <span />
+              )}
+              {hasTabBar && activeTabLabel ? (
+                <>
+                  <span className={styles.crumbSep}>›</span>
+                  <span className={styles.crumbTab}>{activeTabLabel}</span>
+                </>
+              ) : null}
+            </nav>
+          )}
+          <div className={styles.spacer} />
+        </div>
+      ) : null}
 
-      <nav className={styles.tabBar} aria-label={t('shell.pageTabs')}>
-        {tabs.map((tab) => (
-          <Link
-            key={tab.id}
-            to={pathname}
-            search={{ tab: tab.id }}
-            className={cx(styles.tab, tab.id === activeTab && styles.tabActive)}
-            aria-current={tab.id === activeTab ? 'page' : undefined}
-          >
-            {t(`tab.${tab.id}`, { defaultValue: tab.text })}
-          </Link>
-        ))}
-      </nav>
+      {showTabBar ? (
+        <nav className={styles.tabBar} aria-label={t('shell.pageTabs')}>
+          {tabs.map((tab) => (
+            <Link
+              key={tab.id}
+              to={pathname}
+              search={{ tab: tab.id }}
+              className={cx(styles.tab, tab.id === activeTab && styles.tabActive)}
+              aria-current={tab.id === activeTab ? 'page' : undefined}
+            >
+              {t(`tab.${tab.id}`, { defaultValue: tab.text })}
+            </Link>
+          ))}
+        </nav>
+      ) : null}
 
       <div className={styles.body}>
         {menuOpen ? (
@@ -196,9 +236,11 @@ export function AppShell({ children, nav = appNav, topBarActions, className }: A
             />
           </div>
           <div className={styles.megaScroll}>
-            {nav.map((section) => (
+            {visibleNav.map((section) => (
               <div key={section.id} className={styles.navSection}>
-                <div className={styles.navSectionLabel}>{t(`nav.${section.id}`, { defaultValue: section.label })}</div>
+                <div className={styles.navSectionLabel}>
+                  {t(`nav.${section.id}`, { defaultValue: section.label })}
+                </div>
                 {section.items.map((item) => {
                   const itemActive = isNavItemActive(item, pathname);
                   const isGroup = Boolean(item.children?.length);
@@ -217,7 +259,9 @@ export function AppShell({ children, nav = appNav, topBarActions, className }: A
                             <Icon name={item.icon} size="md" />
                           </span>
                         ) : null}
-                        <span className={styles.navLabel}>{t(`nav.${item.id}`, { defaultValue: item.text })}</span>
+                        <span className={styles.navLabel}>
+                          {t(`nav.${item.id}`, { defaultValue: item.text })}
+                        </span>
                       </Link>
                     );
                   }
@@ -238,7 +282,9 @@ export function AppShell({ children, nav = appNav, topBarActions, className }: A
                             <Icon name={item.icon} size="md" />
                           </span>
                         ) : null}
-                        <span className={styles.navLabel}>{t(`nav.${item.id}`, { defaultValue: item.text })}</span>
+                        <span className={styles.navLabel}>
+                          {t(`nav.${item.id}`, { defaultValue: item.text })}
+                        </span>
                         <Icon
                           name="chevron-down"
                           size="sm"
@@ -249,14 +295,18 @@ export function AppShell({ children, nav = appNav, topBarActions, className }: A
                         <div id={`nav-group-${item.id}`} className={styles.navGroupBody}>
                           {item.children?.map((child) => {
                             const target = splitUrl(child.url);
-                            const childActive = target.path === pathname && target.tab === (activeTab ?? null);
+                            const childActive =
+                              target.path === pathname && target.tab === (activeTab ?? null);
                             return (
                               <Link
                                 key={child.id}
                                 to={target.path}
                                 search={target.tab ? { tab: target.tab } : undefined}
                                 onClick={() => setMenuOpen(false)}
-                                className={cx(styles.navChild, childActive && styles.navChildActive)}
+                                className={cx(
+                                  styles.navChild,
+                                  childActive && styles.navChildActive,
+                                )}
                                 aria-current={childActive ? 'page' : undefined}
                               >
                                 {t(`nav.${child.id}`, { defaultValue: child.text })}
@@ -281,7 +331,7 @@ export function AppShell({ children, nav = appNav, topBarActions, className }: A
   );
 }
 
-const getStyles = (theme: VyzorixTheme) => ({
+const getStyles = (theme: VyzorixTheme, chromeHeight: number) => ({
   chrome: css({
     display: 'flex',
     flexDirection: 'column',
@@ -390,8 +440,14 @@ const getStyles = (theme: VyzorixTheme) => ({
   }),
   crumbGroup: css({ display: 'inline-flex', alignItems: 'center', gap: theme.spacing(0.75) }),
   crumbSep: css({ color: theme.colors.text.disabled }),
-  crumbAncestor: css({ color: theme.colors.text.secondary, fontWeight: theme.typography.fontWeightRegular }),
-  crumbCurrent: css({ color: theme.colors.text.primary, fontWeight: theme.typography.fontWeightMedium }),
+  crumbAncestor: css({
+    color: theme.colors.text.secondary,
+    fontWeight: theme.typography.fontWeightRegular,
+  }),
+  crumbCurrent: css({
+    color: theme.colors.text.primary,
+    fontWeight: theme.typography.fontWeightMedium,
+  }),
   crumbTab: css({ color: theme.colors.text.secondary }),
   tabBar: css({
     display: 'flex',
@@ -425,13 +481,13 @@ const getStyles = (theme: VyzorixTheme) => ({
   body: css({ display: 'flex', flex: 1, minHeight: 0 }),
   scrim: css({
     position: 'fixed',
-    inset: `${TOPBAR_HEIGHT + APPBAR_HEIGHT + TABBAR_HEIGHT}px 0 0 0`,
+    inset: `${chromeHeight}px 0 0 0`,
     background: 'rgba(0, 0, 0, 0.45)',
     zIndex: theme.zIndex.sidemenu - 1,
   }),
   megaNav: css({
     position: 'fixed',
-    top: TOPBAR_HEIGHT + APPBAR_HEIGHT + TABBAR_HEIGHT,
+    top: chromeHeight,
     left: 0,
     bottom: 0,
     width: 0,
@@ -440,7 +496,9 @@ const getStyles = (theme: VyzorixTheme) => ({
     overflow: 'hidden',
     display: 'flex',
     flexDirection: 'column',
-    background: theme.isDark ? darken(theme.colors.background.canvas, 0.45) : theme.colors.background.primary,
+    background: theme.isDark
+      ? darken(theme.colors.background.canvas, 0.45)
+      : theme.colors.background.primary,
     zIndex: theme.zIndex.sidemenu,
     opacity: 0,
     pointerEvents: 'none',
@@ -461,7 +519,12 @@ const getStyles = (theme: VyzorixTheme) => ({
     padding: theme.spacing(0, 1.5),
     borderBottom: `1px solid ${theme.colors.border.weak}`,
   }),
-  megaScroll: css({ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: theme.spacing(0.5, 1, 2) }),
+  megaScroll: css({
+    flex: 1,
+    overflowY: 'auto',
+    overflowX: 'hidden',
+    padding: theme.spacing(0.5, 1, 2),
+  }),
   navSection: css({ padding: theme.spacing(0.5, 0) }),
   navSectionLabel: css({
     fontSize: 12,

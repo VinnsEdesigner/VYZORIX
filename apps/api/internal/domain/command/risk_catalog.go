@@ -64,16 +64,6 @@ var riskRegistry = map[string]CommandRiskProfile{
 	"device.wake_up":      {Tier: RiskTierLow},
 	"device.check_update": {Tier: RiskTierLow},
 	"device.status":       {Tier: RiskTierZero},
-	"device.reboot": {
-		Tier:                 RiskTierHigh,
-		RequiresConfirmation: true,
-		ConfirmationTTL:      DefaultConfirmationTTL,
-	},
-	"device.factory_reset": {
-		Tier:                 RiskTierCritical,
-		RequiresConfirmation: true,
-		ConfirmationTTL:      2 * time.Minute,
-	},
 
 	// Interactive shell: run one command on the device and return its output.
 	// High, not critical: it is stateless and scoped to the caller's own devices.
@@ -87,7 +77,7 @@ var riskRegistry = map[string]CommandRiskProfile{
 
 	// Opening a terminal session is destructive-adjacent: a shell is arbitrary,
 	// stateful code execution with no undo, so it is critical and requires an
-	// explicit confirmation, matching factory_reset.
+	// explicit confirmation, the same tier as every other irreversible action.
 	TypePTYSessionOpen: {
 		Tier:                 RiskTierCritical,
 		RequiresConfirmation: true,

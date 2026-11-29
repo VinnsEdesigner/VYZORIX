@@ -237,8 +237,8 @@ func (h *gqlHandler) Handle(c *gin.Context) {
 	}
 
 	// Extract user from gin context (set by cookieAuth or tenantAPIKeyAuth).
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		c.JSON(http.StatusUnauthorized, gin.H{
 			"errors": []gin.H{{"message": "authentication required"}},
 		})
@@ -251,7 +251,7 @@ func (h *gqlHandler) Handle(c *gin.Context) {
 
 	// Add user, organization, and MFA state to GraphQL context so the
 	// command risk gate sees the same actor attributes as the REST path.
-	ctx := gqlcontext.WithUser(c.Request.Context(), op)
+	ctx := gqlcontext.WithUser(c.Request.Context(), user)
 	ctx = gqlcontext.WithOrganizationID(ctx, orgID)
 	if sess := middleware.GetSession(c); sess != nil && sess.MFAVerifiedAt != nil {
 		ctx = gqlcontext.WithMFAVerified(ctx, true)
@@ -384,8 +384,8 @@ func (h *gqlBatchHandler) Handle(c *gin.Context) {
 	}
 
 	// Extract user from gin context (set by cookieAuth or tenantAPIKeyAuth).
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		c.JSON(http.StatusUnauthorized, gin.H{
 			"errors": []gin.H{{"message": "authentication required"}},
 		})
@@ -397,7 +397,7 @@ func (h *gqlBatchHandler) Handle(c *gin.Context) {
 
 	// Add user, organization, and MFA state to GraphQL context so the
 	// command risk gate sees the same actor attributes as the REST path.
-	ctx := gqlcontext.WithUser(c.Request.Context(), op)
+	ctx := gqlcontext.WithUser(c.Request.Context(), user)
 	ctx = gqlcontext.WithOrganizationID(ctx, orgID)
 	if sess := middleware.GetSession(c); sess != nil && sess.MFAVerifiedAt != nil {
 		ctx = gqlcontext.WithMFAVerified(ctx, true)

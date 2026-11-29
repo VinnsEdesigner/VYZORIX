@@ -1,8 +1,6 @@
 import { css } from '@emotion/css';
 import { Link } from '@tanstack/react-router';
 import { Alert, Button, Icon, Tag, useStyles2, type VyzorixTheme } from '@vyzorix/ui';
-import { describeError } from '@/lib/error';
-import { notifyError, notifySuccess } from '@/stores/toast-store';
 import { providerById, providerInstallable, type ProviderId } from '@/lib/provisioning/providers';
 import { useAuthorizeProvider } from '@/hooks/provisioning';
 
@@ -14,7 +12,7 @@ interface ProviderDetailProps {
 export function ProviderDetail({ providerId, canWrite }: ProviderDetailProps) {
   const styles = useStyles2(getStyles);
   const provider = providerById(providerId);
-  const { authorizeGithub, isAuthorizing, isError, error } = useAuthorizeProvider();
+  const { authorizeGithub } = useAuthorizeProvider();
 
   if (!provider) {
     return <p className={styles.prose}>Unknown provider.</p>;
@@ -22,14 +20,8 @@ export function ProviderDetail({ providerId, canWrite }: ProviderDetailProps) {
 
   const installable = providerInstallable(provider.id);
 
-  const authorize = async () => {
-    try {
-      await authorizeGithub(`${window.location.origin}/admin/provisioning/providers/${provider.id}`);
-      notifySuccess('Redirecting to ' + provider.name, 'Approve the request there to finish.');
-    } catch (caught) {
-
-      notifyError(`Could not start ${provider.name} authorisation`, describeError(caught));
-    }
+  const authorize = () => {
+    authorizeGithub(`${window.location.origin}/admin/provisioning/providers/${provider.id}`);
   };
 
   return (
@@ -76,13 +68,11 @@ export function ProviderDetail({ providerId, canWrite }: ProviderDetailProps) {
           <Button
             variant="primary"
             icon="log-in"
-            loading={isAuthorizing}
             disabled={!installable}
-            onClick={() => void authorize()}
+            onClick={authorize}
           >
-            {isAuthorizing ? 'Opening ' + provider.name + '…' : `Authorise with ${provider.name}`}
+            {`Authorise with ${provider.name}`}
           </Button>
-          {isError ? <span className={styles.errorText}>{describeError(error)}</span> : null}
         </footer>
       ) : (
         <p className={styles.prose}>You can read this page, but authorising needs admin authority.</p>
@@ -161,5 +151,4 @@ const getStyles = (theme: VyzorixTheme) => ({
     paddingTop: theme.spacing(1),
     flexWrap: 'wrap',
   }),
-  errorText: css({ fontSize: theme.typography.sm.fontSize, color: theme.colors.error.text }),
 });

@@ -26,11 +26,13 @@ const InvitationMaxTTL = 30 * 24 * time.Hour
 const MaxPendingInvitationsPerOrg = 20
 
 var (
-	ErrMaxInvitationsReached = errors.New("maximum pending invitations reached")
-	ErrCannotInviteSelf      = errors.New("cannot invite yourself")
-	ErrInvitationNotFound    = errors.New("invitation not found")
-	ErrAlreadyOrgMember      = errors.New("operator is already a member of this organization")
-	ErrOrgAtCapacity         = errors.New("organization has reached its member limit")
+	ErrMaxInvitationsReached      = errors.New("maximum pending invitations reached")
+	ErrCannotInviteSelf           = errors.New("cannot invite yourself")
+	ErrInvitationNotFound         = errors.New("invitation not found")
+	ErrAlreadyOrgMember           = errors.New("operator is already a member of this organization")
+	ErrOrgAtCapacity              = errors.New("organization has reached its member limit")
+	ErrInvitationDomainNotAllowed = errors.New("that email domain is not allowed by this organisation")
+	ErrInvalidInvitationEmail     = errors.New("that is not a valid email address")
 )
 
 // isUniqueConstraintError checks if the error is a unique constraint violation.
@@ -65,6 +67,18 @@ func (noopInvitationMetrics) InvitationAccepted()       {}
 func (noopInvitationMetrics) InvitationRejected()       {}
 func (noopInvitationMetrics) InvitationExpired(_ int64) {}
 
+// InvitationPolicySource supplies the organisation policies the invitation flow
+// honours. Declared as an interface so the service depends on the two values it
+// needs rather than the whole policy store, and so a nil source falls back to the
+// built-in defaults (7 days, any domain) rather than failing.
+type InvitationPolicySource interface {
+	// InvitationExpiryDays returns the organisation's invitation lifetime in days.
+	InvitationExpiryDays(ctx context.Context, orgID string) (int, error)
+	// AllowedInvitationDomains returns the domains an invitation may target. An
+	// empty list means no restriction.
+	AllowedInvitationDomains(ctx context.Context, orgID string) ([]string, error)
+}
+
 // InvitationService handles invitation operations.
 type InvitationService struct {
 	invitationRepo organization.InvitationRepository
@@ -75,8 +89,15 @@ type InvitationService struct {
 	emailService   EmailService
 	metrics        InvitationMetrics
 	logger         *slog.Logger
+	policy         InvitationPolicySource
 	baseURL        string
 	emailWg        sync.WaitGroup
+}
+
+// SetPolicySource wires the organisation policy reader. Optional: when unset the
+// service uses InvitationDefaultTTL and allows any domain.
+func (s *InvitationService) SetPolicySource(source InvitationPolicySource) {
+	s.policy = source
 }
 
 // NewInvitationService creates a new InvitationService.
@@ -195,12 +216,83 @@ func (s *InvitationService) validateAndPrepareInvitation(ctx context.Context, or
 		return nil, nil, nil, limitErr
 	}
 
+	// M3: an organisation may restrict invitations to its own domains. Checked
+	// before the invitation is built so a refused address never becomes a row.
+	if err := s.checkAllowedDomain(ctx, orgID, email); err != nil {
+		return nil, nil, nil, err
+	}
+
 	inv, invErr := organization.NewInvitation(uuid.New().String(), orgID, email, role, inviterID)
 	if invErr != nil {
 		return nil, nil, nil, invErr
 	}
 
+	// M2: the organisation's expiry applies to this invitation. It is stamped on the
+	// row now, so shortening the policy later cannot retroactively invalidate a link
+	// that was already sent.
+	days, expiryErr := s.invitationExpiryDays(ctx, orgID)
+	if expiryErr != nil {
+		return nil, nil, nil, expiryErr
+	}
+	inv.ExpiresAt = time.Now().Add(time.Duration(days) * 24 * time.Hour)
+
 	return member, org, inv, nil
+}
+
+// invitationExpiryDays returns the organisation's invitation lifetime.
+//
+// A policy read failure is returned rather than silently replaced by the default:
+// falling back would quietly weaken a tenant's configured security window, and an
+// invitation that outlives its organisation's policy is exactly the outcome the
+// setting exists to prevent. An unset or zero value uses the built-in default.
+func (s *InvitationService) invitationExpiryDays(ctx context.Context, orgID string) (int, error) {
+	if s.policy == nil {
+		return int(InvitationDefaultTTL / (24 * time.Hour)), nil
+	}
+
+	days, err := s.policy.InvitationExpiryDays(ctx, orgID)
+	if err != nil {
+		return 0, err
+	}
+
+	if days <= 0 {
+		return int(InvitationDefaultTTL / (24 * time.Hour)), nil
+	}
+
+	return days, nil
+}
+
+// checkAllowedDomain refuses an invitation to an address outside the
+// organisation's allowed domains. An empty list means no restriction.
+//
+// The match is on the whole domain, case-insensitively, so "acme.io" admits
+// "a@acme.io" but not "a@evil-acme.io" or "a@acme.io.attacker.net".
+func (s *InvitationService) checkAllowedDomain(ctx context.Context, orgID, email string) error {
+	if s.policy == nil {
+		return nil
+	}
+
+	allowed, err := s.policy.AllowedInvitationDomains(ctx, orgID)
+	if err != nil {
+		return err
+	}
+	if len(allowed) == 0 {
+		return nil
+	}
+
+	at := strings.LastIndex(email, "@")
+	if at < 0 || at == len(email)-1 {
+		return ErrInvalidInvitationEmail
+	}
+
+	domain := strings.ToLower(email[at+1:])
+	for _, candidate := range allowed {
+		if strings.ToLower(candidate) == domain {
+			return nil
+		}
+	}
+
+	return ErrInvitationDomainNotAllowed
 }
 
 // checkInvitationLimits checks pending invitation limits.

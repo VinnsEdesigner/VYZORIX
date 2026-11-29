@@ -16,6 +16,7 @@ describe('connectivity hooks', () => {
   beforeEach(() => {
     useConnectivityStore.setState({
       isOnline: true,
+      checked: true,
       wasOnline: true,
       lastChecked: 0,
       effectiveType: '4g',
@@ -83,6 +84,7 @@ describe('connectivity hooks', () => {
       const { result } = renderHook(() => useConnectivityState());
       expect(result.current).toEqual({
         isOnline: true,
+        checked: true,
         wasOnline: true,
         lastChecked: 0,
         effectiveType: '4g',
@@ -106,10 +108,9 @@ describe('connectivity hooks', () => {
   });
 
   describe('useInitConnectivity', () => {
-    it('returns a callback that calls checkConnectivity', () => {
-      const { result } = renderHook(() => useInitConnectivity());
-      expect(typeof result.current).toBe('function');
-      act(() => result.current());
+
+    it('probes reachability on mount without the caller doing anything', () => {
+      renderHook(() => useInitConnectivity());
       expect(useConnectivityStore.getState().checkConnectivity).toHaveBeenCalled();
     });
   });

@@ -48,13 +48,13 @@ func (h *LockoutHandler) Middleware() gin.HandlerFunc {
 // @Failure      401  {object}  openapi.ErrorResponse  "not authenticated"
 // @Router       /auth/lockout/status [get]
 func (h *LockoutHandler) GetLockoutStatus(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "")
 		return
 	}
 
-	locked, attemptsRemaining, retryAfter := h.lockout.GetLockoutInfo(op.Email)
+	locked, attemptsRemaining, retryAfter := h.lockout.GetLockoutInfo(user.Email)
 	if locked {
 		h.presenter.OK(c, openapi.LockoutStatusResult{
 			Locked:     true,
@@ -81,8 +81,8 @@ func (h *LockoutHandler) GetLockoutStatus(c *gin.Context) {
 // @Failure      404  {object}  openapi.ErrorResponse  "user not found"
 // @Router       /instance/lockout/unlock/{user_id} [post]
 func (h *LockoutHandler) UnlockAccount(c *gin.Context) {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "")
 		return
 	}
@@ -105,6 +105,6 @@ func (h *LockoutHandler) UnlockAccount(c *gin.Context) {
 	// Clear lockout using in-memory lockout (email-based).
 	h.lockout.RecordSuccessfulAttempt(targetOp.Email)
 
-	h.presenter.AdminAction(c, op.ID, "unlock_account", "user", targetUserID, nil)
+	h.presenter.AdminAction(c, user.ID, "unlock_account", "user", targetUserID, nil)
 	h.presenter.OK(c, openapi.SuccessResult{Success: true, Message: "Account unlocked successfully"})
 }

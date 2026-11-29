@@ -29,6 +29,7 @@ import type {
 
 import type {
   ErrorResponse,
+  GetAuthMeNotificationsDevicesParams,
   GetAuthMeNotificationsHistoryParams,
   MarkNotificationsReadResult,
   NotificationHistoryResult,
@@ -63,6 +64,122 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetAuthMeNotificationsDevicesUrl = (params?: GetAuthMeNotificationsDevicesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/auth/me/notifications/devices?${stringifiedParams}` : `/auth/me/notifications/devices`
+}
+
+/**
+ * Returns the current user's device-lifecycle notifications on every channel. These are excluded from the general history so a device event is reported in exactly one place; this is that place.
+ * @summary List device notifications
+ */
+export const getAuthMeNotificationsDevices = async (params?: GetAuthMeNotificationsDevicesParams, options?: Parameters<typeof customAxios>[1]): Promise<NotificationHistoryResult> => {
+
+  return customAxios<NotificationHistoryResult>(getGetAuthMeNotificationsDevicesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAuthMeNotificationsDevicesQueryKey = (params?: GetAuthMeNotificationsDevicesParams,) =>
+    organizationScopedQueryKey({ params }, { url: `/auth/me/notifications/devices` });
+
+
+export const useGetAuthMeNotificationsDevicesQueryOptions = <TData = Awaited<ReturnType<typeof getAuthMeNotificationsDevices>>, TError = ErrorResponse>(params?: GetAuthMeNotificationsDevicesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthMeNotificationsDevices>>, TError, TData>>, request?: SecondParameter<typeof customAxios>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  organizationScopedQueryKey({ params }, { url: `/auth/me/notifications/devices`, queryOptions });
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAuthMeNotificationsDevices>>> = ({ signal }) => getAuthMeNotificationsDevices(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAuthMeNotificationsDevices>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAuthMeNotificationsDevicesQueryResult = NonNullable<Awaited<ReturnType<typeof getAuthMeNotificationsDevices>>>
+export type GetAuthMeNotificationsDevicesQueryError = ErrorResponse
+
+
+export function useGetAuthMeNotificationsDevices<TData = Awaited<ReturnType<typeof getAuthMeNotificationsDevices>>, TError = ErrorResponse>(
+ params: undefined |  GetAuthMeNotificationsDevicesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthMeNotificationsDevices>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAuthMeNotificationsDevices>>,
+          TError,
+          Awaited<ReturnType<typeof getAuthMeNotificationsDevices>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAuthMeNotificationsDevices<TData = Awaited<ReturnType<typeof getAuthMeNotificationsDevices>>, TError = ErrorResponse>(
+ params?: GetAuthMeNotificationsDevicesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthMeNotificationsDevices>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAuthMeNotificationsDevices>>,
+          TError,
+          Awaited<ReturnType<typeof getAuthMeNotificationsDevices>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAuthMeNotificationsDevices<TData = Awaited<ReturnType<typeof getAuthMeNotificationsDevices>>, TError = ErrorResponse>(
+ params?: GetAuthMeNotificationsDevicesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthMeNotificationsDevices>>, TError, TData>>, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List device notifications
+ */
+
+export function useGetAuthMeNotificationsDevices<TData = Awaited<ReturnType<typeof getAuthMeNotificationsDevices>>, TError = ErrorResponse>(
+ params?: GetAuthMeNotificationsDevicesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthMeNotificationsDevices>>, TError, TData>>, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = useGetAuthMeNotificationsDevicesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+/**
+ * @summary List device notifications
+ */
+export const invalidateGetAuthMeNotificationsDevices = async (
+ queryClient: QueryClient, params?: GetAuthMeNotificationsDevicesParams, options?: InvalidateOptions
+  ): Promise<QueryClient> => {
+
+  await queryClient.invalidateQueries({ queryKey: organizationScopedQueryKey({ params }, { url: `/auth/me/notifications/devices` }) }, options);
+
+  return queryClient;
+}
+
+
+
 
 export const getGetAuthMeNotificationsHistoryUrl = (params?: GetAuthMeNotificationsHistoryParams,) => {
   const normalizedParams = new URLSearchParams();

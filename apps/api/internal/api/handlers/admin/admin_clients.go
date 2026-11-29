@@ -55,8 +55,8 @@ func NewClientsHandler(clientService *client.Service) *ClientsHandler {
 
 // requireAdmin is middleware that ensures the request is from an admin user in the org context.
 func requireAdmin(c *gin.Context) bool {
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		_ = c.Error(apperrors.NewServerError(apperrors.CodeAuthTokenInvalid, "unauthorized"))
 		return false
 	}
@@ -69,7 +69,7 @@ func requireAdmin(c *gin.Context) bool {
 	}
 
 	// Check if user is super_admin in this specific organization.
-	if !op.IsSuperAdminIn(orgID) {
+	if !user.IsSuperAdminIn(orgID) {
 		_ = c.Error(apperrors.NewServerError(apperrors.CodeAuthzInsufficientPermissions, "admin access required"))
 		return false
 	}

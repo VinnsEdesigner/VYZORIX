@@ -8,7 +8,6 @@ import (
 	"github.com/gin-gonic/gin"
 
 	appsvc "github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/auth"
-	infraConfig "github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/config"
 	cryptohmac "github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/crypto"
 	infraauth "github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/security"
 )
@@ -24,11 +23,8 @@ type MiddlewareFactory struct {
 	csrfProtector       *CSRFProtector
 	authService         *appsvc.AuthService
 	signatureVerifier   *SignatureVerifier
-	ssrCleanup          func()
 	ipIntelligence      *IPIntelligence
 	sessionManager      *infraauth.SessionManager
-	publicDir           string
-	jwtSecret           string
 	allowedOrigins      []string
 	authRateLimitPerMin int
 	hmacWindow          time.Duration
@@ -68,8 +64,6 @@ func NewMiddlewareFactory(
 		allowedOrigins:      cfg.AllowedOrigins,
 		enforceHMAC:         cfg.EnforceHMAC,
 		hmacWindow:          cfg.HMACWindow,
-		publicDir:           cfg.PublicDir,
-		jwtSecret:           cfg.JWTSecret,
 		rateLimitPerMinute:  cfg.RateLimitPerMin,
 		authRateLimitPerMin: cfg.AuthRateLimitMin,
 	}
@@ -222,21 +216,6 @@ func (f *MiddlewareFactory) PreventUserEnum() gin.HandlerFunc {
 // IPIntelligence returns the IP intelligence middleware.
 func (f *MiddlewareFactory) IPIntelligence() *IPIntelligence {
 	return f.ipIntelligence
-}
-
-// =============================================================================.
-// SSR Proxy.
-// =============================================================================.
-
-// SSRProxy returns the SSR proxy middleware if configured.
-func (f *MiddlewareFactory) SSRProxy(ssrConfig infraConfig.SSRConfig) gin.HandlerFunc {
-	if !ssrConfig.EnableSSR || ssrConfig.SSRServerURL == "" {
-		return func(c *gin.Context) { c.Next() }
-	}
-
-	handler, cleanup := SSRProxy(f.log, ssrConfig, f.publicDir, f.jwtSecret)
-	f.ssrCleanup = cleanup
-	return handler
 }
 
 // =============================================================================.

@@ -118,7 +118,7 @@ func (h *RegisterHandler) Handle(c *gin.Context) {
 	}
 
 	// Log successful registration.
-	h.presenter.RegisterSuccess(c, result.UserID)
+	h.presenter.RegisterSuccess(c, result.UserID, req.Email)
 
 	// Send verification email after successful registration.
 	if err := h.sendVerificationEmail(c.Request.Context(), req.Email, req.Name, result.UserID); err != nil {

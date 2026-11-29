@@ -1,5 +1,15 @@
 import { createAvatar, type Style } from '@dicebear/core';
-import { bottts, lorelei, micah, notionists, openPeeps, personas } from '@dicebear/collection';
+import {
+  adventurer,
+  avataaars,
+  bigSmile,
+  bottts,
+  lorelei,
+  micah,
+  notionists,
+  openPeeps,
+  personas,
+} from '@dicebear/collection';
 
 type EmptyIllustration =
   | 'sources'
@@ -10,7 +20,12 @@ type EmptyIllustration =
   | 'overview'
   | 'serviceAccounts'
   | 'scheduler'
-  | 'browse';
+  | 'browse'
+
+  | 'notificationInbox'
+  | 'notificationDevices'
+  | 'notificationFiltered'
+  | 'notificationEmpty';
 
 interface StyleChoice {
   style: Style<Record<string, unknown>>;
@@ -27,6 +42,11 @@ const CHOICES: Record<EmptyIllustration, StyleChoice> = {
   serviceAccounts: { style: bottts, seed: 'vyzorix-service-accounts' },
   scheduler: { style: micah, seed: 'vyzorix-scheduler' },
   browse: { style: notionists, seed: 'vyzorix-browse' },
+
+  notificationInbox: { style: adventurer, seed: 'vyzorix-notification-inbox' },
+  notificationDevices: { style: avataaars, seed: 'vyzorix-notification-devices' },
+  notificationFiltered: { style: bigSmile, seed: 'vyzorix-notification-filtered' },
+  notificationEmpty: { style: avataaars, seed: 'vyzorix-notification-empty-alt' },
 };
 
 export function emptyStateAvatar(kind: EmptyIllustration, size = 600): string {

@@ -550,15 +550,15 @@ func (s *APIKeyService) GetGlobalStats(ctx context.Context) (*domain.GlobalAPIKe
 	}
 
 	topStats := make([]domain.TopUserStat, 0, len(topOps))
-	for _, op := range topOps {
-		activeCount, cErr := s.repo.CountByUserThisMonth(ctx, op.UserID)
+	for _, user := range topOps {
+		activeCount, cErr := s.repo.CountByUserThisMonth(ctx, user.UserID)
 		if cErr != nil {
 			return nil, fmt.Errorf("failed to count operator keys: %w", cErr)
 		}
 		topStats = append(topStats, domain.TopUserStat{
-			UserID:         op.UserID,
-			UserName:       op.UserName,
-			TotalRequests:  op.TotalRequests,
+			UserID:         user.UserID,
+			UserName:       user.UserName,
+			TotalRequests:  user.TotalRequests,
 			ActiveKeyCount: activeCount,
 		})
 	}

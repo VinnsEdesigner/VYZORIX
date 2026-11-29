@@ -62,19 +62,19 @@ func (h *Handler) resolveCaller(c *gin.Context, orgID string) (*deploy.Caller, s
 		}, identity.CreatedBy, true
 	}
 
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		return nil, "", false
 	}
 
-	member := h.membership(c, op, orgID)
+	member := h.membership(c, user, orgID)
 	if member == nil {
 		return nil, "", false
 	}
 
 	var grants []*permission.ResourcePermission
 	if h.grants != nil {
-		grants, _ = h.grants.ListEffective(c.Request.Context(), op.ID, orgID)
+		grants, _ = h.grants.ListEffective(c.Request.Context(), user.ID, orgID)
 	}
 
 	return &deploy.Caller{
@@ -82,13 +82,13 @@ func (h *Handler) resolveCaller(c *gin.Context, orgID string) (*deploy.Caller, s
 		Permissions:   permission.UnionScopes(string(member.Role), grants),
 		Authenticated: true,
 		IsSuperAdmin:  member.Role.IsSuperAdmin(),
-	}, op.ID, true
+	}, user.ID, true
 }
 
 // membership returns the active membership for the user in the org, from the
 // in-memory set first and the database second.
-func (h *Handler) membership(c *gin.Context, op *user.User, orgID string) *organization.OrganizationMember {
-	if m := op.GetMembership(orgID); m != nil && m.IsActive() {
+func (h *Handler) membership(c *gin.Context, user *user.User, orgID string) *organization.OrganizationMember {
+	if m := user.GetMembership(orgID); m != nil && m.IsActive() {
 		return m
 	}
 
@@ -96,7 +96,7 @@ func (h *Handler) membership(c *gin.Context, op *user.User, orgID string) *organ
 		return nil
 	}
 
-	loaded, err := h.membershipChecker.GetMembership(c.Request.Context(), op.ID, orgID)
+	loaded, err := h.membershipChecker.GetMembership(c.Request.Context(), user.ID, orgID)
 	if err != nil {
 		return nil
 	}

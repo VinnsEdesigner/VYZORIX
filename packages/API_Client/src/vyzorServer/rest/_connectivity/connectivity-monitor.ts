@@ -10,6 +10,9 @@ import { DEFAULT_CONNECTIVITY_CONFIG } from './connectivity.types';
 
 const STORAGE_KEY = 'vyzorix_offline_queue';
 
+/** How often an idle page re-probes the server, so a lost connection is noticed. */
+const HEARTBEAT_INTERVAL_MS = 30_000;
+
 interface SerializedRequest {
   id: string;
   method: string;
@@ -121,15 +124,29 @@ async function checkWebConnectivity(): Promise<boolean> {
   try {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 5000);
+    // GET, not HEAD: the proxy serves /health as a GET route only, so a HEAD probe
+    // answered 404 and the monitor concluded the server was unreachable while it was
+    // perfectly healthy. A probe must use the method the endpoint actually supports.
     const response = await fetch(`${window.location.origin}/health`, {
-      method: 'HEAD',
+      method: 'GET',
       cache: 'no-cache',
       signal: controller.signal,
     });
     clearTimeout(timeoutId);
-    return response.ok;
+
+    // A 404/5xx means "reached the server, it is unhappy", which is a different fact from
+    // "no network". Only a transport failure falls through to the catch below.
+    return response.status < 500;
   } catch {
-    return navigator.onLine;
+    // The request never completed: no network, DNS failure, a captive portal, or the
+    // timeout fired. In every one of those cases this origin is unreachable, which is
+    // exactly what the offline banner reports — so the answer is "offline".
+    //
+    // It must NOT fall back to `navigator.onLine`. That flag is true behind a captive
+    // portal and behind a server that has died, which is the case the heartbeat exists to
+    // catch: falling back to it made the probe report "online" forever while /health was
+    // refusing connections, so the banner never appeared.
+    return false;
   }
 }
 
@@ -157,6 +174,8 @@ export function createConnectivityMonitor(
     isOnline,
     wasOnline: isOnline,
     lastChecked: Date.now(),
+    // Not yet decided: the value above is the browser's guess, not a probe result.
+    checked: false,
   };
 
   const subscribers = new Set<ConnectivityCallback>();
@@ -178,8 +197,17 @@ export function createConnectivityMonitor(
     const prevState = { ...state };
     state = { ...state, ...updates, lastChecked: Date.now() };
 
-    if (prevState.isOnline !== state.isOnline) {
-      console.log(`[Connectivity] ${prevState.isOnline ? 'ONLINE' : 'OFFLINE'} → ${state.isOnline ? 'ONLINE' : 'OFFLINE'}`);
+    // Notify on a change of either flag: a probe that confirms the seed value still moves
+    // the state from "unchecked" to "checked", and a consumer waiting for a decision needs
+    // that transition. Callers must therefore pass `checked` in `updates` rather than
+    // assigning it to `state` first — a pre-assignment makes prevState and state agree, so
+    // this comparison sees no change and never notifies.
+    if (prevState.isOnline !== state.isOnline || prevState.checked !== state.checked) {
+      const transition =
+        prevState.isOnline === state.isOnline
+          ? `CHECKED ${state.isOnline ? 'ONLINE' : 'OFFLINE'}`
+          : `${prevState.isOnline ? 'ONLINE' : 'OFFLINE'} → ${state.isOnline ? 'ONLINE' : 'OFFLINE'}`;
+      console.log(`[Connectivity] ${transition}`);
       notifySubscribers();
 
       if (state.isOnline && !prevState.isOnline) {
@@ -188,9 +216,12 @@ export function createConnectivityMonitor(
     }
   }
 
-  function handleNetworkChange(online: boolean): void {
+  // `checked` is optional here because the two callers mean different things. A browser
+  // online/offline event is only a hint, so it leaves the decision flag alone; a transport
+  // failure or success is direct evidence, so it passes checked: true and settles the state.
+  function handleNetworkChange(online: boolean, checked?: boolean): void {
     isOnline = online;
-    updateState({ isOnline, wasOnline: online });
+    updateState(checked === undefined ? { isOnline, wasOnline: online } : { isOnline, wasOnline: online, checked });
   }
 
   async function executeRequest(request: QueuedRequest): Promise<unknown> {
@@ -334,8 +365,55 @@ export function createConnectivityMonitor(
       const connected = isReactNative()
         ? await checkReactNativeConnectivity()
         : await checkWebConnectivity();
-      updateState({ isOnline: connected });
+      // The probe result is the decision, so `checked` becomes true here even when the
+      // answer equals the seed. It is passed to updateState rather than assigned to
+      // `state` first, so updateState's change detection can see the transition.
+      updateState({ isOnline: connected, checked: true });
       return connected;
+    },
+
+    // A transport-level failure is direct evidence the server is unreachable, so it flips
+    // the state at once instead of waiting for the next probe. That is what makes the banner
+    // appear while the page is open: without this, a server that died after load went
+    // unnoticed until something happened to poll.
+    reportRequestFailed(): void {
+      if (isOnline) {
+        console.warn('[Connectivity] A request failed at the transport level; marking offline');
+      }
+
+      handleNetworkChange(false, true);
+    },
+
+    // A completed request is stronger evidence than a probe: real work reached the server.
+    reportRequestSucceeded(): void {
+      if (!isOnline) {
+        console.info('[Connectivity] A request reached the server; marking online');
+      }
+
+      handleNetworkChange(true, true);
+    },
+
+    startHeartbeat(intervalMs = HEARTBEAT_INTERVAL_MS): () => void {
+      const timer = setInterval(() => {
+        // Only probe while visible: a background tab does not need to keep a server warm,
+        // and the browser throttles timers there anyway.
+        if (typeof document !== 'undefined' && document.hidden) return;
+        void monitor.checkConnectivity();
+      }, intervalMs);
+
+      return () => clearInterval(timer);
+    },
+
+    // Reset in place. The instance stays the same so every existing subscriber — the store,
+    // and through it the banner — keeps receiving updates. Swapping the singleton instead
+    // left those subscriptions pointing at a monitor nobody updated.
+    reset(): void {
+      isOnline = getBrowserOnlineStatus();
+      state = { isOnline, wasOnline: isOnline, lastChecked: Date.now(), checked: false };
+      requestQueue.clear();
+      pendingPromises.clear();
+      clearStorage();
+      notifySubscribers();
     },
   };
 
@@ -355,4 +433,18 @@ export function initConnectivityMonitor(config?: Partial<ConnectivityConfig>): C
   if (defaultMonitor) return defaultMonitor;
   defaultMonitor = createConnectivityMonitor(config);
   return defaultMonitor;
+}
+
+/**
+ * resetConnectivityMonitor returns the monitor to a fresh state.
+ *
+ * It resets the existing instance rather than dropping it: the monitor holds subscribers, and
+ * a new instance would leave every one of them bound to an object nobody updates again. That
+ * is not hypothetical — nulling the singleton here silently disconnected the store, and the
+ * offline banner stopped appearing.
+ */
+export function resetConnectivityMonitor(): void {
+  if (defaultMonitor) {
+    defaultMonitor.reset();
+  }
 }

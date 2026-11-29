@@ -120,7 +120,7 @@ func TestPhase9SigningIntegration(t *testing.T) {
 	nowMs := time.Now().UnixMilli()
 
 	tursoExec(t, []map[string]any{{"q": fmt.Sprintf(
-		`INSERT INTO users (id, email, name, password_hash, role, mfa_enabled, email_verified, created_at, updated_at) VALUES ('%s', '%s', '%s', '%s', 'operator', 0, 1, %d, %d)`,
+		`INSERT INTO users (id, email, name, password_hash, mfa_enabled, email_verified, created_at, updated_at) VALUES ('%s', '%s', '%s', '%s', 0, 1, %d, %d)`,
 		userID, phase9Email, phase9Name, hash, nowMs, nowMs)}})
 
 	t.Cleanup(func() {

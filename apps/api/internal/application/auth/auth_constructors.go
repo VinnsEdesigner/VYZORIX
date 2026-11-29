@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/application"
@@ -11,27 +12,29 @@ import (
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/email_verification"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/organization"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/password_reset"
+	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/permission"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/refresh_token"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/session"
-	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/user"
+	userdomain "github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/user"
 	infraauth "github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/security"
 	infraSession "github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/security/session"
+	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/storage/instancegrant"
 )
 
 // PasswordPolicy delegates to domain user package.
-type PasswordPolicy = user.PasswordPolicy
+type PasswordPolicy = userdomain.PasswordPolicy
 
 // DefaultPasswordPolicy delegates to domain user package.
-var DefaultPasswordPolicy = user.DefaultPasswordPolicy
+var DefaultPasswordPolicy = userdomain.DefaultPasswordPolicy
 
 // ValidatePassword delegates to domain user package.
-var ValidatePassword = user.ValidatePassword
+var ValidatePassword = userdomain.ValidatePassword
 
 // PasswordStrength delegates to domain user package.
-var PasswordStrength = user.Strength
+var PasswordStrength = userdomain.Strength
 
 // PasswordError delegates to domain user package.
-type PasswordError = user.PasswordError
+type PasswordError = userdomain.PasswordError
 
 // RefreshTokenRepository interface for refresh token operations.
 type RefreshTokenRepository interface {
@@ -57,20 +60,36 @@ type OrganizationInfo struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	Role string `json:"role"`
+
+	// IsActive and Lifecycle describe the organisation's own state, not the member's.
+	// A caller reading this list as "the organisations I can use" needs them: without
+	// them every entry looks active, so a paused organisation is indistinguishable from
+	// a running one until a request is refused.
+	//
+	// Lifecycle is placed before IsActive because fieldalignment wants the pointer-sized
+	// string first; the two belong together either way.
+	Lifecycle string `json:"lifecycle"`
+	IsActive  bool   `json:"is_active"`
 }
 
 // AuthService handles authentication operations.
 type AuthService struct {
-	refreshTokenRepo   RefreshTokenRepository
-	deviceRepo         device.Repository
-	orgRepo            organization.OrganizationRepository
-	invitationRepo     organization.InvitationRepository
-	sessionRepo        session.Repository
-	emailVerifyRepo    email_verification.Repository
-	passwordResetRepo  password_reset.Repository
-	passwordHasher     PasswordHasher
-	memberRepo         organization.MemberRepository
-	userRepo           user.Repository
+	refreshTokenRepo  RefreshTokenRepository
+	deviceRepo        device.Repository
+	orgRepo           organization.OrganizationRepository
+	invitationRepo    organization.InvitationRepository
+	sessionRepo       session.Repository
+	emailVerifyRepo   email_verification.Repository
+	passwordResetRepo password_reset.Repository
+	passwordHasher    PasswordHasher
+	memberRepo        organization.MemberRepository
+	userRepo          userdomain.Repository
+	// instanceGrants is optional. When set it is the source of truth for the effective
+	// instance role, because a grant carries an expiry that the stored column cannot.
+	instanceGrants InstanceGrantStore
+	// mfaRequirement is optional. When set, an organisation may require its members
+	// to have enrolled MFA before it will issue them a session.
+	mfaRequirement     MFARequirementSource
 	jwtManager         *infraauth.JWTManager
 	ldapConfig         *LDAPConfig
 	deviceStore        devicestore.Store
@@ -82,7 +101,7 @@ type AuthService struct {
 
 // NewAuthService creates a new AuthService.
 func NewAuthService(
-	userRepo user.Repository,
+	userRepo userdomain.Repository,
 	sessionRepo session.Repository,
 	emailVerifyRepo email_verification.Repository,
 	passwordResetRepo password_reset.Repository,
@@ -102,7 +121,7 @@ func NewAuthService(
 
 // NewAuthServiceWithRefresh creates a new AuthService with refresh token support.
 func NewAuthServiceWithRefresh(
-	userRepo user.Repository,
+	userRepo userdomain.Repository,
 	sessionRepo session.Repository,
 	emailVerifyRepo email_verification.Repository,
 	passwordResetRepo password_reset.Repository,
@@ -180,19 +199,19 @@ func (s *AuthService) GetSessionManager() *infraSession.Manager {
 // - orgID, orgName, nil: Single org or auto-selected org.
 // - "", "", ErrNoOrganization: No memberships.
 // - "", "", ErrOrgSelectionRequired: Multiple orgs require selection.
-func (s *AuthService) ResolveOrganizationForUser(ctx context.Context, op *user.User) (string, string, error) {
+func (s *AuthService) ResolveOrganizationForUser(ctx context.Context, user *userdomain.User) (string, string, error) {
 	// Load memberships if not already loaded.
-	if len(op.Memberships) == 0 && s.memberRepo != nil {
-		members, err := s.memberRepo.ListByUser(ctx, op.ID)
+	if len(user.Memberships) == 0 && s.memberRepo != nil {
+		members, err := s.memberRepo.ListByUser(ctx, user.ID)
 		if err != nil {
 			return "", "", err
 		}
-		op.Memberships = members
+		user.Memberships = members
 	}
 
 	// Filter to active memberships only.
 	var activeMemberships []*organization.OrganizationMember
-	for _, m := range op.Memberships {
+	for _, m := range user.Memberships {
 		if m.IsActive() {
 			activeMemberships = append(activeMemberships, m)
 		}
@@ -215,10 +234,10 @@ func (s *AuthService) ResolveOrganizationForUser(ctx context.Context, op *user.U
 	}
 
 	// Multiple active orgs - check LastOrganizationID first.
-	if op.LastOrganizationID != "" {
+	if user.LastOrganizationID != "" {
 		// Check if LastOrganizationID is still a valid active membership.
 		for _, m := range activeMemberships {
-			if m.OrganizationID == op.LastOrganizationID {
+			if m.OrganizationID == user.LastOrganizationID {
 				orgName := m.OrganizationID
 				if s.orgRepo != nil {
 					if org, err := s.orgRepo.FindByID(ctx, m.OrganizationID); err == nil {
@@ -261,10 +280,10 @@ func (s *AuthService) SelectOrganization(ctx context.Context, userID, sessionID,
 	// Update user's LastOrganizationID for auto-selection on next login.
 
 	if s.userRepo != nil {
-		op, err := s.userRepo.FindByID(ctx, userID)
-		if err == nil && op != nil {
-			op.LastOrganizationID = organizationID
-			if err := s.userRepo.Update(ctx, op); err != nil {
+		user, err := s.userRepo.FindByID(ctx, userID)
+		if err == nil && user != nil {
+			user.LastOrganizationID = organizationID
+			if err := s.userRepo.Update(ctx, user); err != nil {
 				s.logger.Warn("failed to update operator LastOrganizationID",
 					"userID", userID,
 					"organizationID", organizationID,
@@ -314,18 +333,18 @@ func (s *AuthService) ValidateOrganizationMembership(ctx context.Context, userID
 }
 
 // GetUserOrganizations returns all organizations for a user with their roles.
-func (s *AuthService) GetUserOrganizations(ctx context.Context, op *user.User) ([]OrganizationInfo, error) {
+func (s *AuthService) GetUserOrganizations(ctx context.Context, user *userdomain.User) ([]OrganizationInfo, error) {
 	// Load memberships if not already loaded.
-	if len(op.Memberships) == 0 && s.memberRepo != nil {
-		members, err := s.memberRepo.ListByUser(ctx, op.ID)
+	if len(user.Memberships) == 0 && s.memberRepo != nil {
+		members, err := s.memberRepo.ListByUser(ctx, user.ID)
 		if err != nil {
 			return nil, err
 		}
-		op.Memberships = members
+		user.Memberships = members
 	}
 
 	var result []OrganizationInfo
-	for _, m := range op.Memberships {
+	for _, m := range user.Memberships {
 		if !m.IsActive() {
 			continue
 		}
@@ -337,13 +356,123 @@ func (s *AuthService) GetUserOrganizations(ctx context.Context, op *user.User) (
 
 		// Get org name if repo available.
 		if s.orgRepo != nil {
-			if org, err := s.orgRepo.FindByID(ctx, m.OrganizationID); err == nil {
-				orgInfo.Name = org.Name
+			org, err := s.orgRepo.FindByID(ctx, m.OrganizationID)
+			if err != nil {
+				// The membership outlived its organisation. Emitting an entry with no
+				// name is worse than emitting nothing: the console cannot title it,
+				// cannot resolve permissions in it, and shows a ghost the person
+				// cannot act on. There is no organisation there, so skip it.
+				continue
 			}
+
+			// A paused or deleted organisation is not offered for selection. It is
+			// excluded on the server, not hidden by the client, so a browser
+			// is never told to place a session on it.
+			if !org.IsActive() {
+				continue
+			}
+
+			orgInfo.Name = org.Name
+			orgInfo.IsActive = org.IsActive()
+			orgInfo.Lifecycle = string(org.Lifecycle)
 		}
 
 		result = append(result, orgInfo)
 	}
 
 	return result, nil
+}
+
+// InstanceGrantStore is the slice of the grant repository the service uses.
+//
+// An interface rather than the concrete repository so a test can assert on what was recorded:
+// the expiry of a just-in-time grant is the property that matters, and it is invisible from
+// the outside.
+type InstanceGrantStore interface {
+	Create(ctx context.Context, g *instancegrant.Grant) error
+	RevokeAllLiveForUser(ctx context.Context, userID, revokedBy string, at time.Time) error
+	EffectiveRole(ctx context.Context, userID string) (permission.InstanceRole, error)
+	CountAdmins(ctx context.Context) (int, error)
+}
+
+// SetInstanceGrantRepository attaches the grant store. It is optional: without it the service
+// falls back to the stored role column, which keeps a deployment that has never used grants
+// behaving exactly as before.
+func (s *AuthService) SetInstanceGrantRepository(repo InstanceGrantStore) {
+	s.instanceGrants = repo
+}
+
+// MFARequirementSource supplies an organisation's MFA policy. Declared as an
+// interface so this package does not import application/organization, which
+// already imports it.
+type MFARequirementSource interface {
+	// MFARequired reports whether the organisation requires members to enrol MFA.
+	MFARequired(ctx context.Context, orgID string) (bool, error)
+}
+
+// SetMFARequirementSource attaches the organisation MFA policy reader. It is
+// optional: without it no organisation can require MFA, which is today's
+// behaviour.
+func (s *AuthService) SetMFARequirementSource(source MFARequirementSource) {
+	s.mfaRequirement = source
+}
+
+// requiresMFAInOrg reports whether the organisation requires MFA and the user has
+// not enrolled it. A read error fails closed: a policy that cannot be read must
+// not silently admit an un-enrolled member into a protected organisation.
+func (s *AuthService) requiresMFAInOrg(ctx context.Context, user *userdomain.User, orgID string) bool {
+	if s.mfaRequirement == nil || orgID == "" || user.HasMFA() {
+		return false
+	}
+
+	required, err := s.mfaRequirement.MFARequired(ctx, orgID)
+	if err != nil {
+		s.logger.Warn("failed to read organisation MFA policy; denying session",
+			"userID", user.ID, "orgID", orgID, "error", err)
+
+		return true
+	}
+
+	return required
+}
+
+// SoleOrganizationIDByEmail returns the id of the single organisation the address
+// belongs to, or "" when the address is unknown or belongs to zero or several.
+//
+// The "several" case returns "" deliberately: a per-organisation policy looked up
+// before authentication must not let a caller tell one account from another by
+// observing which threshold applies.
+func (s *AuthService) SoleOrganizationIDByEmail(ctx context.Context, email string) string {
+	if s.userRepo == nil || s.memberRepo == nil || email == "" {
+		return ""
+	}
+
+	user, err := s.userRepo.FindByEmail(ctx, strings.ToLower(strings.TrimSpace(email)))
+	if err != nil || user == nil {
+		return ""
+	}
+
+	members, err := s.memberRepo.ListByUser(ctx, user.ID)
+	if err != nil {
+		return ""
+	}
+
+	var sole string
+
+	count := 0
+
+	for _, m := range members {
+		if !m.IsActive() {
+			continue
+		}
+
+		count++
+		sole = m.OrganizationID
+	}
+
+	if count != 1 {
+		return ""
+	}
+
+	return sole
 }

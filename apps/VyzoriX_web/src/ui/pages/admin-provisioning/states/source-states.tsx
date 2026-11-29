@@ -27,7 +27,7 @@ export function SourceListEmpty({ onAdd }: { onAdd?: () => void }) {
     <EmptySurface
       illustration="sources"
       title="No sources yet"
-      detail="A source is a git repository whose manifests describe your devices. Add one to stop configuring devices by hand."
+      detail="A source is a git repository whose files install applications into your device containers. Add one to stop installing apps into each container by hand."
       actions={
         onAdd ? (
           <Button variant="primary" size="sm" icon="plus" onClick={onAdd}>

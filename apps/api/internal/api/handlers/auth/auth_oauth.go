@@ -149,8 +149,8 @@ func (h *OAuthHandler) getDefaultRedirectURL(redirectURL string) string {
 // @Produce      json
 // @Param        redirect_url  query string  false  "post-OAuth redirect URL"
 // @Success      307  {string}  string  "redirect to Google consent screen"
-// @Failure      500  {object}  openapi.ErrorResponse  "internal error"
-// @Router       /auth/oauth/google [post]
+// @Failure      501  {object}  openapi.ErrorResponse  "Google OAuth is not configured on this server"
+// @Router       /auth/google [get]
 func (h *OAuthHandler) GoogleLogin(c *gin.Context) {
 	if h.config.GoogleOAuthClientID == "" || h.config.GoogleOAuthClientSecret == "" {
 		h.presenter.NotImplemented(c, "Google OAuth is not configured on this server")
@@ -354,8 +354,8 @@ func (h *OAuthHandler) GoogleCallback(c *gin.Context) {
 // @Produce      json
 // @Param        redirect_url  query string  false  "post-OAuth redirect URL"
 // @Success      307  {string}  string  "redirect to GitHub consent screen"
-// @Failure      500  {object}  openapi.ErrorResponse  "internal error"
-// @Router       /auth/oauth/github [post]
+// @Failure      501  {object}  openapi.ErrorResponse  "GitHub OAuth is not configured on this server"
+// @Router       /auth/github [get]
 func (h *OAuthHandler) GitHubLogin(c *gin.Context) {
 	if h.config.GitHubOAuthClientID == "" || h.config.GitHubOAuthClientSecret == "" {
 		h.presenter.NotImplemented(c, "GitHub OAuth is not configured on this server")

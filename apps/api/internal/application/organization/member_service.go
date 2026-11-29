@@ -22,6 +22,61 @@ type MemberService struct {
 	orgRepo    organization.OrganizationRepository
 	authSvc    *auth.AuthService
 	logger     *slog.Logger
+	// notifier tells a member that their access changed. Optional: a deployment with
+	// notifications unconfigured still works, it just stays silent.
+	notifier MemberNotifier
+}
+
+// MemberNotifier tells a member their access changed. It is an interface so this
+// package does not depend on the notification application, and so a test can assert
+// that the *reason* reaches the person rather than only the log.
+type MemberNotifier interface {
+	NotifyMemberAccessChanged(ctx context.Context, n MemberAccessChange) error
+}
+
+// MemberAccessChange describes one access change, in the words the member should see.
+type MemberAccessChange struct {
+	// Reason is what the administrator typed. It is shown to the member verbatim, so
+	// it is the whole point of the change being explainable.
+	Reason string
+	// MemberEmail and MemberName identify the recipient on channels that need a name.
+	MemberEmail string
+	MemberName  string
+	// Trigger is one of "suspended", "reinstated", "removed", "role_changed".
+	Trigger          string
+	UserID           string
+	OrganizationID   string
+	OrganizationName string
+	// ActorUserID is the account that made the change; the notifier resolves it to an
+	// address so the member knows whom to ask.
+	ActorUserID string
+	// ActorEmail is who made the change, filled by the notifier when it can resolve it.
+	ActorEmail   string
+	PreviousRole string
+	NewRole      string
+}
+
+// SetNotifier wires the member notifier. Called after construction because the
+// notification service is built after the member service.
+func (s *MemberService) SetNotifier(n MemberNotifier) { s.notifier = n }
+
+// FindMember returns one member of the organisation, for a caller that needs the
+// target's name or email — for an audit line, or to address a notification.
+func (s *MemberService) FindMember(ctx context.Context, orgID, memberID string) (*organization.OrganizationMember, error) {
+	member, err := s.memberRepo.FindByID(ctx, memberID)
+	if err != nil {
+		if errors.Is(err, organization.ErrMemberNotFound) {
+			return nil, organization.ErrMemberNotFound
+		}
+
+		return nil, err
+	}
+
+	if member.OrganizationID != orgID {
+		return nil, organization.ErrMemberNotFound
+	}
+
+	return member, nil
 }
 
 // NewMemberService creates a new MemberService.
@@ -86,7 +141,7 @@ func (s *MemberService) AddMember(ctx context.Context, orgID, userID string, rol
 }
 
 // RemoveMember removes a member from an organization.
-func (s *MemberService) RemoveMember(ctx context.Context, orgID, memberID, actorUserID string) error {
+func (s *MemberService) RemoveMember(ctx context.Context, orgID, memberID, actorUserID, reason string) error {
 	// Get the member to remove.
 	member, err := s.memberRepo.FindByID(ctx, memberID)
 	if err != nil {
@@ -171,6 +226,8 @@ func (s *MemberService) RemoveMember(ctx context.Context, orgID, memberID, actor
 		"member_id", memberID,
 		"actor_id", actorUserID,
 	)
+
+	s.notifyAccessChange(ctx, orgID, member, actorUserID, "removed", reason, string(member.Role), "")
 
 	return nil
 }
@@ -371,6 +428,20 @@ func (s *MemberService) ListMembersPaginated(ctx context.Context, orgID string, 
 	}, nil
 }
 
+// OrganizationLifecycle reports whether an organisation is active, paused or
+// archived, so the membership middleware can refuse a paused organisation.
+//
+// It reads the organisation rather than the membership: a member is still active in a
+// paused organisation, which is exactly why membership alone cannot answer this.
+func (s *MemberService) OrganizationLifecycle(ctx context.Context, orgID string) (string, error) {
+	org, err := s.orgRepo.FindByID(ctx, orgID)
+	if err != nil {
+		return "", err
+	}
+
+	return string(org.Lifecycle), nil
+}
+
 // GetMembership retrieves a specific user's membership in an org.
 func (s *MemberService) GetMembership(ctx context.Context, userID, orgID string) (*organization.OrganizationMember, error) {
 	member, err := s.memberRepo.FindByUserAndOrg(ctx, userID, orgID)
@@ -466,7 +537,7 @@ func (s *MemberService) CheckMembership(ctx context.Context, userID, orgID strin
 }
 
 // SuspendMember suspends a member (only active members can be suspended).
-func (s *MemberService) SuspendMember(ctx context.Context, orgID, memberID, actorUserID string) error {
+func (s *MemberService) SuspendMember(ctx context.Context, orgID, memberID, actorUserID, reason string) error {
 	// Get the member to suspend.
 	member, err := s.memberRepo.FindByID(ctx, memberID)
 	if err != nil {
@@ -520,11 +591,15 @@ func (s *MemberService) SuspendMember(ctx context.Context, orgID, memberID, acto
 		"actor_id", actorUserID,
 	)
 
+	// Tell the person, on every channel they enabled. A suspension whose reason the
+	// member cannot see is indistinguishable from a bug, so the reason travels with it.
+	s.notifyAccessChange(ctx, orgID, member, actorUserID, "suspended", reason, string(member.Role), string(member.Role))
+
 	return nil
 }
 
 // ReinstateMember reinstates a suspended member back to active.
-func (s *MemberService) ReinstateMember(ctx context.Context, orgID, memberID, actorUserID string) error {
+func (s *MemberService) ReinstateMember(ctx context.Context, orgID, memberID, actorUserID, reason string) error {
 	// Get the member to reinstate.
 	member, err := s.memberRepo.FindByID(ctx, memberID)
 	if err != nil {
@@ -578,5 +653,48 @@ func (s *MemberService) ReinstateMember(ctx context.Context, orgID, memberID, ac
 		"actor_id", actorUserID,
 	)
 
+	s.notifyAccessChange(ctx, orgID, member, actorUserID, "reinstated", reason, string(member.Role), string(member.Role))
+
 	return nil
+}
+
+// notifyAccessChange tells a member their access changed, and why. It is best-effort:
+// a notification failure must never undo or fail the membership change itself, which
+// has already been committed.
+func (s *MemberService) notifyAccessChange(
+	ctx context.Context,
+	orgID string,
+	member *organization.OrganizationMember,
+	actorUserID, trigger, reason, previousRole, newRole string,
+) {
+	if s.notifier == nil {
+		return
+	}
+
+	change := MemberAccessChange{
+		UserID:         member.UserID,
+		MemberEmail:    member.UserEmail,
+		MemberName:     member.UserName,
+		OrganizationID: orgID,
+		Trigger:        trigger,
+		Reason:         reason,
+		PreviousRole:   previousRole,
+		NewRole:        newRole,
+		ActorUserID:    actorUserID,
+	}
+
+	if s.orgRepo != nil {
+		if org, err := s.orgRepo.FindByID(ctx, orgID); err == nil {
+			change.OrganizationName = org.Name
+		}
+	}
+
+	if err := s.notifier.NotifyMemberAccessChanged(ctx, change); err != nil {
+		s.logger.Warn("failed to notify member of an access change",
+			"org_id", orgID,
+			"member_id", member.ID,
+			"trigger", trigger,
+			"error", err,
+		)
+	}
 }

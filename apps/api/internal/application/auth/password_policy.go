@@ -10,17 +10,17 @@ import (
 )
 
 // ValidatePasswordPolicy validates a new password against user's security policy.
-func (s *AuthService) ValidatePasswordPolicy(ctx context.Context, op *user.User, newPassword string) error {
-	settings := op.SecuritySettings
+func (s *AuthService) ValidatePasswordPolicy(ctx context.Context, user *user.User, newPassword string) error {
+	settings := user.SecuritySettings
 
 	if settings.PasswordHistoryCount > 0 {
-		if err := s.checkPasswordHistory(ctx, op.ID, newPassword, settings.PasswordHistoryCount); err != nil {
+		if err := s.checkPasswordHistory(ctx, user.ID, newPassword, settings.PasswordHistoryCount); err != nil {
 			return err
 		}
 	}
 
 	if settings.PasswordMinAgeDays > 0 {
-		elapsed := time.Since(op.UpdatedAt)
+		elapsed := time.Since(user.UpdatedAt)
 		minAge := time.Duration(settings.PasswordMinAgeDays) * 24 * time.Hour
 		if elapsed < minAge {
 			return fmt.Errorf("%w: password cannot be changed for %d days", application.ErrPasswordPolicy, settings.PasswordMinAgeDays)
@@ -31,12 +31,12 @@ func (s *AuthService) ValidatePasswordPolicy(ctx context.Context, op *user.User,
 }
 
 func (s *AuthService) checkPasswordHistory(ctx context.Context, userID, newPassword string, _ int) error {
-	op, err := s.userRepo.FindByID(ctx, userID)
+	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil {
 		return err
 	}
 
-	if err := s.passwordHasher.Verify(newPassword, op.PasswordHash); err == nil {
+	if err := s.passwordHasher.Verify(newPassword, user.PasswordHash); err == nil {
 		return fmt.Errorf("%w: cannot reuse current password", application.ErrPasswordPolicy)
 	}
 
@@ -44,15 +44,15 @@ func (s *AuthService) checkPasswordHistory(ctx context.Context, userID, newPassw
 }
 
 // IsPasswordExpired checks if user's password has expired.
-func (s *AuthService) IsPasswordExpired(ctx context.Context, op *user.User) (bool, error) {
-	settings := op.SecuritySettings
+func (s *AuthService) IsPasswordExpired(ctx context.Context, user *user.User) (bool, error) {
+	settings := user.SecuritySettings
 
 	if settings.PasswordMaxAgeDays <= 0 {
 		return false, nil
 	}
 
 	maxAge := time.Duration(settings.PasswordMaxAgeDays) * 24 * time.Hour
-	elapsed := time.Since(op.UpdatedAt)
+	elapsed := time.Since(user.UpdatedAt)
 
 	return elapsed > maxAge, nil
 }

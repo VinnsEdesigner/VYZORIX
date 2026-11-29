@@ -12,4 +12,5 @@ export {
   createConnectivityMonitor,
   getConnectivityMonitor,
   initConnectivityMonitor,
+  resetConnectivityMonitor,
 } from './connectivity-monitor';

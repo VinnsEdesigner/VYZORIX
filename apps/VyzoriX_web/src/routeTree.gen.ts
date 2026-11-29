@@ -24,15 +24,22 @@ import { Route as TerminalIndexRouteImport } from './routes/terminal/index'
 import { Route as UpdatesIndexRouteImport } from './routes/updates/index'
 import { Route as AdminAuthenticationIndexRouteImport } from './routes/admin/authentication/index'
 import { Route as AdminDefaultPreferencesIndexRouteImport } from './routes/admin/default-preferences/index'
+import { Route as AdminInstanceAdminsIndexRouteImport } from './routes/admin/instance-admins/index'
 import { Route as AdminProvisioningIndexRouteImport } from './routes/admin/provisioning/index'
 import { Route as AdminServiceAccountsIndexRouteImport } from './routes/admin/service-accounts/index'
 import { Route as AdminServiceAccountsIdRouteImport } from './routes/admin/service-accounts/$id'
 import { Route as AdminUsersIndexRouteImport } from './routes/admin/users/index'
-import { Route as AdminUsersUserIdRouteImport } from './routes/admin/users/$userId'
+import { Route as NotificationsDevicesIndexRouteImport } from './routes/notifications/devices/index'
 import { Route as ProfileNotificationsEmailRouteImport } from './routes/profile/notifications/email'
 import { Route as ProfileNotificationsSlackRouteImport } from './routes/profile/notifications/slack'
+import { Route as SettingsCapabilitiesSlugRouteImport } from './routes/settings/capabilities/$slug'
+import { Route as SettingsMembershipKeyRouteImport } from './routes/settings/membership/$key'
+import { Route as SettingsNotificationsKeyRouteImport } from './routes/settings/notifications/$key'
+import { Route as SettingsRetentionKeyRouteImport } from './routes/settings/retention/$key'
 import { Route as AdminProvisioningGuidesGuideIdRouteImport } from './routes/admin/provisioning/guides/$guideId'
 import { Route as AdminProvisioningProvidersProviderIdRouteImport } from './routes/admin/provisioning/providers/$providerId'
+import { Route as AdminUsersUserIdIndexRouteImport } from './routes/admin/users/$userId/index'
+import { Route as AdminUsersUserIdActionsActionRouteImport } from './routes/admin/users/$userId/actions/$action'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -111,6 +118,12 @@ const AdminDefaultPreferencesIndexRoute =
     path: '/admin/default-preferences/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AdminInstanceAdminsIndexRoute =
+  AdminInstanceAdminsIndexRouteImport.update({
+    id: '/admin/instance-admins/',
+    path: '/admin/instance-admins/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AdminProvisioningIndexRoute = AdminProvisioningIndexRouteImport.update({
   id: '/admin/provisioning/',
   path: '/admin/provisioning/',
@@ -132,11 +145,12 @@ const AdminUsersIndexRoute = AdminUsersIndexRouteImport.update({
   path: '/admin/users/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminUsersUserIdRoute = AdminUsersUserIdRouteImport.update({
-  id: '/admin/users/$userId',
-  path: '/admin/users/$userId',
-  getParentRoute: () => rootRouteImport,
-} as any)
+const NotificationsDevicesIndexRoute =
+  NotificationsDevicesIndexRouteImport.update({
+    id: '/notifications/devices/',
+    path: '/notifications/devices/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ProfileNotificationsEmailRoute =
   ProfileNotificationsEmailRouteImport.update({
     id: '/profile/notifications/email',
@@ -149,6 +163,28 @@ const ProfileNotificationsSlackRoute =
     path: '/profile/notifications/slack',
     getParentRoute: () => rootRouteImport,
   } as any)
+const SettingsCapabilitiesSlugRoute =
+  SettingsCapabilitiesSlugRouteImport.update({
+    id: '/settings/capabilities/$slug',
+    path: '/settings/capabilities/$slug',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const SettingsMembershipKeyRoute = SettingsMembershipKeyRouteImport.update({
+  id: '/settings/membership/$key',
+  path: '/settings/membership/$key',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsNotificationsKeyRoute =
+  SettingsNotificationsKeyRouteImport.update({
+    id: '/settings/notifications/$key',
+    path: '/settings/notifications/$key',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const SettingsRetentionKeyRoute = SettingsRetentionKeyRouteImport.update({
+  id: '/settings/retention/$key',
+  path: '/settings/retention/$key',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminProvisioningGuidesGuideIdRoute =
   AdminProvisioningGuidesGuideIdRouteImport.update({
     id: '/admin/provisioning/guides/$guideId',
@@ -159,6 +195,17 @@ const AdminProvisioningProvidersProviderIdRoute =
   AdminProvisioningProvidersProviderIdRouteImport.update({
     id: '/admin/provisioning/providers/$providerId',
     path: '/admin/provisioning/providers/$providerId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const AdminUsersUserIdIndexRoute = AdminUsersUserIdIndexRouteImport.update({
+  id: '/admin/users/$userId/',
+  path: '/admin/users/$userId/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminUsersUserIdActionsActionRoute =
+  AdminUsersUserIdActionsActionRouteImport.update({
+    id: '/admin/users/$userId/actions/$action',
+    path: '/admin/users/$userId/actions/$action',
     getParentRoute: () => rootRouteImport,
   } as any)
 
@@ -177,16 +224,23 @@ export interface FileRoutesByFullPath {
   '/terminal/': typeof TerminalIndexRoute
   '/updates/': typeof UpdatesIndexRoute
   '/admin/service-accounts/$id': typeof AdminServiceAccountsIdRoute
-  '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/profile/notifications/email': typeof ProfileNotificationsEmailRoute
   '/profile/notifications/slack': typeof ProfileNotificationsSlackRoute
+  '/settings/capabilities/$slug': typeof SettingsCapabilitiesSlugRoute
+  '/settings/membership/$key': typeof SettingsMembershipKeyRoute
+  '/settings/notifications/$key': typeof SettingsNotificationsKeyRoute
+  '/settings/retention/$key': typeof SettingsRetentionKeyRoute
   '/admin/authentication/': typeof AdminAuthenticationIndexRoute
   '/admin/default-preferences/': typeof AdminDefaultPreferencesIndexRoute
+  '/admin/instance-admins/': typeof AdminInstanceAdminsIndexRoute
   '/admin/provisioning/': typeof AdminProvisioningIndexRoute
   '/admin/service-accounts/': typeof AdminServiceAccountsIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
+  '/notifications/devices/': typeof NotificationsDevicesIndexRoute
   '/admin/provisioning/guides/$guideId': typeof AdminProvisioningGuidesGuideIdRoute
   '/admin/provisioning/providers/$providerId': typeof AdminProvisioningProvidersProviderIdRoute
+  '/admin/users/$userId/': typeof AdminUsersUserIdIndexRoute
+  '/admin/users/$userId/actions/$action': typeof AdminUsersUserIdActionsActionRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -203,16 +257,23 @@ export interface FileRoutesByTo {
   '/terminal': typeof TerminalIndexRoute
   '/updates': typeof UpdatesIndexRoute
   '/admin/service-accounts/$id': typeof AdminServiceAccountsIdRoute
-  '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/profile/notifications/email': typeof ProfileNotificationsEmailRoute
   '/profile/notifications/slack': typeof ProfileNotificationsSlackRoute
+  '/settings/capabilities/$slug': typeof SettingsCapabilitiesSlugRoute
+  '/settings/membership/$key': typeof SettingsMembershipKeyRoute
+  '/settings/notifications/$key': typeof SettingsNotificationsKeyRoute
+  '/settings/retention/$key': typeof SettingsRetentionKeyRoute
   '/admin/authentication': typeof AdminAuthenticationIndexRoute
   '/admin/default-preferences': typeof AdminDefaultPreferencesIndexRoute
+  '/admin/instance-admins': typeof AdminInstanceAdminsIndexRoute
   '/admin/provisioning': typeof AdminProvisioningIndexRoute
   '/admin/service-accounts': typeof AdminServiceAccountsIndexRoute
   '/admin/users': typeof AdminUsersIndexRoute
+  '/notifications/devices': typeof NotificationsDevicesIndexRoute
   '/admin/provisioning/guides/$guideId': typeof AdminProvisioningGuidesGuideIdRoute
   '/admin/provisioning/providers/$providerId': typeof AdminProvisioningProvidersProviderIdRoute
+  '/admin/users/$userId': typeof AdminUsersUserIdIndexRoute
+  '/admin/users/$userId/actions/$action': typeof AdminUsersUserIdActionsActionRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -230,16 +291,23 @@ export interface FileRoutesById {
   '/terminal/': typeof TerminalIndexRoute
   '/updates/': typeof UpdatesIndexRoute
   '/admin/service-accounts/$id': typeof AdminServiceAccountsIdRoute
-  '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/profile/notifications/email': typeof ProfileNotificationsEmailRoute
   '/profile/notifications/slack': typeof ProfileNotificationsSlackRoute
+  '/settings/capabilities/$slug': typeof SettingsCapabilitiesSlugRoute
+  '/settings/membership/$key': typeof SettingsMembershipKeyRoute
+  '/settings/notifications/$key': typeof SettingsNotificationsKeyRoute
+  '/settings/retention/$key': typeof SettingsRetentionKeyRoute
   '/admin/authentication/': typeof AdminAuthenticationIndexRoute
   '/admin/default-preferences/': typeof AdminDefaultPreferencesIndexRoute
+  '/admin/instance-admins/': typeof AdminInstanceAdminsIndexRoute
   '/admin/provisioning/': typeof AdminProvisioningIndexRoute
   '/admin/service-accounts/': typeof AdminServiceAccountsIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
+  '/notifications/devices/': typeof NotificationsDevicesIndexRoute
   '/admin/provisioning/guides/$guideId': typeof AdminProvisioningGuidesGuideIdRoute
   '/admin/provisioning/providers/$providerId': typeof AdminProvisioningProvidersProviderIdRoute
+  '/admin/users/$userId/': typeof AdminUsersUserIdIndexRoute
+  '/admin/users/$userId/actions/$action': typeof AdminUsersUserIdActionsActionRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -258,16 +326,23 @@ export interface FileRouteTypes {
     | '/terminal/'
     | '/updates/'
     | '/admin/service-accounts/$id'
-    | '/admin/users/$userId'
     | '/profile/notifications/email'
     | '/profile/notifications/slack'
+    | '/settings/capabilities/$slug'
+    | '/settings/membership/$key'
+    | '/settings/notifications/$key'
+    | '/settings/retention/$key'
     | '/admin/authentication/'
     | '/admin/default-preferences/'
+    | '/admin/instance-admins/'
     | '/admin/provisioning/'
     | '/admin/service-accounts/'
     | '/admin/users/'
+    | '/notifications/devices/'
     | '/admin/provisioning/guides/$guideId'
     | '/admin/provisioning/providers/$providerId'
+    | '/admin/users/$userId/'
+    | '/admin/users/$userId/actions/$action'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -284,16 +359,23 @@ export interface FileRouteTypes {
     | '/terminal'
     | '/updates'
     | '/admin/service-accounts/$id'
-    | '/admin/users/$userId'
     | '/profile/notifications/email'
     | '/profile/notifications/slack'
+    | '/settings/capabilities/$slug'
+    | '/settings/membership/$key'
+    | '/settings/notifications/$key'
+    | '/settings/retention/$key'
     | '/admin/authentication'
     | '/admin/default-preferences'
+    | '/admin/instance-admins'
     | '/admin/provisioning'
     | '/admin/service-accounts'
     | '/admin/users'
+    | '/notifications/devices'
     | '/admin/provisioning/guides/$guideId'
     | '/admin/provisioning/providers/$providerId'
+    | '/admin/users/$userId'
+    | '/admin/users/$userId/actions/$action'
   id:
     | '__root__'
     | '/'
@@ -310,16 +392,23 @@ export interface FileRouteTypes {
     | '/terminal/'
     | '/updates/'
     | '/admin/service-accounts/$id'
-    | '/admin/users/$userId'
     | '/profile/notifications/email'
     | '/profile/notifications/slack'
+    | '/settings/capabilities/$slug'
+    | '/settings/membership/$key'
+    | '/settings/notifications/$key'
+    | '/settings/retention/$key'
     | '/admin/authentication/'
     | '/admin/default-preferences/'
+    | '/admin/instance-admins/'
     | '/admin/provisioning/'
     | '/admin/service-accounts/'
     | '/admin/users/'
+    | '/notifications/devices/'
     | '/admin/provisioning/guides/$guideId'
     | '/admin/provisioning/providers/$providerId'
+    | '/admin/users/$userId/'
+    | '/admin/users/$userId/actions/$action'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -337,16 +426,23 @@ export interface RootRouteChildren {
   TerminalIndexRoute: typeof TerminalIndexRoute
   UpdatesIndexRoute: typeof UpdatesIndexRoute
   AdminServiceAccountsIdRoute: typeof AdminServiceAccountsIdRoute
-  AdminUsersUserIdRoute: typeof AdminUsersUserIdRoute
   ProfileNotificationsEmailRoute: typeof ProfileNotificationsEmailRoute
   ProfileNotificationsSlackRoute: typeof ProfileNotificationsSlackRoute
+  SettingsCapabilitiesSlugRoute: typeof SettingsCapabilitiesSlugRoute
+  SettingsMembershipKeyRoute: typeof SettingsMembershipKeyRoute
+  SettingsNotificationsKeyRoute: typeof SettingsNotificationsKeyRoute
+  SettingsRetentionKeyRoute: typeof SettingsRetentionKeyRoute
   AdminAuthenticationIndexRoute: typeof AdminAuthenticationIndexRoute
   AdminDefaultPreferencesIndexRoute: typeof AdminDefaultPreferencesIndexRoute
+  AdminInstanceAdminsIndexRoute: typeof AdminInstanceAdminsIndexRoute
   AdminProvisioningIndexRoute: typeof AdminProvisioningIndexRoute
   AdminServiceAccountsIndexRoute: typeof AdminServiceAccountsIndexRoute
   AdminUsersIndexRoute: typeof AdminUsersIndexRoute
+  NotificationsDevicesIndexRoute: typeof NotificationsDevicesIndexRoute
   AdminProvisioningGuidesGuideIdRoute: typeof AdminProvisioningGuidesGuideIdRoute
   AdminProvisioningProvidersProviderIdRoute: typeof AdminProvisioningProvidersProviderIdRoute
+  AdminUsersUserIdIndexRoute: typeof AdminUsersUserIdIndexRoute
+  AdminUsersUserIdActionsActionRoute: typeof AdminUsersUserIdActionsActionRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -456,6 +552,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminDefaultPreferencesIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/instance-admins/': {
+      id: '/admin/instance-admins/'
+      path: '/admin/instance-admins'
+      fullPath: '/admin/instance-admins/'
+      preLoaderRoute: typeof AdminInstanceAdminsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/provisioning/': {
       id: '/admin/provisioning/'
       path: '/admin/provisioning'
@@ -484,11 +587,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminUsersIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/users/$userId': {
-      id: '/admin/users/$userId'
-      path: '/admin/users/$userId'
-      fullPath: '/admin/users/$userId'
-      preLoaderRoute: typeof AdminUsersUserIdRouteImport
+    '/notifications/devices/': {
+      id: '/notifications/devices/'
+      path: '/notifications/devices'
+      fullPath: '/notifications/devices/'
+      preLoaderRoute: typeof NotificationsDevicesIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/profile/notifications/email': {
@@ -505,6 +608,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProfileNotificationsSlackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/capabilities/$slug': {
+      id: '/settings/capabilities/$slug'
+      path: '/settings/capabilities/$slug'
+      fullPath: '/settings/capabilities/$slug'
+      preLoaderRoute: typeof SettingsCapabilitiesSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/membership/$key': {
+      id: '/settings/membership/$key'
+      path: '/settings/membership/$key'
+      fullPath: '/settings/membership/$key'
+      preLoaderRoute: typeof SettingsMembershipKeyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/notifications/$key': {
+      id: '/settings/notifications/$key'
+      path: '/settings/notifications/$key'
+      fullPath: '/settings/notifications/$key'
+      preLoaderRoute: typeof SettingsNotificationsKeyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/retention/$key': {
+      id: '/settings/retention/$key'
+      path: '/settings/retention/$key'
+      fullPath: '/settings/retention/$key'
+      preLoaderRoute: typeof SettingsRetentionKeyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/provisioning/guides/$guideId': {
       id: '/admin/provisioning/guides/$guideId'
       path: '/admin/provisioning/guides/$guideId'
@@ -517,6 +648,20 @@ declare module '@tanstack/react-router' {
       path: '/admin/provisioning/providers/$providerId'
       fullPath: '/admin/provisioning/providers/$providerId'
       preLoaderRoute: typeof AdminProvisioningProvidersProviderIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/users/$userId/': {
+      id: '/admin/users/$userId/'
+      path: '/admin/users/$userId'
+      fullPath: '/admin/users/$userId/'
+      preLoaderRoute: typeof AdminUsersUserIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/users/$userId/actions/$action': {
+      id: '/admin/users/$userId/actions/$action'
+      path: '/admin/users/$userId/actions/$action'
+      fullPath: '/admin/users/$userId/actions/$action'
+      preLoaderRoute: typeof AdminUsersUserIdActionsActionRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -537,17 +682,24 @@ const rootRouteChildren: RootRouteChildren = {
   TerminalIndexRoute: TerminalIndexRoute,
   UpdatesIndexRoute: UpdatesIndexRoute,
   AdminServiceAccountsIdRoute: AdminServiceAccountsIdRoute,
-  AdminUsersUserIdRoute: AdminUsersUserIdRoute,
   ProfileNotificationsEmailRoute: ProfileNotificationsEmailRoute,
   ProfileNotificationsSlackRoute: ProfileNotificationsSlackRoute,
+  SettingsCapabilitiesSlugRoute: SettingsCapabilitiesSlugRoute,
+  SettingsMembershipKeyRoute: SettingsMembershipKeyRoute,
+  SettingsNotificationsKeyRoute: SettingsNotificationsKeyRoute,
+  SettingsRetentionKeyRoute: SettingsRetentionKeyRoute,
   AdminAuthenticationIndexRoute: AdminAuthenticationIndexRoute,
   AdminDefaultPreferencesIndexRoute: AdminDefaultPreferencesIndexRoute,
+  AdminInstanceAdminsIndexRoute: AdminInstanceAdminsIndexRoute,
   AdminProvisioningIndexRoute: AdminProvisioningIndexRoute,
   AdminServiceAccountsIndexRoute: AdminServiceAccountsIndexRoute,
   AdminUsersIndexRoute: AdminUsersIndexRoute,
+  NotificationsDevicesIndexRoute: NotificationsDevicesIndexRoute,
   AdminProvisioningGuidesGuideIdRoute: AdminProvisioningGuidesGuideIdRoute,
   AdminProvisioningProvidersProviderIdRoute:
     AdminProvisioningProvidersProviderIdRoute,
+  AdminUsersUserIdIndexRoute: AdminUsersUserIdIndexRoute,
+  AdminUsersUserIdActionsActionRoute: AdminUsersUserIdActionsActionRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

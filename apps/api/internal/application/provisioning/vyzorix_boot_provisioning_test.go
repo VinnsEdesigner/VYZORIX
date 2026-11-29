@@ -10,7 +10,7 @@ import (
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/device_group"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/organization"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/permission"
-	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/user"
+	userdomain "github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/user"
 )
 
 type fakeOrgRepo struct {
@@ -25,14 +25,14 @@ func (f *fakeOrgRepo) FindByName(_ context.Context, _, name string) (*organizati
 }
 
 type fakeOpRepo struct {
-	ops map[string]*user.User
+	ops map[string]*userdomain.User
 }
 
-func (f *fakeOpRepo) FindByEmail(_ context.Context, email string) (*user.User, error) {
-	if op, ok := f.ops[email]; ok {
-		return op, nil
+func (f *fakeOpRepo) FindByEmail(_ context.Context, email string) (*userdomain.User, error) {
+	if user, ok := f.ops[email]; ok {
+		return user, nil
 	}
-	return nil, user.ErrNotFound
+	return nil, userdomain.ErrNotFound
 }
 
 type fakeGroupRepo struct {
@@ -94,16 +94,16 @@ func (f *fakeOrgCreator) CreateOrganization(_ context.Context, _, name, desc str
 }
 
 type fakeOpCreator struct {
-	ops map[string]*user.User
+	ops map[string]*userdomain.User
 }
 
-func (f *fakeOpCreator) CreateUser(_ context.Context, email, name, _, _ string) (*user.User, error) {
-	op := &user.User{ID: "op-" + email, Email: email, Name: name}
+func (f *fakeOpCreator) CreateUser(_ context.Context, email, name, _, _ string) (*userdomain.User, error) {
+	user := &userdomain.User{ID: "op-" + email, Email: email, Name: name}
 	if f.ops == nil {
-		f.ops = make(map[string]*user.User)
+		f.ops = make(map[string]*userdomain.User)
 	}
-	f.ops[email] = op
-	return op, nil
+	f.ops[email] = user
+	return user, nil
 }
 
 type fakeKeyCreator struct {
@@ -158,7 +158,7 @@ func TestLoadAndApply_CreatesOrg(t *testing.T) {
 	}`
 	path := writeProvisioningFile(t, json)
 	orgRepo := &fakeOrgRepo{orgs: make(map[string]*organization.Organization)}
-	opRepo := &fakeOpRepo{ops: make(map[string]*user.User)}
+	opRepo := &fakeOpRepo{ops: make(map[string]*userdomain.User)}
 	orgCreator := &fakeOrgCreator{}
 	opCreator := &fakeOpCreator{}
 	p := New(slog.Default()).
@@ -201,7 +201,7 @@ func TestLoadAndApply_CreatesUser(t *testing.T) {
 		"users": [{"email": "admin@test.local", "name": "Admin", "password": "pass", "org_name": "Test Org", "role": "super_admin"}]
 	}`
 	path := writeProvisioningFile(t, json)
-	opRepo := &fakeOpRepo{ops: make(map[string]*user.User)}
+	opRepo := &fakeOpRepo{ops: make(map[string]*userdomain.User)}
 	opCreator := &fakeOpCreator{}
 	orgCreator := &fakeOrgCreator{}
 	p := New(slog.Default()).
@@ -255,7 +255,7 @@ func TestLoadAndApply_CreatesGrant(t *testing.T) {
 	grantRepo := &fakeGrantRepo{}
 	opCreator := &fakeOpCreator{}
 	orgCreator := &fakeOrgCreator{}
-	opRepo := &fakeOpRepo{ops: make(map[string]*user.User)}
+	opRepo := &fakeOpRepo{ops: make(map[string]*userdomain.User)}
 	p := New(slog.Default()).
 		WithRepositories(nil, opRepo, nil, grantRepo).
 		WithCreators(orgCreator, opCreator, nil)

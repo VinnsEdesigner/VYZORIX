@@ -63,3 +63,16 @@ export const LOG_EVENT_TYPES: Record<LogEventType, { label: string }> = {
 export function getEventTypeLabel(type: LogEventType): string {
   return LOG_EVENT_TYPES[type].label;
 }
+
+export * from './logs-activity';
+
+export type {
+  EntryJSON,
+  FacetJSON,
+  FacetsJSON,
+  ListJSON,
+  VolumeJSON,
+  GetLogsParams,
+  GetLogsFacetsParams,
+  GetLogsVolumeParams,
+} from '../../generated/vyzorixUpdateServerAPI.schemas';

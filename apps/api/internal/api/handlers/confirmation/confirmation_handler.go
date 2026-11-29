@@ -99,8 +99,8 @@ func (h *Handler) RequestConfirmation(c *gin.Context) {
 		}
 	}
 
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		responses.RespondStructured(c, http.StatusUnauthorized, "authentication required")
 		return
 	}
@@ -117,7 +117,7 @@ func (h *Handler) RequestConfirmation(c *gin.Context) {
 	}
 
 	pending, err := h.confirmationService.RequestConfirmation(
-		c.Request.Context(), op.ID, orgID, req.Command, imei,
+		c.Request.Context(), user.ID, orgID, req.Command, imei,
 	)
 	if err != nil {
 		responses.RespondStructured(c, http.StatusInternalServerError, "failed to issue confirmation")

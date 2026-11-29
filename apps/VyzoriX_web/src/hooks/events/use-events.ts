@@ -57,6 +57,22 @@ export function useEventsByType(type: string | undefined, params?: { limit?: num
   );
 }
 
+export interface DeviceEventLike {
+  id?: string;
+  type?: string;
+  device_id?: string;
+  data?: Record<string, unknown> | null;
+  timestamp?: number;
+  created_at?: number;
+  severity?: string;
+}
+
+export function eventsOf(data: unknown): DeviceEventLike[] {
+  const events = (data as { events?: DeviceEventLike[] } | undefined)?.events;
+
+  return Array.isArray(events) ? events : [];
+}
+
 export function useEvent(id: string | undefined) {
   return useGetDashboardEventsId(
     id ?? '',

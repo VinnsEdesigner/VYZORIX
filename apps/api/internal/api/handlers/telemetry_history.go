@@ -524,15 +524,15 @@ func (h *TelemetryHistoryHandler) GetStats(c *gin.Context) {
 // @Router       /telemetry/cleanup [delete]
 func (h *TelemetryHistoryHandler) CleanupOld(c *gin.Context) {
 	// Require admin or user role.
-	op := middleware.GetUserFromContext(c)
-	if op == nil || (!op.IsAdmin() && !op.IsUser()) {
+	user := middleware.GetUserFromContext(c)
+	if user == nil || (!user.IsAdmin() && !user.IsUser()) {
 		_ = c.Error(apperrors.NewServerError(apperrors.CodeAuthzInsufficientPermissions, "authentication required"))
 
 		return
 	}
 
 	orgID := middleware.GetOrganizationID(c)
-	if orgID == "" || !op.IsAdminIn(orgID) {
+	if orgID == "" || !user.IsAdminIn(orgID) {
 		_ = c.Error(apperrors.NewServerError(apperrors.CodeAuthzInsufficientPermissions, "admin role required"))
 
 		return
@@ -564,7 +564,7 @@ func (h *TelemetryHistoryHandler) CleanupOld(c *gin.Context) {
 
 	h.log.Info("telemetry cleanup completed",
 		"deletedCount", deleted,
-		"userId", op.ID,
+		"userId", user.ID,
 	)
 
 	c.JSON(http.StatusOK, openapi.TelemetryCleanupResult{

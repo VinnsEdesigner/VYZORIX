@@ -1,7 +1,7 @@
-import { useCallback } from 'react';
+import { useEffect } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useConnectivityStore } from '@/stores/connectivity-store';
-import type { NetworkState } from '@vyzorix/api-client';
+import { getConnectivityMonitor, type NetworkState } from '@vyzorix/api-client';
 
 export type { NetworkState };
 
@@ -19,6 +19,7 @@ export function useConnectivityState(): NetworkState {
   return useConnectivityStore(
     useShallow((s) => ({
       isOnline: s.isOnline,
+      checked: s.checked,
       wasOnline: s.wasOnline,
       lastChecked: s.lastChecked,
       effectiveType: s.effectiveType,
@@ -78,9 +79,13 @@ export function useConnectivity(): UseConnectivityReturn {
   };
 }
 
-export function useInitConnectivity() {
+export function useInitConnectivity(): void {
   const checkConnectivity = useConnectivityStore((s) => s.checkConnectivity);
-  return useCallback(() => {
+
+  useEffect(() => {
     void checkConnectivity();
+    const stop = getConnectivityMonitor().startHeartbeat();
+
+    return stop;
   }, [checkConnectivity]);
 }

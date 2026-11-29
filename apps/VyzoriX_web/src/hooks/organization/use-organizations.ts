@@ -4,6 +4,8 @@ import {
   useGetOrganizationsId,
   usePatchOrganizationsId,
   useDeleteOrganizationsId,
+  usePostOrganizationsIdPause,
+  usePostOrganizationsIdResume,
 } from '@/generated-rq/organizations/organization-management';
 
 export function useOrganizations() {
@@ -24,4 +26,29 @@ export function useUpdateOrganization() {
 
 export function useDeleteOrganization() {
   return useDeleteOrganizationsId();
+}
+
+export function usePauseOrganization() {
+  return usePostOrganizationsIdPause();
+}
+
+export function useResumeOrganization() {
+  return usePostOrganizationsIdResume();
+}
+
+export function useOrgLifecycleChange() {
+  const pause = usePostOrganizationsIdPause();
+  const resume = usePostOrganizationsIdResume();
+
+  return {
+    setPaused: async (orgId: string, paused: boolean) => {
+      if (paused) {
+        await pause.mutateAsync({ id: orgId });
+      } else {
+        await resume.mutateAsync({ id: orgId });
+      }
+    },
+    isPausing: pause.isPending,
+    isResuming: resume.isPending,
+  };
 }

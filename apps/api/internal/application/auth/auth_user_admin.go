@@ -6,13 +6,17 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/application"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/dto"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/shared"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/organization"
+	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/permission"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/user"
 	infraauth "github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/security"
 	infraSession "github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/security/session"
+	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/storage/instancegrant"
 )
 
 // ListUsersQuery narrows an admin user list request.
@@ -152,7 +156,7 @@ func (s *AuthService) CreateUser(ctx context.Context, req *dto.RegisterRequest) 
 	now := time.Now()
 	id := shared.GenerateID()
 
-	op := &user.User{
+	user := &user.User{
 		ID:           id,
 		Email:        email,
 		Name:         strings.TrimSpace(req.Name),
@@ -161,11 +165,11 @@ func (s *AuthService) CreateUser(ctx context.Context, req *dto.RegisterRequest) 
 		UpdatedAt:    now,
 	}
 
-	if err := s.userRepo.Create(ctx, op); err != nil {
+	if err := s.userRepo.Create(ctx, user); err != nil {
 		return nil, err
 	}
 
-	return op, nil
+	return user, nil
 }
 
 // GetUserByID retrieves a user with memberships loaded, so the role resolves.
@@ -239,6 +243,21 @@ func (s *AuthService) SetUserDisabled(ctx context.Context, userID string, disabl
 			return nil, application.ErrUserNotFound
 		}
 		return nil, err
+	}
+
+	// Disabling an administrator takes them out of the administrator set: a disabled account
+	// cannot sign in, so it is not an administrator in any useful sense. That makes this a
+	// path to an unadministered deployment, so it carries the same last-admin guard as a
+	// demotion. Re-enabling never needs it.
+	if disabled && !op.Disabled && permission.ParseInstanceRole(string(op.InstanceRole)) == permission.InstanceAdmin {
+		count, countErr := s.countInstanceAdmins(ctx)
+		if countErr != nil {
+			return nil, countErr
+		}
+
+		if count <= 1 {
+			return nil, application.ErrCannotRemoveLastInstanceAdmin
+		}
 	}
 
 	var at *time.Time
@@ -336,6 +355,19 @@ func (s *AuthService) DeleteUser(ctx context.Context, userID string) error {
 			return application.ErrUserNotFound
 		}
 		return err
+	}
+
+	// Deleting an administrator removes them from the administrator set, so the
+	// deployment must not be left without one. Same guard as a demotion or a disable.
+	if permission.ParseInstanceRole(string(op.InstanceRole)) == permission.InstanceAdmin {
+		count, countErr := s.countInstanceAdmins(ctx)
+		if countErr != nil {
+			return countErr
+		}
+
+		if count <= 1 {
+			return application.ErrCannotRemoveLastInstanceAdmin
+		}
 	}
 
 	// Check if user is the last super_admin of any organization.
@@ -439,4 +471,286 @@ func (s *AuthService) DeleteOwnAccount(ctx context.Context, userID, password str
 // GetDevicesByUser returns all devices owned by a user (for deletion warning).
 func (s *AuthService) GetDevicesByUser(ctx context.Context, userID string) (int, error) {
 	return s.deviceRepo.CountByUser(ctx, userID)
+}
+
+// SetInstanceRole changes a user's deployment-wide authority.
+//
+// Three guards, each protecting a different failure:
+//
+//   - The caller may not change their own role. Self-promotion is the obvious attack, and
+//     self-demotion is the common accident that locks an admin out of their own deployment.
+//   - A demotion may not remove the last enabled administrator. That state has no in-app way
+//     back, so it is refused rather than performed and reported.
+//   - The role must be one that exists; an unknown string is rejected rather than stored.
+//
+// The route is instance-scoped, so "may the caller act at all" is decided by
+// requireInstanceScope. This answers the data question: is *this* change safe.
+func (s *AuthService) SetInstanceRole(ctx context.Context, actorID, targetID string, role permission.InstanceRole) (*user.User, permission.InstanceRole, error) {
+	if !role.IsValid() {
+		return nil, "", application.ErrInvalidInstanceRole
+	}
+
+	if actorID != "" && actorID == targetID {
+		return nil, "", application.ErrCannotChangeOwnInstanceRole
+	}
+
+	target, err := s.userRepo.FindByID(ctx, targetID)
+	if err != nil {
+		if errors.Is(err, user.ErrNotFound) {
+			return nil, "", application.ErrUserNotFound
+		}
+
+		return nil, "", err
+	}
+
+	// Captured before the write, and resolved the same way every reader resolves it: the
+	// column alone would report a grant-only admin as "none", so a revoke would look like a
+	// no-op and silently do nothing.
+	previous := permission.ParseInstanceRole(string(target.InstanceRole))
+	if s.instanceGrants != nil {
+		if live, liveErr := s.instanceGrants.EffectiveRole(ctx, targetID); liveErr == nil {
+			previous = live
+		}
+	}
+
+	if previous == role {
+		// Idempotent: asking for the role the account already holds is a no-op, not an error.
+		return target, previous, nil
+	}
+
+	// Only a demotion can lower the administrator count, so only a demotion needs the guard.
+	if previous == permission.InstanceAdmin && role != permission.InstanceAdmin {
+		count, countErr := s.countInstanceAdmins(ctx)
+		if countErr != nil {
+			return nil, "", countErr
+		}
+
+		if count <= 1 {
+			return nil, "", application.ErrCannotRemoveLastInstanceAdmin
+		}
+	}
+
+	if err := s.userRepo.UpdateInstanceRole(ctx, targetID, role); err != nil {
+		if errors.Is(err, user.ErrNotFound) {
+			return nil, "", application.ErrUserNotFound
+		}
+
+		return nil, "", err
+	}
+
+	// End the grant rows as well as clearing the column. Writing only the column left a
+	// revoked admin with a live grant, and the effective role — which every guard reads —
+	// kept reporting authority the console had already taken away.
+	if s.instanceGrants != nil {
+		if err := s.instanceGrants.RevokeAllLiveForUser(ctx, targetID, actorID, time.Now()); err != nil {
+			return nil, "", err
+		}
+
+		// A demotion to a real role (viewer) still needs a grant row, or the new role would
+		// exist only in the column and the resolver would not see it.
+		if role != permission.InstanceNone {
+			if err := s.instanceGrants.Create(ctx, &instancegrant.Grant{
+				ID:        uuid.NewString(),
+				UserID:    targetID,
+				Role:      role,
+				GrantedBy: actorID,
+				GrantedAt: time.Now(),
+				Source:    instancegrant.SourceAPI,
+			}); err != nil {
+				return nil, "", err
+			}
+		}
+	}
+
+	target.InstanceRole = role
+
+	return target, previous, nil
+}
+
+// FindVerifiedInstanceUser resolves ONE account by its email and display name.
+//
+// This replaces a deployment-wide listing on purpose. The roster of accounts is personal
+// data, and instance authority is not a reason to read it: an administrator acting on a
+// person needs that person, not everyone. Requiring the exact pair — and only answering for
+// an account that has verified its address — means the endpoint cannot be used to enumerate
+// who has signed up.
+//
+// The caller gets ErrUserNotFound for every kind of miss, so a wrong name and a wrong address
+// are indistinguishable from outside.
+func (s *AuthService) FindVerifiedInstanceUser(ctx context.Context, email, name string) (*user.User, error) {
+	email = strings.ToLower(strings.TrimSpace(email))
+	name = strings.TrimSpace(name)
+
+	if email == "" || name == "" {
+		return nil, application.ErrUserNotFound
+	}
+
+	found, err := s.userRepo.FindByEmail(ctx, email)
+	if err != nil {
+		if errors.Is(err, user.ErrNotFound) {
+			return nil, application.ErrUserNotFound
+		}
+
+		return nil, err
+	}
+
+	// Both facts must match. The name is compared case-insensitively but exactly otherwise:
+	// a prefix match would let "Vin" resolve "Vinns", which is the enumeration this endpoint
+	// exists to prevent.
+	if !strings.EqualFold(strings.TrimSpace(found.Name), name) {
+		return nil, application.ErrUserNotFound
+	}
+
+	// An unverified account has not proven it owns the address, so it is not a person an
+	// administrator can be acting on. It also must not be discoverable.
+	if !found.EmailVerified {
+		return nil, application.ErrUserNotFound
+	}
+
+	return found, nil
+}
+
+// ListInstanceAdmins returns the accounts that currently hold instance authority.
+//
+// This lists administrators, not accounts. The distinction is the whole privacy argument: a
+// deployment's roster of everyone who signed up is personal data, but "who administers this
+// deployment" is a fact an administrator must be able to see in order to avoid locking
+// themselves out — and to know who to talk to about a change. Only accounts with a live
+// instance grant are returned, never plain members.
+func (s *AuthService) ListInstanceAdmins(ctx context.Context) ([]*user.User, error) {
+	const (
+		pageSize = 500
+		maxPages = 40
+	)
+
+	var out []*user.User
+
+	for page := 0; page < maxPages; page++ {
+		batch, total, err := s.userRepo.List(ctx, pageSize, page*pageSize)
+		if err != nil {
+			return nil, err
+		}
+
+		for _, u := range batch {
+			role := permission.ParseInstanceRole(string(u.InstanceRole))
+			if s.instanceGrants != nil {
+				if live, grantErr := s.instanceGrants.EffectiveRole(ctx, u.ID); grantErr == nil {
+					role = live
+				}
+			}
+
+			if role == permission.InstanceNone {
+				continue
+			}
+
+			// Reflect the effective role, so an expired elevation is not reported as live.
+			u.InstanceRole = role
+			out = append(out, u)
+		}
+
+		if len(batch) < pageSize || page*pageSize+len(batch) >= total {
+			break
+		}
+	}
+
+	return out, nil
+}
+
+// GrantInstanceRole grants instance authority, optionally as a just-in-time elevation.
+//
+// Two ways to become an administrator, both recorded as a grant rather than a flag flip:
+//
+//   - permanent: ttl == 0. The grant has no expiry and lasts until it is revoked.
+//   - just-in-time: ttl > 0. The grant expires on its own. Nothing has to run to undo it —
+//     every guard reads the effective role from live grants, so a lapsed elevation simply
+//     stops counting.
+//
+// The stored column is updated to match a permanent grant so existing reads keep working,
+// but a JIT grant deliberately does NOT touch it: the column has no expiry, so writing it
+// would leave authority behind after the elevation lapses.
+func (s *AuthService) GrantInstanceRole(ctx context.Context, actorID, targetID string, role permission.InstanceRole, ttl time.Duration, reason string) error {
+	if role != permission.InstanceAdmin && role != permission.InstanceViewer {
+		return application.ErrInvalidInstanceRole
+	}
+
+	if actorID != "" && actorID == targetID {
+		return application.ErrCannotChangeOwnInstanceRole
+	}
+
+	if ttl < 0 || ttl > maxElevationTTL {
+		return application.ErrInvalidTTL
+	}
+
+	target, err := s.userRepo.FindByID(ctx, targetID)
+	if err != nil {
+		if errors.Is(err, user.ErrNotFound) {
+			return application.ErrUserNotFound
+		}
+
+		return err
+	}
+
+	// An unverified account has not proven it owns its address, so it must not be handed
+	// deployment authority — the same rule the bootstrap reconciler applies.
+	if !target.EmailVerified {
+		return application.ErrUserNotFound
+	}
+
+	// A time-boxed elevation needs a store that can hold the expiry. Without one it would be
+	// written to the permanent column and outlive its own window, so it is refused rather
+	// than silently granted forever.
+	if ttl > 0 && s.instanceGrants == nil {
+		return application.ErrInvalidTTL
+	}
+
+	now := time.Now()
+
+	if s.instanceGrants != nil {
+		grant := &instancegrant.Grant{
+			ID:        uuid.NewString(),
+			UserID:    targetID,
+			Role:      role,
+			GrantedBy: actorID,
+			GrantedAt: now,
+			Reason:    reason,
+			Source:    instancegrant.SourceAPI,
+		}
+
+		if ttl > 0 {
+			expires := now.Add(ttl)
+			grant.ExpiresAt = &expires
+			grant.Source = instancegrant.SourceJIT
+		}
+
+		if err := s.instanceGrants.Create(ctx, grant); err != nil {
+			return err
+		}
+
+		// A time-boxed elevation must not be written to the permanent column, or it would
+		// outlive its own expiry.
+		if ttl > 0 {
+			return nil
+		}
+	}
+
+	return s.userRepo.UpdateInstanceRole(ctx, targetID, role)
+}
+
+// maxElevationTTL bounds a just-in-time elevation at 24 hours.
+//
+// The ceiling is the safety property: an "elevation" long enough to be permanent is a
+// permanent grant, and should be made as one where it is visible as such.
+const maxElevationTTL = 24 * time.Hour
+
+// countInstanceAdmins reports how many enabled users hold instance admin authority.
+//
+// It reads the same store the guard reads. Counting the role column instead made a
+// grant-only admin invisible to the invariant, which allowed a change that left the
+// deployment with nobody able to administer it.
+func (s *AuthService) countInstanceAdmins(ctx context.Context) (int, error) {
+	if s.instanceGrants != nil {
+		return s.instanceGrants.CountAdmins(ctx)
+	}
+
+	return s.userRepo.CountInstanceAdmins(ctx)
 }

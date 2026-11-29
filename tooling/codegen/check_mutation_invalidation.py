@@ -51,8 +51,6 @@ IGNORED: dict[str, str] = {
     "postAuthVerifyEmail": "flips a server-side flag the client re-reads on next load",
     "postAuthMfaVerify": "completes a challenge; the caller refetches /me itself",
     "postAuthMfaVerifyBackup": "completes a challenge; the caller refetches /me itself",
-    "postAuthOauthGithub": "redirects out of the app",
-    "postAuthOauthGoogle": "redirects out of the app",
     "postInviteTokenAccept": "acceptance is handled on a standalone page",
     "postInviteTokenReject": "rejection is handled on a standalone page",
     "postAuthMeNotificationsPushTest": "sends a test notification; no cached data changes",
@@ -60,6 +58,8 @@ IGNORED: dict[str, str] = {
     "postProvisioningRepositoriesIdResourcesResourceIdPreview": "renders a diff and writes nothing, so no cached data changes",
     "postProvisioningWebhooksRepoID": "called by the git provider, not the console",
     "postConfigVersionsResourceVersionRestore": "not used by the console yet",
+    "patchOrganizationsIdPolicy": "path-keyed query; the org hooks invalidate getGetOrganizationsIdPolicyQueryKey by hand",
+    "patchOrganizationsIdPreferences": "path-keyed query; the org hooks invalidate getGetOrganizationsIdPreferencesQueryKey by hand",
     "postV1DeviceClaim": "device-initiated; the console never calls it",
     "postV1DeviceEnroll": "device-initiated; the console never calls it",
 }

@@ -24,7 +24,8 @@ import { useDebounce } from '@/hooks/_shared/use-debounce';
 import { useCapabilities } from '@/hooks/_shared/use-capabilities';
 import { useCurrentOrganizationId, useCurrentUser } from '@/hooks/_shared';
 import { useAdminUsers, useAdminUserStats } from '@/hooks/admin';
-import { useInviteMember, useReinstateMember, useRemoveMember, useSuspendMember } from '@/hooks/organization';
+import { useInviteMember, useReinstateMember, useRemoveMember } from '@/hooks/organization';
+import { RowActionsMenu } from '@/ui/pages/admin-provisioning/row-actions-menu';
 import { notifyError, notifySuccess } from '@/stores/toast-store';
 import { formatDate, formatDateTime } from '@/ui/pages/profile/profile-page';
 
@@ -169,11 +170,8 @@ export function AdminUsersPage() {
               <tr>
                 <th className={table.headCell} aria-label="Avatar" />
                 <th className={table.headCell}>Name</th>
-                <th className={table.headCell}>Email</th>
                 <th className={table.headCell}>Role</th>
                 <th className={table.headCell}>Status</th>
-                <th className={table.headCell}>Joined</th>
-                <th className={table.headCell}>Last seen</th>
                 <th className={table.headCell} />
               </tr>
             </thead>
@@ -235,7 +233,8 @@ function UserRow({
   onOpen: () => void;
 }) {
   const table = useStyles2(filterTableStyles);
-  const suspend = useSuspendMember();
+  const styles = useStyles2(getStyles);
+  const navigate = useNavigate();
   const reinstate = useReinstateMember();
   const remove = useRemoveMember();
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -245,76 +244,77 @@ function UserRow({
   const suspended = user.status === 'suspended';
   const manageable = capabilities.canManageMember(user.role);
 
+  const email = user.email || '—';
+
   return (
     <tr>
       <td className={table.cell}>
-        <UserAvatar
-          name={user.name}
-          email={user.email}
-          src={user.avatar_url}
-          size={28}
-          expandable
-        />
+        <UserAvatar name={user.name} email={user.email} src={user.avatar_url} size={28} expandable />
       </td>
       <td className={table.cell}>
-        {user.name || '—'}
-        {isSelf ? <span className={table.subLine}>you</span> : null}
+        <span className={styles.nameCell}>
+          <span className={styles.nameText}>{user.name || email}</span>
+          {isSelf ? <span className={table.subLine}>you</span> : null}
+        </span>
       </td>
-      <td className={table.cell}>{user.email ?? '—'}</td>
       <td className={table.cell}>
         <StatusBadge label={roleLabel(user.role)} icon={user.role === 'super_admin' ? 'shield' : undefined} />
       </td>
       <td className={table.cell}>
         <StatusBadge label={suspended ? 'Suspended' : user.status === 'active' ? 'Active' : (user.status ?? '—')} />
       </td>
-      <td className={table.cell}>{formatDate(user.joined_at)}</td>
-      <td className={table.cell}>{formatDateTime(user.last_seen_at)}</td>
       <td className={table.cell}>
         <div className={table.actions}>
           <Button variant="secondary" size="sm" onClick={onOpen}>
             Details
           </Button>
           {manageable ? (
-            suspended ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                loading={reinstate.isPending}
-                onClick={() =>
-                  reinstate.mutate(
-                    { id: organizationId ?? '', memberId },
-                    {
-                      onSuccess: () => notifySuccess('Member reinstated'),
-                      onError: () => notifyError('Could not reinstate member'),
-                    },
-                  )
-                }
-              >
-                Reinstate
-              </Button>
-            ) : (
-              <Button
-                variant="secondary"
-                size="sm"
-                loading={suspend.isPending}
-                onClick={() =>
-                  suspend.mutate(
-                    { id: organizationId ?? '', memberId },
-                    {
-                      onSuccess: () => notifySuccess('Member suspended', 'Their access to this organisation is paused.'),
-                      onError: () => notifyError('Could not suspend member'),
-                    },
-                  )
-                }
-              >
-                Suspend
-              </Button>
-            )
-          ) : null}
-          {manageable ? (
-            <Button variant="destructive" size="sm" onClick={() => setConfirmRemove(true)}>
-              Remove
-            </Button>
+            <RowActionsMenu
+              label={user.name || email || memberId}
+              actions={[
+
+                { label: `Email: ${email}`, onClick: () => undefined, icon: 'mail' },
+                {
+                  label: `Joined ${formatDate(user.joined_at)}`,
+                  onClick: () => undefined,
+                  icon: 'calendar-clock',
+                },
+                {
+                  label: `Last seen ${formatDateTime(user.last_seen_at)}`,
+                  onClick: () => undefined,
+                  icon: 'clock',
+                },
+                ...(suspended
+                  ? [
+                      {
+                        label: 'Reinstate',
+                        icon: 'play' as const,
+                        onClick: () =>
+                          reinstate.mutate(
+                            { id: organizationId ?? '', memberId },
+                            {
+                              onSuccess: () => notifySuccess('Member reinstated'),
+                              onError: () => notifyError('Could not reinstate member'),
+                            },
+                          ),
+                      },
+                    ]
+                  : [
+                      {
+                        label: 'Suspend',
+
+                        icon: 'lock' as const,
+                        onClick: () => void navigateToSuspend(),
+                      },
+                    ]),
+                {
+                  label: 'Remove from organisation',
+                  icon: 'trash' as const,
+                  destructive: true,
+                  onClick: () => setConfirmRemove(true),
+                },
+              ]}
+            />
           ) : null}
         </div>
       </td>
@@ -342,6 +342,15 @@ function UserRow({
       />
     </tr>
   );
+
+  function navigateToSuspend() {
+    if (!user.id) return;
+
+    navigate({
+      to: '/admin/users/$userId/actions/$action',
+      params: { userId: user.id, action: 'suspend' },
+    });
+  }
 }
 
 function InviteModal({ organizationId, onDismiss }: { organizationId: string; onDismiss: () => void }) {
@@ -407,6 +416,8 @@ const formActionsStyle = css({ display: 'flex', justifyContent: 'flex-end', gap:
 const getStyles = (theme: VyzorixTheme) => ({
   tabs: css({ marginBottom: theme.spacing(2) }),
   search: css({ flex: '0 1 420px', minWidth: 240 }),
+  nameCell: css({ display: 'flex', alignItems: 'center', gap: theme.spacing(0.75), minWidth: 0 }),
+  nameText: css({ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }),
   statsRow: css({
     display: 'flex',
     flexWrap: 'wrap',

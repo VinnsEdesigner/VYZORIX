@@ -106,8 +106,8 @@ func (c *CookieAuth) Middleware() gin.HandlerFunc {
 func GetUserFromContext(c *gin.Context) *user.User {
 	val, exists := c.Get(ContextKeyUser)
 	if exists {
-		if op, ok := val.(*user.User); ok {
-			return op
+		if user, ok := val.(*user.User); ok {
+			return user
 		}
 	}
 

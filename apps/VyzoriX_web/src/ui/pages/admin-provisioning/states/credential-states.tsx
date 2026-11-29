@@ -27,7 +27,7 @@ export function CredentialListEmpty({ onAdd }: { onAdd?: () => void }) {
     <EmptySurface
       illustration="credentials"
       title="No credentials yet"
-      detail="A credential is the git token VYZORIX reads your sources with. It is stored encrypted and never shown again after you save it."
+      detail="A credential is the git token VYZORIX reads your sources with, to find the files that install apps. It is stored encrypted and never shown again after you save it."
       actions={
         onAdd ? (
           <Button variant="primary" size="sm" icon="plus" onClick={onAdd}>

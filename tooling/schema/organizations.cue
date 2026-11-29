@@ -23,6 +23,10 @@ package vyzorix
         updated_at?: int64
         max_members: int
         is_active: bool
+        // lifecycle is the authoritative state: active, paused or archived.
+        // is_active cannot tell paused from deleted, so a client that needs
+        // the difference reads this.
+        lifecycle: string
         member_count?: int
 }
 
@@ -67,6 +71,34 @@ package vyzorix
         defaultThresholds?: #UserThresholds
         theme?: string
         weekStart?: string
+}
+
+// UpdateInstanceRoleRequest sets an account's instance role.
+#UpdateInstanceRoleRequest: {
+        role: string
+}
+
+// InstanceUser is one account as the instance-admin surface sees it.
+#InstanceUser: {
+        id: string
+        email: string
+        name: string
+        instance_role: string
+        disabled: bool
+}
+
+// InstanceUserListResult is the set of accounts holding instance authority.
+#InstanceUserListResult: {
+        users: [...#InstanceUser]
+}
+
+// GrantInstanceRoleRequest grants instance authority, optionally time-boxed.
+// ttl_minutes > 0 makes the grant a just-in-time elevation that lapses on its own.
+#GrantInstanceRoleRequest: {
+        user_id: string
+        role: string
+        ttl_minutes?: int
+        reason?: string
 }
 
 // UpdateOrganizationRequest.

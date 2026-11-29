@@ -50,7 +50,16 @@ describe('provisioning tabs', () => {
   });
 
   it('resolves a known tab with its own subtitle', () => {
-    expect(resolveProvisioningTab('sources').subTitle).toContain('Git repositories');
+    expect(resolveProvisioningTab('sources').subTitle).toContain('installs applications');
+  });
+
+  it('frames every tab around applications in the device container', () => {
+    const words = PROVISIONING_TABS.filter((tab) => tab.id !== 'getting-started')
+      .map((tab) => tab.subTitle.toLowerCase())
+      .join(' ');
+
+    expect(words).toContain('container');
+    expect(words).toContain('app');
   });
 
   it('rejects a non-tab string in the guard', () => {

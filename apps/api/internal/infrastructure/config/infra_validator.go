@@ -28,9 +28,8 @@ func (e ValidationError) Error() string {
 // running config (defaults, parsing, derived values). Every rule therefore reads
 // from cfg.
 type ConfigValidator struct {
-	cfg    *Config
-	ssrCfg *SSRConfig
-	errs   []ValidationError
+	cfg  *Config
+	errs []ValidationError
 }
 
 // ValidateConfig validates cfg and returns every problem found, so a user
@@ -48,14 +47,6 @@ func ValidateConfig(cfg *Config) []ValidationError {
 	v.validateMetrics()
 	v.validateTimeWindows()
 	return v.errs
-}
-
-// ValidateConfigWithSSR additionally validates SSR configuration.
-func ValidateConfigWithSSR(cfg *Config, ssrCfg SSRConfig) []ValidationError {
-	v := &ConfigValidator{cfg: cfg, ssrCfg: &ssrCfg}
-	errs := ValidateConfig(cfg)
-	v.validateSSR()
-	return append(errs, v.errs...)
 }
 
 // Err returns a single error joining all problems, or nil when the config is valid.
@@ -353,29 +344,5 @@ func (v *ConfigValidator) validateTimeWindows() {
 	}
 	if v.cfg.PasswordResetTokenExpiry < 5*time.Minute {
 		v.addf("PASSWORD_RESET_TOKEN_EXPIRY_MINUTES", "should be at least 5 minutes")
-	}
-}
-
-func (v *ConfigValidator) validateSSR() {
-	if v.ssrCfg == nil || !v.ssrCfg.EnableSSR {
-		return
-	}
-
-	if v.ssrCfg.SSRServerURL == "" {
-		v.addf("SSR_SERVER_URL", "is required when SSR_ENABLED=true")
-		return
-	}
-	parsed, err := url.Parse(v.ssrCfg.SSRServerURL)
-	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
-		v.addf("SSR_SERVER_URL", "must be an absolute URL, got %q", v.ssrCfg.SSRServerURL)
-	}
-	if v.ssrCfg.SSRBuildTimeout < 30 || v.ssrCfg.SSRBuildTimeout > 600 {
-		v.addf("SSR_BUILD_TIMEOUT", "should be between 30 and 600 seconds")
-	}
-	if v.ssrCfg.SSRHealthCheckInterval < 5 || v.ssrCfg.SSRHealthCheckInterval > 300 {
-		v.addf("SSR_HEALTH_CHECK_INTERVAL", "should be between 5 and 300 seconds")
-	}
-	if v.ssrCfg.SSRRetryAttempts < 1 || v.ssrCfg.SSRRetryAttempts > 10 {
-		v.addf("SSR_RETRY_ATTEMPTS", "should be between 1 and 10")
 	}
 }

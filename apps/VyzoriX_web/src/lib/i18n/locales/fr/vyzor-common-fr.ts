@@ -106,6 +106,8 @@ export const vyzorCommonFr = {
   'profile.manage': 'Gérer',
   'profile.comingSoon': 'Bientôt disponible',
   'profile.mfaOn': 'MFA activé',
+  'profile.instanceAdmin': 'Administrateur instance',
+  'profile.instanceAdminHint': "Ce compte peut administrer l'ensemble du déploiement, pas seulement son organisation.",
   'profile.clickEditPicture': 'Cliquez sur Modifier le profil pour changer votre photo',
   'profile.clickEditAvatar': 'Cliquez sur Modifier le profil pour choisir un avatar',
   'profile.pictureUpdated': 'Photo de profil mise à jour',

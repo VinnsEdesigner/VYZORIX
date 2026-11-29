@@ -43,7 +43,7 @@ export function OverviewSurface({ canWrite }: { canWrite: boolean }) {
     <div className={styles.wrap}>
       <section className={styles.figures} aria-label="Provisioning totals">
         <Figure label="Sources" value={instance.summary.repositories || repos.length} to="/admin/provisioning" tab="sources" />
-        <Figure label="Resources" value={instance.summary.resources || totals.total} to="/admin/provisioning" tab="resources" />
+        <Figure label="App installs" value={instance.summary.resources || totals.total} to="/admin/provisioning" tab="resources" />
         <Figure label="Credentials" value={instance.summary.connections} to="/admin/provisioning" tab="credentials" />
         <Figure
           label="Needing attention"
@@ -56,7 +56,7 @@ export function OverviewSurface({ canWrite }: { canWrite: boolean }) {
 
       {broken.length > 0 ? (
         <section className={styles.section}>
-          <h2 className={styles.heading}>Sources that are failing</h2>
+          <h2 className={styles.heading}>Sources whose app installs are failing</h2>
           <ul className={styles.rows}>
             {broken.map((repo) => (
               <li key={repo.id} className={styles.row}>
@@ -73,7 +73,7 @@ export function OverviewSurface({ canWrite }: { canWrite: boolean }) {
 
       {drifting.length > 0 ? (
         <section className={styles.section}>
-          <h2 className={styles.heading}>Devices that drifted from their source</h2>
+          <h2 className={styles.heading}>Devices whose apps drifted from their source</h2>
           <ul className={styles.rows}>
             {drifting.map((repo) => (
               <li key={repo.id} className={styles.row}>
@@ -81,7 +81,7 @@ export function OverviewSurface({ canWrite }: { canWrite: boolean }) {
                   {repo.title || repo.name}
                 </Link>
                 <span className={styles.reason}>
-                  {repo.stats.drifted} {repo.stats.drifted === 1 ? 'resource has' : 'resources have'} drifted
+                  {repo.stats.drifted} {repo.stats.drifted === 1 ? 'app install has' : 'app installs have'} drifted
                 </span>
               </li>
             ))}
@@ -90,7 +90,7 @@ export function OverviewSurface({ canWrite }: { canWrite: boolean }) {
       ) : null}
 
       {broken.length === 0 && drifting.length === 0 ? (
-        <p className={styles.allGood}>Every source is syncing, and nothing has drifted.</p>
+        <p className={styles.allGood}>Every source is syncing, and no installed app has drifted.</p>
       ) : null}
     </div>
   );

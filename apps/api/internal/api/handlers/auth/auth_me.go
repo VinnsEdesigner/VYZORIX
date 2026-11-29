@@ -53,14 +53,14 @@ func NewMeHandler(authService *auth.AuthService, userRepo user.Repository, prese
 // @Router       /auth/me [get]
 func (h *MeHandler) Handle(c *gin.Context) {
 	// Get user from context (set by cookieAuth middleware).
-	op := middleware.GetUserFromContext(c)
-	if op == nil {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
 		h.presenter.Unauthorized(c, "not authenticated")
 		return
 	}
 
 	// Get user's organizations.
-	orgs, err := h.authService.GetUserOrganizations(c.Request.Context(), op)
+	orgs, err := h.authService.GetUserOrganizations(c.Request.Context(), user)
 	if err != nil {
 		h.presenter.InternalError(c, "failed to get organizations")
 		return
@@ -73,9 +73,9 @@ func (h *MeHandler) Handle(c *gin.Context) {
 
 	// Find selected organization from session or last used.
 	var selectedOrg *dto.OrganizationInfo
-	if op.LastOrganizationID != "" && !needsOrg {
+	if user.LastOrganizationID != "" && !needsOrg {
 		for _, org := range orgs {
-			if org.ID == op.LastOrganizationID {
+			if org.ID == user.LastOrganizationID {
 				selectedOrg = &dto.OrganizationInfo{
 					ID:   org.ID,
 					Name: org.Name,
@@ -100,22 +100,22 @@ func (h *MeHandler) Handle(c *gin.Context) {
 	// context carries, so read it here. A never-recorded value stays 0, which the
 	// client renders as a dash rather than a fabricated time.
 	var lastLoginAt int64
-	if t, ok, err := h.userRepo.LastLoginAt(c.Request.Context(), op.ID); err == nil && ok {
+	if t, ok, err := h.userRepo.LastLoginAt(c.Request.Context(), user.ID); err == nil && ok {
 		lastLoginAt = t.UnixMilli()
 	}
 
 	h.presenter.OK(c, openapi.MeResult{
-		ID:                   op.ID,
-		Email:                op.Email,
-		Name:                 op.Name,
-		AvatarURL:            op.AvatarURL,
-		MFAEnabled:           op.MFAEnabled,
-		EmailVerified:        op.EmailVerified,
+		ID:                   user.ID,
+		Email:                user.Email,
+		Name:                 user.Name,
+		AvatarURL:            user.AvatarURL,
+		MFAEnabled:           user.MFAEnabled,
+		EmailVerified:        user.EmailVerified,
 		NeedsOrganization:    needsOrg,
 		Organizations:        orgInfosToOpenAPI(orgs),
-		LastOrganizationID:   op.LastOrganizationID,
+		LastOrganizationID:   user.LastOrganizationID,
 		SelectedOrganization: orgInfoToOpenAPIPtr(selectedOrg),
-		CreatedAt:            op.CreatedAt.UnixMilli(),
+		CreatedAt:            user.CreatedAt.UnixMilli(),
 		LastLoginAt:          lastLoginAt,
 	})
 }

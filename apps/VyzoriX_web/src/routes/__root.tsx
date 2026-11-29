@@ -12,6 +12,7 @@ import { useSessionBootstrap } from '@/hooks/auth';
 import { VyzorErrorBoundary } from '@/ui/components/error/vyzor-error-boundary';
 import { VyzorRouteError } from '@/ui/components/error/vyzor-route-error';
 import { VyzorConsentBanner } from '@/ui/components/analytics/vyzor-consent-banner';
+import { OfflineBanner } from '@/ui/components/connectivity/offline-banner';
 import { AppShell } from '@/ui/components/layout';
 import { LoginPage } from '@/ui/pages/login/login-page';
 import { useAuthStore } from '@/stores';
@@ -120,6 +121,7 @@ function RootComponent() {
                   <VyzorErrorBoundary>
                     <BootGate>
                       <Shell />
+                      <OfflineBanner />
                       <VyzorConsentBanner />
                     </BootGate>
                   </VyzorErrorBoundary>

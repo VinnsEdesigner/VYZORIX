@@ -43,6 +43,7 @@ import (
 	infraauth "github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/security"
 	passwordpkg "github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/security/password"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/storage"
+	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/storage/instancegrant"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/webhook"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/worker"
 	hub "github.com/VinnsEdesigner/vyzorix/apps/api/internal/ws"
@@ -319,6 +320,7 @@ func ProvideAuthService(
 	jwtManager *infraauth.JWTManager,
 	memberRepo *storage.MemberStorage,
 	invitationRepo *storage.InvitationStorage,
+	orgRepo *storage.OrganizationStorage,
 	sqlite *storage.SQLite,
 ) *auth.AuthService {
 	sessionTTL := 7 * 24 * time.Hour
@@ -341,6 +343,14 @@ func ProvideAuthService(
 	// these endpoints silently return empty / "not a member" even when the.
 	// user owns an organization.
 	svc.SetMemberRepository(memberRepo)
+	// Wire the organization repository. Membership alone identifies *which*
+	// organizations a person belongs to; the organization row supplies the facts the
+	// client renders — the name above all. Without this the listing degrades to
+	// "just an id and a role", so /v1/auth/me and /v1/auth/organizations hand the
+	// console a nameless organization and every org-scoped surface has nothing to
+	// title itself with. SetOrganizationRepository existed but had no caller, which is
+	// exactly that bug.
+	svc.SetOrganizationRepository(orgRepo)
 	// Wire the invitation repository so the user deletion flow.
 	// (DELETE /v1/auth/admin/users/:id) can cancel pending invitations.
 	// Without this, s.invitationRepo is nil and DeleteUser panics.
@@ -350,6 +360,10 @@ func ProvideAuthService(
 	// every deploy and re-notify every user on their first login after it.
 	if sqlite != nil {
 		svc.SetDeviceStore(storage.NewKnownDeviceRepository(sqlite.DB()))
+		// The grant store is the source of truth for the effective instance role, because a
+		// grant carries an expiry a column cannot. Without it a just-in-time elevation would
+		// never lapse, and a viewer could not be told apart from an admin.
+		svc.SetInstanceGrantRepository(instancegrant.NewRepository(sqlite.DB()))
 	}
 	return svc
 }
@@ -452,13 +466,30 @@ func ProvideOrganizationSettingsRepository(db *sql.DB) *storage.OrganizationSett
 	return storage.NewOrganizationSettingsRepository(db)
 }
 
+// ProvideOrganizationSettingsOptionRepository creates the organisation settings
+// option repository, the per-option store behind the preference cascade.
+func ProvideOrganizationSettingsOptionRepository(db *sql.DB) *storage.SettingsOptionRepository {
+	return storage.NewSettingsOptionRepository(db)
+}
+
+// ProvidePolicyRepository creates the organisation policy repository.
+func ProvidePolicyRepository(db *sql.DB) *storage.PolicyRepository {
+	return storage.NewPolicyRepository(db)
+}
+
+// ProvidePolicyService creates the organisation policy service.
+func ProvidePolicyService(repo *storage.PolicyRepository) *orgapplication.PolicyService {
+	return orgapplication.NewPolicyService(repo)
+}
+
 // ProvideOrganizationSettingsService creates the organization settings service.
 func ProvideOrganizationSettingsService(
 	settingsRepo *storage.OrganizationSettingsRepository,
+	optionRepo *storage.SettingsOptionRepository,
 	orgRepo *storage.OrganizationStorage,
 	memberRepo *storage.MemberStorage,
 ) *orgapplication.OrganizationSettingsService {
-	return orgapplication.NewOrganizationSettingsService(settingsRepo, orgRepo, memberRepo)
+	return orgapplication.NewOrganizationSettingsService(settingsRepo, optionRepo, orgRepo, memberRepo)
 }
 
 // ProvideDeviceSettingsRepository creates the device settings repository.
@@ -889,7 +920,10 @@ var WireInjector = wire.NewSet(
 	ProvideMemberService,
 	ProvideInvitationService,
 	ProvideOrganizationSettingsRepository,
+	ProvideOrganizationSettingsOptionRepository,
 	ProvideOrganizationSettingsService,
+	ProvidePolicyRepository,
+	ProvidePolicyService,
 	ProvideDeviceSettingsRepository,
 	ProvideDeviceSettingsService,
 	wire.Bind(new(user.Repository), new(*storage.UserRepository)),
@@ -936,6 +970,7 @@ func ProvideServerDependencies(
 	invitationService *orgapplication.InvitationService,
 	invitationStorage *storage.InvitationStorage,
 	orgSettingsService *orgapplication.OrganizationSettingsService,
+	policyService *orgapplication.PolicyService,
 	deviceSettingsService *device.DeviceSettingsService,
 	idempotencyRepo *storage.IdempotencyRepository,
 	confirmationService *confirmation.Service,
@@ -981,6 +1016,7 @@ func ProvideServerDependencies(
 		InvitationService:     invitationService,
 		InvitationStorage:     invitationStorage,
 		OrgSettingsService:    orgSettingsService,
+		PolicyService:         policyService,
 		DeviceSettingsService: deviceSettingsService,
 		IdempotencyRepo:       idempotencyRepo,
 		ConfirmationService:   confirmationService,

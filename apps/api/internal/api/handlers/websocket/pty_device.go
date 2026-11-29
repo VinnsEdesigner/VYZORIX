@@ -110,12 +110,12 @@ func (h *PTYDeviceHandler) handleDeviceData(deviceID string, payload []byte) {
 		return
 	}
 
-	op := user.UserFor(sessionID)
-	if op == nil {
+	sessionUser := user.UserFor(sessionID)
+	if sessionUser == nil {
 		return
 	}
 
-	h.relay.RelayOutput(sessionID, op, data)
+	h.relay.RelayOutput(sessionID, sessionUser, data)
 }
 
 // handleDeviceClose ends a session the device closed (its shell exited).

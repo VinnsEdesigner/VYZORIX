@@ -29,8 +29,9 @@ func TestLookupRiskProfileKnownCommands(t *testing.T) {
 		{TypeWakeUpUpdater, RiskTierLow, false},
 		{TypeCheckUpdate, RiskTierLow, false},
 		{"device.status", RiskTierZero, false},
-		{"device.reboot", RiskTierHigh, true},
-		{"device.factory_reset", RiskTierCritical, true},
+		{TypeShellExec, RiskTierHigh, false},
+		{TypePTYSessionOpen, RiskTierCritical, true},
+		{TypeUsbAttach, RiskTierCritical, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -52,14 +53,5 @@ func TestLookupRiskProfileUnknownFallsBackToDefault(t *testing.T) {
 	}
 	if p.RequiresConfirmation {
 		t.Error("unknown commands should not require confirmation by default")
-	}
-}
-
-func TestFactoryResetRequiresShorterConfirmationTTL(t *testing.T) {
-	reboot := LookupRiskProfile("device.reboot")
-	reset := LookupRiskProfile("device.factory_reset")
-	if reset.ConfirmationTTL >= reboot.ConfirmationTTL {
-		t.Errorf("factory_reset TTL (%s) should be shorter than reboot TTL (%s)",
-			reset.ConfirmationTTL, reboot.ConfirmationTTL)
 	}
 }
