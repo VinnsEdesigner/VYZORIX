@@ -512,7 +512,7 @@ func (s *MemberStorage) FindAllByOrganization(ctx context.Context, orgID string)
 		       op.mfa_enabled
 		FROM organization_members om
 		LEFT JOIN users op ON om.user_id = op.id
-		WHERE om.organization_id = ? AND om.removed_at IS NULL
+		WHERE om.organization_id = ? AND om.status <> 'removed'
 		ORDER BY om.joined_at ASC`
 
 	rows, err := s.getQuerier(ctx).QueryContext(ctx, query, orgID)
