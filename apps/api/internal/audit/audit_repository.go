@@ -262,7 +262,7 @@ func (r *Repository) List(ctx context.Context, q Query) ([]Entry, error) {
 	}
 
 	query := `
-		SELECT id, user_id, org_id, action, details, resource_type, resource_id, ip_address, user_agent, metadata, result, created_at
+		SELECT id, user_id, org_id, action, details, resource_type, resource_id, ip_address, user_agent, metadata, result, created_at, trace_id, risk_tier, actor_type, actor_email, old_value, new_value
 		FROM audit_logs WHERE 1=1
 	`
 	args := []any{}
@@ -353,12 +353,13 @@ func (r *Repository) List(ctx context.Context, q Query) ([]Entry, error) {
 		var e Entry
 
 		var userID, orgID, message, resourceType, resourceID, ipAddress, userAgent, metadataJSON sql.NullString
+		var traceID, riskTier, actorType, actorEmail, oldValue, newValue sql.NullString
 
 		var action, result string
 
 		var createdAt int64
 
-		err := rows.Scan(&e.ID, &userID, &orgID, &action, &message, &resourceType, &resourceID, &ipAddress, &userAgent, &metadataJSON, &result, &createdAt)
+		err := rows.Scan(&e.ID, &userID, &orgID, &action, &message, &resourceType, &resourceID, &ipAddress, &userAgent, &metadataJSON, &result, &createdAt, &traceID, &riskTier, &actorType, &actorEmail, &oldValue, &newValue)
 		if err != nil {
 			return nil, err
 		}
@@ -373,6 +374,12 @@ func (r *Repository) List(ctx context.Context, q Query) ([]Entry, error) {
 		e.UserAgent = userAgent.String
 		e.Result = Result(result)
 		e.CreatedAt = time.UnixMilli(createdAt)
+		e.TraceID = traceID.String
+		e.RiskTier = riskTier.String
+		e.ActorType = actorType.String
+		e.ActorEmail = actorEmail.String
+		e.OldValue = oldValue.String
+		e.NewValue = newValue.String
 
 		if metadataJSON.Valid && metadataJSON.String != "" {
 			_ = json.Unmarshal([]byte(metadataJSON.String), &e.Metadata)

@@ -25,6 +25,7 @@ func auditTestDB(t *testing.T) *sql.DB {
 			org_id TEXT,
 			user_id TEXT,
 			action TEXT NOT NULL,
+			details TEXT,
 			resource_type TEXT,
 			resource_id TEXT,
 			ip_address TEXT,
