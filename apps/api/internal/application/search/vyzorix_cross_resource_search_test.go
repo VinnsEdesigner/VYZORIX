@@ -153,3 +153,95 @@ func TestSearch_NilCacheWorks(t *testing.T) {
 		t.Fatalf("Search without cache: %v", err)
 	}
 }
+
+// TestSearch_DoesNotLeakAcrossOrganizations is the tenancy guard. Commands and
+// device events carry no organisation of their own, so they are reachable only
+// through their device; a search that forgets the join returns another tenant's
+// rows to any member who guesses a device id.
+func TestSearch_DoesNotLeakAcrossOrganizations(t *testing.T) {
+	s := setupSearchTestDB(t)
+	svc := NewService(s.DB())
+	ctx := context.Background()
+	db := s.DB()
+
+	now := time.Now().UnixMilli()
+	insert := func(query string, args ...any) {
+		t.Helper()
+		if _, err := db.ExecContext(ctx, query, args...); err != nil {
+			t.Fatalf("seed: %v", err)
+		}
+	}
+
+	for _, org := range []string{"org-a", "org-b"} {
+		insert(`INSERT INTO devices (id, firebase_install_id, online, registered_at, last_seen, created_at, updated_at, organization_id)
+		        VALUES (?, ?, 1, ?, ?, ?, ?, ?)`,
+			"dev-"+org, "fcm-"+org, now, now, now, now, org)
+		insert(`INSERT INTO commands (id, dispatch_id, device_id, command, created_at, updated_at, status)
+		        VALUES (?, ?, ?, 'reboot', ?, ?, 'pending')`,
+			"cmd-"+org, "disp-"+org, "dev-"+org, now, now)
+		insert(`INSERT INTO device_events (id, device_id, event_type, timestamp)
+		        VALUES (?, ?, 'boot', ?)`,
+			"evt-"+org, "dev-"+org, now)
+	}
+
+	results, err := svc.Search(ctx, "org", "org-a", "all", 50, "", "")
+	if err != nil {
+		t.Fatalf("search: %v", err)
+	}
+
+	seen := map[string]bool{}
+	for _, r := range results {
+		seen[r.ID] = true
+		if strings.Contains(r.ID, "org-b") || strings.Contains(r.Snippet, "org-b") {
+			t.Fatalf("org-a search returned org-b row: %+v", r)
+		}
+	}
+	for _, want := range []string{"dev-org-a", "cmd-org-a", "evt-org-a"} {
+		if !seen[want] {
+			t.Errorf("org-a search missing its own row %q", want)
+		}
+	}
+}
+
+// TestSearch_MemberTarget covers the member type: it must find people by name or
+// email and stay inside the organisation.
+func TestSearch_MemberTarget(t *testing.T) {
+	s := setupSearchTestDB(t)
+	svc := NewService(s.DB())
+	ctx := context.Background()
+	db := s.DB()
+	now := time.Now().UnixMilli()
+
+	for _, u := range []struct{ id, email, name, org string }{
+		{"u-1", "ada@example.com", "Ada Lovelace", "org-a"},
+		{"u-2", "grace@example.com", "Grace Hopper", "org-b"},
+	} {
+		if _, err := db.ExecContext(ctx,
+			`INSERT INTO users (id, email, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`,
+			u.id, u.email, u.name, now, now); err != nil {
+			t.Fatalf("seed user: %v", err)
+		}
+		if _, err := db.ExecContext(ctx,
+			`INSERT INTO organization_members (id, organization_id, user_id, role, joined_at, status)
+			 VALUES (?, ?, ?, 'admin', ?, 'active')`,
+			"m-"+u.id, u.org, u.id, now); err != nil {
+			t.Fatalf("seed membership: %v", err)
+		}
+	}
+
+	results, err := svc.Search(ctx, "grace", "org-a", "member", 20, "", "")
+	if err != nil {
+		t.Fatalf("search: %v", err)
+	}
+	if len(results) != 0 {
+		t.Fatalf("org-a must not see org-b members, got %+v", results)
+	}
+
+	results, err = svc.Search(ctx, "ada", "org-a", "member", 20, "", "")
+	if err != nil {
+		t.Fatalf("search: %v", err)
+	}
+	if len(results) != 1 || results[0].Type != "member" || results[0].Title != "Ada Lovelace" {
+		t.Fatalf("expected Ada as a member result, got %+v", results)
+	}
+}

@@ -177,6 +177,7 @@ func (h *SettingsHandler) GetSettings(c *gin.Context) {
 		return
 	}
 
+	redactNotificationSecrets(settings.Notifications)
 	h.presenter.OK(c, settings)
 }
 
@@ -316,6 +317,7 @@ func (h *SettingsHandler) UpdateSettings(c *gin.Context) {
 		return
 	}
 
+	redactNotificationSecrets(settings.Notifications)
 	h.presenter.OK(c, settings)
 }
 
@@ -473,9 +475,7 @@ func (h *SettingsHandler) GetNotifications(c *gin.Context) {
 		return
 	}
 
-	// Never serialise the Slack bot token to a client; Connected is enough.
-	notifications.Slack.AccessToken = ""
-
+	redactNotificationSecrets(notifications)
 	h.presenter.OK(c, notifications)
 }
 
@@ -581,7 +581,18 @@ func (h *SettingsHandler) UpdateNotifications(c *gin.Context) {
 		Success: true,
 	})
 
+	redactNotificationSecrets(notifications)
 	h.presenter.OK(c, notifications)
+}
+
+// redactNotificationSecrets removes credentials the server must hold but the
+// client never needs. A read-scoped API key must not be able to recover them.
+func redactNotificationSecrets(notifications *userdomain.NotificationSettings) {
+	if notifications == nil {
+		return
+	}
+	notifications.Slack.AccessToken = ""
+	notifications.Webhook.Secret = ""
 }
 
 // applyNotificationScalars copies the plain toggle fields of an update onto the

@@ -47,7 +47,7 @@ func TestAddNotificationAuditColumns(t *testing.T) {
 	if err != nil {
 		t.Fatalf("begin: %v", err)
 	}
-	if err := migrateAddNotificationAuditColumns(tx); err != nil {
+	if err := migrationStep(t, "add_notification_audit_columns")(tx); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -66,7 +66,7 @@ func TestAddNotificationAuditColumns(t *testing.T) {
 	if err != nil {
 		t.Fatalf("begin 2: %v", err)
 	}
-	if err := migrateAddNotificationAuditColumns(tx2); err != nil {
+	if err := migrationStep(t, "add_notification_audit_columns")(tx2); err != nil {
 		t.Fatalf("re-running the migration must be a no-op: %v", err)
 	}
 	if err := tx2.Commit(); err != nil {

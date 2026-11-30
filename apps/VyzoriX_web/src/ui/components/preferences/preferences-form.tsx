@@ -169,11 +169,13 @@ export function PreferencesForm({
         </>
       ) : null}
 
-      <div className={cx(styles.actions)}>
-        <Button type="submit" variant="primary" loading={isSaving} disabled={disabled}>
-          Save preferences
-        </Button>
-      </div>
+      {readOnly ? null : (
+        <div className={cx(styles.actions)}>
+          <Button type="submit" variant="primary" loading={isSaving} disabled={disabled}>
+            Save preferences
+          </Button>
+        </div>
+      )}
     </form>
   );
 }

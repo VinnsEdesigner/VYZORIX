@@ -21,6 +21,11 @@ const (
 	CookieName = "vyz_session"
 	// ContextKeyUser is the key for the user in gin context.
 	ContextKeyUser = "user"
+	// ContextKeyPermissionEvaluator carries the caller's resolved permission
+	// evaluator, set by the scope guard so a handler can answer "what may this
+	// caller hand out?" without rebuilding it (and without disagreeing with the
+	// guard about the answer).
+	ContextKeyPermissionEvaluator = "permission_evaluator"
 )
 
 // CookieAuth is middleware that validates the HttpOnly session cookie and sets the user in context.
@@ -43,10 +48,11 @@ func (c *CookieAuth) Middleware() gin.HandlerFunc {
 		// Read the session cookie.
 		cookieValue, err := ctx.Cookie(CookieName)
 		if err != nil {
-			// No session cookie. If another credential is present, defer to the
-			// middleware that owns it (registered after this one) instead of aborting,
-			// so tenant endpoints accept any of the credentials they support.
-			if apiKey := ctx.GetHeader("X-API-Key"); apiKey != "" {
+			// No session cookie. On a tenant path, defer to the API-key
+			// authenticator (registered after this one). Everywhere else the
+			// session is the only accepted credential, so a key cannot reach
+			// session-only surfaces such as admin or key management.
+			if HasAPIKeyCredential(ctx) && IsTenantPath(ctx.Request.URL.Path) {
 				ctx.Next()
 				return
 			}

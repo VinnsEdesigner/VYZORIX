@@ -57,7 +57,8 @@ func Injector(cfg config.Config) (*Server, error) {
 	// repository so /v1/auth/me reports each organization's name, not only its id and
 	// role. It is a pure constructor, so moving it earlier costs nothing.
 	orgStorage := ProvideOrganizationRepository(db)
-	authService := ProvideAuthService(logger, userRepository, sessionRepository, emailVerificationRepository, passwordResetRepository, refreshTokenRepository, argon2idHasher, jwtManager, memberStorage, invitationStorage, orgStorage, sqLite)
+	mfaRepository := ProvideMFARepository(db, cfg)
+	authService := ProvideAuthService(logger, userRepository, sessionRepository, emailVerificationRepository, passwordResetRepository, refreshTokenRepository, argon2idHasher, jwtManager, memberStorage, invitationStorage, orgStorage, sqLite, mfaRepository)
 	// Set session manager on auth service to enable session cookie creation during login.
 	authService.SetSessionManager(manager)
 	txManager := ProvideTxManager(db)

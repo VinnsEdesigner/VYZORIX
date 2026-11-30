@@ -1,15 +1,23 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { EmptyState } from '@vyzorix/ui';
-import { Page } from '@/ui/components/layout';
+import {
+  PermissionsPage,
+  isPermissionsTab,
+  type PermissionsTab,
+} from '@/ui/pages/permissions/permissions-page';
+
+interface PermissionsSearch {
+  tab?: string;
+}
 
 function PermissionsRoute() {
-  return (
-    <Page title="Permissions" subTitle="Members, roles and audit">
-      <EmptyState message="Permissions is being built." icon="shield" />
-    </Page>
-  );
+  const { tab } = Route.useSearch();
+  const active: PermissionsTab = isPermissionsTab(tab) ? tab : 'members';
+  return <PermissionsPage tab={active} />;
 }
 
 export const Route = createFileRoute('/permissions/')({
+  validateSearch: (search: Record<string, unknown>): PermissionsSearch => ({
+    tab: typeof search.tab === 'string' ? search.tab : undefined,
+  }),
   component: PermissionsRoute,
 });

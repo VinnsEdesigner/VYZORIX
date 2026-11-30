@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { type IconName } from '../Icon';
 
 export interface ComboboxOption<T extends string | number = string> {

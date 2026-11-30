@@ -57,7 +57,7 @@ function toParams(scope: LogScope, filters: ActivityLogFilters, before?: number)
 
 export function useActivityLog(scope: LogScope, filters: ActivityLogFilters = {}) {
   const organizationId = useCurrentOrganizationId();
-  const enabled = scope === 'personal' || organizationId !== null;
+  const enabled = scope === 'personal' || scope === 'instance' || organizationId !== null;
   const settled = useSettledFilters(filters);
 
   const query = useInfiniteQuery({
@@ -80,7 +80,7 @@ export function useActivityLog(scope: LogScope, filters: ActivityLogFilters = {}
 
 export function useActivityFacets(scope: LogScope, filters: ActivityLogFilters = {}) {
   const organizationId = useCurrentOrganizationId();
-  const enabled = scope === 'personal' || organizationId !== null;
+  const enabled = scope === 'personal' || scope === 'instance' || organizationId !== null;
   const settled = useSettledFilters(filters);
 
   const query = useQuery({
@@ -118,7 +118,7 @@ export function useActivityVolume(
   window: { from?: number; to?: number; by?: VolumeDimension },
 ) {
   const organizationId = useCurrentOrganizationId();
-  const enabled = scope === 'personal' || organizationId !== null;
+  const enabled = scope === 'personal' || scope === 'instance' || organizationId !== null;
   const settled = useSettledFilters(filters);
 
   const params = {

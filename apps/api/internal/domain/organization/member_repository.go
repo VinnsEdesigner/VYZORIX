@@ -21,8 +21,11 @@ type MemberRepository interface {
 	// FindByUserAndOrgID finds a membership by UserID and OrganizationID value objects.
 	FindByUserAndOrgID(ctx context.Context, userID UserID, orgID OrganizationID) (*OrganizationMember, error)
 
-	// FindByOrganization lists all members of an organization.
+	// FindByOrganization lists all active members of an organization.
 	FindByOrganization(ctx context.Context, orgID string) ([]*OrganizationMember, error)
+
+	// FindAllByOrganization lists every member that has not been removed.
+	FindAllByOrganization(ctx context.Context, orgID string) ([]*OrganizationMember, error)
 
 	// FindByOrganizationID lists all members by OrganizationID value object.
 	FindByOrganizationID(ctx context.Context, orgID OrganizationID) ([]*OrganizationMember, error)

@@ -181,11 +181,8 @@ func (s *Server) requireInstanceScope(action permission.Action) gin.HandlerFunc 
 	}
 }
 
-// serviceAccountGrants maps token scopes (read/write/admin) to the required
-// action class: read satisfies *.read, write adds *.write, admin adds every
-// remaining scope prefix.
-// serviceAccountGrants evaluates a token's effective permissions: coarse scopes,
-// its basic role's defaults, and its fixed-role grants.
+// serviceAccountGrants evaluates a token's effective permissions: its basic
+// role's defaults and its fixed-role grants.
 func serviceAccountGrants(token *serviceaccount.Token, orgID string, action permission.Action) bool {
 	if token == nil {
 		return false

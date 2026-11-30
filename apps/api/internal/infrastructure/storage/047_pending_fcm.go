@@ -113,44 +113,6 @@ func (r *PendingFCMRepository) DeleteByDispatchID(ctx context.Context, dispatchI
 	return err
 }
 
-// migrateCreatePendingFCM creates the pending_fcm table for FCM retry persistence.
-func migrateCreatePendingFCM(tx *sql.Tx) error {
-	_, err := tx.ExecContext(context.Background(), `
-		CREATE TABLE IF NOT EXISTS pending_fcm (
-			id              INTEGER PRIMARY KEY AUTOINCREMENT,
-			dispatch_id     TEXT NOT NULL,
-			device_id       TEXT NOT NULL,
-			token           TEXT NOT NULL,
-			command         TEXT NOT NULL,
-			priority        TEXT NOT NULL DEFAULT 'high',
-			retry_count     INTEGER NOT NULL DEFAULT 0,
-			next_retry_at   INTEGER NOT NULL,
-			last_error      TEXT,
-			created_at     INTEGER NOT NULL,
-			updated_at     INTEGER NOT NULL
-		)
-	`)
-	if err != nil {
-		return err
-	}
-
-	// Create index for querying pending notifications.
-	_, err = tx.ExecContext(context.Background(), `
-		CREATE INDEX IF NOT EXISTS idx_pending_fcm_next_retry
-		ON pending_fcm(next_retry_at)
-	`)
-	if err != nil {
-		return err
-	}
-
-	// Create index for dispatch lookup.
-	_, err = tx.ExecContext(context.Background(), `
-		CREATE INDEX IF NOT EXISTS idx_pending_fcm_dispatch
-		ON pending_fcm(dispatch_id)
-	`)
-	return err
-}
-
 // FCMNotificationData is used to serialize the notification payload for storage.
 type FCMNotificationData struct {
 	Token       string `json:"token"`

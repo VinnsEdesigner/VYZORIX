@@ -5,6 +5,7 @@ import { Page } from '@/ui/components/layout';
 import { EmptySurface, StatusSurface } from '@/ui/components/shared/surface-state';
 import { describeError } from '@/lib/error';
 import { useCurrentOrganizationId } from '@/hooks/_shared';
+import { useCapabilities } from '@/hooks/_shared/use-capabilities';
 import {
   actionLabel,
   useActivityFacets,
@@ -21,6 +22,7 @@ export type LogsTab = 'entries' | 'volume';
 const SCOPE_TABS = [
   { label: 'Mine', value: 'personal' as const, icon: 'user' as const },
   { label: 'Organisation', value: 'organization' as const, icon: 'users' as const },
+  { label: 'Instance', value: 'instance' as const, icon: 'server' as const },
 ];
 
 const RESULT_OPTIONS = [
@@ -33,6 +35,7 @@ const RESULT_OPTIONS = [
 export function LogsPage({ tab = 'entries' }: { tab?: LogsTab }) {
   const styles = useStyles2(getStyles);
   const organizationId = useCurrentOrganizationId();
+  const capabilities = useCapabilities();
   const [scope, setScope] = useState<LogScope>('personal');
   const [action, setAction] = useState('');
   const [result, setResult] = useState('');
@@ -41,20 +44,34 @@ export function LogsPage({ tab = 'entries' }: { tab?: LogsTab }) {
 
   const [bucketStart, setBucketStart] = useState<number | null>(null);
 
+  const canOrgLog = capabilities.can('audit.read');
+  const canInstanceLog = capabilities.can('audit.read.instance', 'instance:*');
+
+  const tabs = useMemo(
+    () =>
+      SCOPE_TABS.flatMap((scopeTab) => {
+        if (scopeTab.value === 'organization') {
+          return [{ ...scopeTab, disabled: organizationId === null || !canOrgLog }];
+        }
+        if (scopeTab.value === 'instance') {
+          return canInstanceLog ? [scopeTab] : [];
+        }
+        return [scopeTab];
+      }),
+    [organizationId, canOrgLog, canInstanceLog],
+  );
+  const availableScopes = tabs.filter((scopeTab) => !scopeTab.disabled).map((scopeTab) => scopeTab.value);
+  const activeScope: LogScope = availableScopes.includes(scope) ? scope : 'personal';
+
   const filters = { action, result, search };
-  const log = useActivityLog(scope, filters);
-  const facetQuery = useActivityFacets(scope, filters);
-  const volumeQuery = useActivityVolume(scope, filters, { by });
+  const log = useActivityLog(activeScope, filters);
+  const facetQuery = useActivityFacets(activeScope, filters);
+  const volumeQuery = useActivityVolume(activeScope, filters, { by });
 
   const actionOptions = useMemo(
     () => [{ value: '', label: 'Any action' }, ...facetQuery.facets.actions.map((f) => ({ value: f.value, label: `${actionLabel(f.value)} (${f.count})` }))],
     [facetQuery.facets.actions],
   );
-
-  const tabs = SCOPE_TABS.map((scopeTab) => ({
-    ...scopeTab,
-    disabled: scopeTab.value === 'organization' && organizationId === null,
-  }));
 
   const entries = log.entries;
   const bucketMs = volumeQuery.volume.bucketMs;
@@ -85,9 +102,11 @@ export function LogsPage({ tab = 'entries' }: { tab?: LogsTab }) {
       }
     >
       <div className={styles.tabsRow}>
-        <Tabs tabs={tabs} value={scope} onChange={setScope} aria-label="Log scope" />
+        <Tabs tabs={tabs} value={activeScope} onChange={setScope} aria-label="Log scope" />
         {organizationId === null ? (
           <span className={styles.tabsHint}>Select an organisation to read its log.</span>
+        ) : !canOrgLog ? (
+          <span className={styles.tabsHint}>Your role cannot read the organisation log.</span>
         ) : null}
       </div>
 
@@ -111,14 +130,7 @@ export function LogsPage({ tab = 'entries' }: { tab?: LogsTab }) {
         </div>
       </div>
 
-      {scope === 'organization' && organizationId === null ? (
-        <EmptySurface
-          illustration="activity"
-          title="Organisation logs need an organisation"
-          detail="Pick an organisation from the top bar to read its activity log. Your own activity is always available under Mine."
-          actions={<Button variant="secondary" size="sm" onClick={() => setScope('personal')}>Show mine</Button>}
-        />
-      ) : tab === 'volume' ? (
+      {tab === 'volume' ? (
         <LogsVolumeView
           volume={volumeQuery.volume}
           isPending={volumeQuery.isPending}
@@ -155,9 +167,11 @@ export function LogsPage({ tab = 'entries' }: { tab?: LogsTab }) {
               ? 'That bucket has no entries in what is loaded. Clear the selection to see the full table.'
               : hasFilters(action, result, search)
                 ? 'Nothing in this scope matches the filters. Clear them to see everything.'
-                : scope === 'organization'
+                : activeScope === 'organization'
                   ? 'Nothing has been recorded in this organisation yet. Activity appears here as people act.'
-                  : 'Nothing has been recorded on your account yet. Your actions will appear here.'
+                  : activeScope === 'instance'
+                    ? 'No deployment-level admin activity has been recorded yet.'
+                    : 'Nothing has been recorded on your account yet. Your actions will appear here.'
           }
           actions={
             bucketStart !== null || hasFilters(action, result, search) ? (

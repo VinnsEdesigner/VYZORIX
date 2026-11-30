@@ -31,6 +31,32 @@ const ORG_ENTRIES: EntryJSON[] = [
   buildActivityEntry({ id: 'act-4', action: 'member_invited', result: 'success', actor: 'admin@vyzorix.local', created_at: now - 240_000 }),
 ];
 
+const INSTANCE_ENTRIES: EntryJSON[] = [
+  buildActivityEntry({
+    id: 'act-inst-1',
+    action: 'admin_action',
+    result: 'success',
+    actor: 'root@vyzorix.local',
+    message: 'Deleted user jane@acme.io',
+    created_at: now - 300_000,
+  }),
+];
+
+type ActivityScope = 'personal' | 'organization' | 'instance';
+
+function scopeOf(url: URL): ActivityScope {
+  const scope = url.searchParams.get('scope');
+
+  return scope === 'organization' || scope === 'instance' ? scope : 'personal';
+}
+
+function entriesFor(scope: ActivityScope): EntryJSON[] {
+  if (scope === 'organization') return ORG_ENTRIES;
+  if (scope === 'instance') return INSTANCE_ENTRIES;
+
+  return PERSONAL_ENTRIES;
+}
+
 const ACTIONS: FacetJSON[] = [
   { value: 'login_success', count: 1 },
   { value: 'deploy_succeeded', count: 1 },
@@ -64,8 +90,8 @@ export function createActivityLogHandlers() {
     http.get('/v1/logs', async ({ request }) => {
       await delay(20);
       const url = new URL(request.url);
-      const scope = url.searchParams.get('scope') === 'organization' ? 'organization' : 'personal';
-      const source = scope === 'organization' ? ORG_ENTRIES : PERSONAL_ENTRIES;
+      const scope = scopeOf(url);
+      const source = entriesFor(scope);
 
       const body: ListJSON = { entries: filtered(source, url), has_more: false, scope };
 
@@ -75,9 +101,13 @@ export function createActivityLogHandlers() {
     http.get('/v1/logs/facets', async ({ request }) => {
       await delay(20);
       const url = new URL(request.url);
-      const scope = url.searchParams.get('scope') === 'organization' ? 'organization' : 'personal';
+      const scope = scopeOf(url);
 
-      const body: FacetsJSON = { actions: ACTIONS, results: RESULTS, scope };
+      const body: FacetsJSON = {
+        actions: scope === 'instance' ? [{ value: 'admin_action', count: 1 }] : ACTIONS,
+        results: RESULTS,
+        scope,
+      };
 
       return HttpResponse.json(body);
     }),
@@ -85,11 +115,11 @@ export function createActivityLogHandlers() {
     http.get('/v1/logs/volume', async ({ request }) => {
       await delay(20);
       const url = new URL(request.url);
-      const scope = url.searchParams.get('scope') === 'organization' ? 'organization' : 'personal';
+      const scope = scopeOf(url);
       const by = url.searchParams.get('by') ?? 'result';
-      const source = filtered(scope === 'organization' ? ORG_ENTRIES : PERSONAL_ENTRIES, url);
+      const source = filtered(entriesFor(scope), url);
 
-      const body: VolumeJSON = volumeFor(source, by);
+      const body: VolumeJSON = volumeFor(source, by, scope);
 
       return HttpResponse.json(body);
     }),
@@ -98,7 +128,7 @@ export function createActivityLogHandlers() {
 
 const BUCKET_MS = 60_000;
 
-function volumeFor(entries: EntryJSON[], by: string): VolumeJSON {
+function volumeFor(entries: EntryJSON[], by: string, scope: ActivityScope = 'personal'): VolumeJSON {
   const buckets = new Map<number, Record<string, number>>();
 
   for (const entry of entries) {
@@ -120,7 +150,7 @@ function volumeFor(entries: EntryJSON[], by: string): VolumeJSON {
   const series = [...totals.entries()].sort((a, b) => b[1] - a[1]).map(([key]) => key);
 
   return {
-    scope: 'personal',
+    scope,
     by,
     bucket_ms: BUCKET_MS,
     series,

@@ -65,7 +65,7 @@ export function LoginPage() {
         </div>
 
         {mfaChallenge ? (
-          <MfaStep userId={mfaChallenge.userId} email={mfaChallenge.email || email} />
+          <MfaStep token={mfaChallenge.token} email={mfaChallenge.email || email} />
         ) : (
           <form className={styles.form} onSubmit={onSubmit} noValidate>
             {error ? (
@@ -122,7 +122,7 @@ export function LoginPage() {
   );
 }
 
-function MfaStep({ userId, email }: { userId: string; email: string }) {
+function MfaStep({ token, email }: { token: string; email: string }) {
   const styles = useStyles2(getStyles);
   const verify = useMfaVerify();
   const navigate = useNavigate();
@@ -134,7 +134,7 @@ function MfaStep({ userId, email }: { userId: string; email: string }) {
     event.preventDefault();
     setError(null);
     verify.mutate(
-      { data: { user_id: userId, code } },
+      { data: { challenge_token: token, code } as never },
       {
         onSuccess: () => void navigate({ to: '/' }),
         onError: (err) => setError(errorMessage(err)),

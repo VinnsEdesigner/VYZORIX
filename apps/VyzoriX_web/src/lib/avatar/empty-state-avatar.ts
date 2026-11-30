@@ -21,6 +21,8 @@ type EmptyIllustration =
   | 'serviceAccounts'
   | 'scheduler'
   | 'browse'
+  | 'access'
+  | 'members'
 
   | 'notificationInbox'
   | 'notificationDevices'
@@ -42,6 +44,8 @@ const CHOICES: Record<EmptyIllustration, StyleChoice> = {
   serviceAccounts: { style: bottts, seed: 'vyzorix-service-accounts' },
   scheduler: { style: micah, seed: 'vyzorix-scheduler' },
   browse: { style: notionists, seed: 'vyzorix-browse' },
+  access: { style: lorelei, seed: 'vyzorix-access' },
+  members: { style: micah, seed: 'vyzorix-members' },
 
   notificationInbox: { style: adventurer, seed: 'vyzorix-notification-inbox' },
   notificationDevices: { style: avataaars, seed: 'vyzorix-notification-devices' },

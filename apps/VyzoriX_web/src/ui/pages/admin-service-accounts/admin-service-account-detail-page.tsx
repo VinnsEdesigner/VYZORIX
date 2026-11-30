@@ -312,6 +312,23 @@ function TokensSection({ account }: { account: ServiceAccount }) {
 
   const rows = tokens.data?.tokens ?? [];
 
+  // Without the management grant the token list is not fetched at all: key
+  // prefixes, expiry and last-use are management data, and the endpoint refuses
+  // readers. Say so rather than showing an empty table.
+  if (!canWrite) {
+    return (
+      <div>
+        <div className={styles.sectionHead}>
+          <h3 className={styles.pageHeading}>Tokens</h3>
+        </div>
+        <p className={styles.hint}>
+          Token management needs the service account management permission. You can see this account, but not
+          its tokens.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div>
       <div className={styles.sectionHead}>

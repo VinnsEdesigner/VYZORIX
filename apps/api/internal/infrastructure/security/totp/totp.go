@@ -166,13 +166,32 @@ func GenerateBackupCodes(count int) ([]string, error) {
 
 // ValidateBackupCode checks if a backup code is valid and returns its index.
 func ValidateBackupCode(stored []string, code string) int {
+	hashed := hashBackupCode(code)
+
 	for i, storedCode := range stored {
-		if hmac.Equal([]byte(storedCode), []byte(code)) {
+		if hmac.Equal([]byte(storedCode), []byte(hashed)) {
 			return i
 		}
 	}
 
 	return -1
+}
+
+// hashBackupCode is the one-way form a backup code is stored in.
+func hashBackupCode(aCode string) string {
+	sum := sha512.Sum512([]byte(aCode))
+
+	return hex.EncodeToString(sum[:])
+}
+
+// HashBackupCodes hashes every backup code before it is persisted.
+func HashBackupCodes(codes []string) []string {
+	out := make([]string, 0, len(codes))
+	for _, code := range codes {
+		out = append(out, hashBackupCode(code))
+	}
+
+	return out
 }
 
 // RemoveBackupCode removes a used backup code from the list.

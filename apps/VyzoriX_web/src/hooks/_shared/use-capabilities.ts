@@ -18,8 +18,11 @@ export interface Capabilities {
 
   hasInstanceAccess: boolean;
   can: (action: string, scope?: string) => boolean;
+  canAny: (actions: string[], scope?: string) => boolean;
   canManageMember: (targetRole: string | undefined) => boolean;
   isLoading: boolean;
+  isError: boolean;
+  refetch: () => void;
 }
 
 function matchesGrant(grant: string, action: string, scope: string): boolean {
@@ -58,6 +61,10 @@ export function useCapabilities(): Capabilities {
     return false;
   };
 
+  const canAny = (actions: string[], scope = 'org:*') => actions.some((action) => can(action, scope));
+
+  const canAny = (actions: string[], scope = 'org:*') => actions.some((action) => can(action, scope));
+
   const canManageMember = (targetRole: string | undefined) => {
     if (!can('members.write')) return false;
     const mine = ORG_ROLE_LEVEL[myRole ?? ''] ?? 0;
@@ -72,7 +79,12 @@ export function useCapabilities(): Capabilities {
     isInstanceAdmin,
     hasInstanceAccess,
     can,
+    canAny,
     canManageMember,
     isLoading: query.isLoading,
+    isError: query.isError,
+    refetch: () => {
+      void query.refetch();
+    },
   };
 }

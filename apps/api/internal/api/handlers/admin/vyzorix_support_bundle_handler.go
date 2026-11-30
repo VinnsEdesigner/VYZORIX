@@ -49,7 +49,7 @@ func (h *SupportBundleHandler) GetBundle(c *gin.Context) {
 
 	if h.db != nil {
 		var schemaVersion int
-		_ = h.db.DB().QueryRowContext(ctx, `SELECT version FROM schema_migrations ORDER BY version DESC LIMIT 1`).Scan(&schemaVersion)
+		_ = h.db.DB().QueryRowContext(ctx, `SELECT COALESCE(MAX(seq), 0) FROM schema_migrations`).Scan(&schemaVersion)
 		bundle.SchemaVersion = schemaVersion
 
 		var deviceCount, orgCount, userCount int

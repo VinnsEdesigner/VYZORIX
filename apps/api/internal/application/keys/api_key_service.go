@@ -296,6 +296,18 @@ func (s *APIKeyService) RevokeKey(ctx context.Context, userID, keyID string) err
 	return s.repo.Revoke(ctx, keyID)
 }
 
+// DeleteKey permanently removes an API key owned by the user.
+func (s *APIKeyService) DeleteKey(ctx context.Context, userID, keyID string) error {
+	key, err := s.repo.GetByID(ctx, keyID)
+	if err != nil {
+		return domain.ErrAPIKeyNotFound
+	}
+	if key.UserID != userID {
+		return domain.ErrAPIKeyNotFound
+	}
+	return s.repo.Delete(ctx, keyID)
+}
+
 // ForceRevokeKey force revokes an API key (super admin only).
 func (s *APIKeyService) ForceRevokeKey(ctx context.Context, keyID string) error {
 	return s.repo.Revoke(ctx, keyID)

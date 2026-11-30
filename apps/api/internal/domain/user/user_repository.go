@@ -63,6 +63,15 @@ type Repository interface {
 	// UpdateUserMFA updates the MFA secret, MAC, and backup codes for a user.
 	UpdateUserMFA(ctx context.Context, userID, mfaSecret, mfaSecretMAC string, backupCodes []string) error
 
+	// ActivateMFA stores the verified secret and hashed backup codes atomically.
+	ActivateMFA(ctx context.Context, userID, mfaSecret, mfaSecretMAC string, backupCodes []string, enrolledAt, lastVerifiedAt time.Time) error
+
+	// SetMFALastVerifiedAt records a successful TOTP verification.
+	SetMFALastVerifiedAt(ctx context.Context, userID string, at time.Time) error
+
+	// GetMFAStatusDetail returns the durable MFA state.
+	GetMFAStatusDetail(ctx context.Context, userID string) (*MFAStatusDetail, error)
+
 	// VerifyEmail marks a user's email as verified.
 	VerifyEmail(ctx context.Context, id string) error
 

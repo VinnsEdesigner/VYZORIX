@@ -39,24 +39,22 @@ func (s Scope) CanDelete() bool {
 	return s == ScopeAdmin
 }
 
-// APIKey represents a multi-tenant API key.
+// APIKey represents a personal API key owned by one account.
 type APIKey struct {
-	CreatedAt   time.Time  `json:"created_at"`
-	UpdatedAt   time.Time  `json:"updated_at"`
-	ExpiresAt   *time.Time `json:"expires_at"`
-	LastRequest *time.Time `json:"last_request"`
-	RevokedAt   *time.Time `json:"revoked_at"`
-	ID          string     `json:"id"`
-	UserID      string     `json:"user_id"`
-	// OrganizationID binds this key to a specific organization. Org context is
-	// resolved from this binding server-side rather than a client header.
-	OrganizationID string `json:"organization_id,omitempty"`
-	Name           string `json:"name"`
-	KeyPrefix      string `json:"key_prefix"`
-	SigningSecret  string `json:"-"`
-	Scope          Scope  `json:"scope"`
-	RequestCount   int64  `json:"request_count"`
-	IsActive       bool   `json:"is_active"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+	ExpiresAt     *time.Time `json:"expires_at"`
+	LastRequest   *time.Time `json:"last_request"`
+	RevokedAt     *time.Time `json:"revoked_at"`
+	ID            string     `json:"id"`
+	UserID        string     `json:"user_id"`
+	OrganizationID string    `json:"organization_id,omitempty"`
+	Name          string     `json:"name"`
+	KeyPrefix     string     `json:"key_prefix"`
+	SigningSecret string     `json:"-"`
+	Scope         Scope      `json:"scope"`
+	RequestCount  int64      `json:"request_count"`
+	IsActive      bool       `json:"is_active"`
 }
 
 // IsExpired returns true if the key has expired.

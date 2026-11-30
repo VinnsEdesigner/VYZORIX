@@ -87,23 +87,6 @@ func TestMFAHandler_VerifySetupMFA_InvalidCode(t *testing.T) {
 	}
 }
 
-func TestMFAHandler_EnableMFA_NoCookie(t *testing.T) {
-	handler := auth.NewMFAHandler(nil, nil, nil)
-
-	body := map[string]string{"token": "123456"}
-	bodyBytes, _ := json.Marshal(body)
-
-	w := httptest.NewRecorder()
-	c, _ := gin.CreateTestContext(w)
-	c.Request = httptest.NewRequest(http.MethodPost, "/v1/auth/mfa/enable", bytes.NewReader(bodyBytes))
-	c.Request.Header.Set("Content-Type", "application/json")
-
-	handler.EnableMFA(c)
-
-	if w.Code != http.StatusUnauthorized {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusUnauthorized)
-	}
-}
 
 func TestMFAHandler_DisableMFA_NoCookie(t *testing.T) {
 	handler := auth.NewMFAHandler(nil, nil, nil)
@@ -140,9 +123,11 @@ func TestMFAHandler_GetMFAStatus_NoCookie(t *testing.T) {
 func TestMFAHandler_RegenerateBackupCodes_NoCookie(t *testing.T) {
 	handler := auth.NewMFAHandler(nil, nil, nil)
 
+	body, _ := json.Marshal(map[string]string{"code": "123456"})
 	w := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(w)
-	c.Request = httptest.NewRequest(http.MethodPost, "/v1/auth/mfa/backup-codes/regenerate", nil)
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/auth/mfa/regenerate-backup-codes", bytes.NewReader(body))
+	c.Request.Header.Set("Content-Type", "application/json")
 
 	handler.RegenerateBackupCodes(c)
 

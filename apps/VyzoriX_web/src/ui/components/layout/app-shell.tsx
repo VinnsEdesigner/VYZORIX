@@ -24,6 +24,8 @@ import {
   type NavSection,
 } from './nav-model';
 import { AccountMenu } from './account-menu';
+import { GlobalSearch } from './global-search';
+import { OrgPicker } from './org-picker';
 
 export interface AppShellProps {
   children: React.ReactNode;
@@ -46,24 +48,32 @@ export function AppShell({ children, nav = appNav, topBarActions, className }: A
 
   const visibleNav = useMemo(
     () =>
-      nav.map((section) => ({
-        ...section,
-        items: section.items.map((item) =>
-          item.children
-            ? {
-                ...item,
-                children: item.children.filter(
-                  (child) => !child.requiresInstanceAdmin || capabilities.hasInstanceAccess,
-                ),
-              }
-            : item,
-        ),
-      })),
-    [nav, capabilities.hasInstanceAccess],
+      nav
+        .map((section) => ({
+          ...section,
+          items: section.items
+            .filter((item) => !item.requires || capabilities.canAny(item.requires))
+            .map((item) =>
+              item.children
+                ? {
+                    ...item,
+                    children: item.children.filter(
+                      (child) =>
+                        (!child.requiresInstanceAdmin || capabilities.hasInstanceAccess) &&
+                        (!child.requires || capabilities.canAny(child.requires)),
+                    ),
+                  }
+                : item,
+            ),
+        }))
+        .filter((section) => section.items.length > 0),
+    [nav, capabilities],
   );
 
   const trail = resolveNavTrail(visibleNav, pathname);
-  const tabs = pageTabs[pathname] ?? [];
+  const tabs = (pageTabs[pathname] ?? []).filter(
+    (tab) => !tab.requires || capabilities.canAny(tab.requires),
+  );
   const hasTabBar = tabs.length > 1;
   const childIsTab = Boolean(trail.child && tabs.some((tab) => tab.id === trail.child?.id));
   const crumbs = navTrailLabels(trail, childIsTab);
@@ -143,15 +153,8 @@ export function AppShell({ children, nav = appNav, topBarActions, className }: A
           className={styles.menuButton}
           onClick={() => setMenuOpen((open) => !open)}
         />
-        <div className={styles.search}>
-          <Icon name="search" size="sm" />
-          <input
-            className={styles.searchInput}
-            placeholder={t('shell.search')}
-            aria-label={t('shell.search')}
-          />
-          <kbd className={styles.kbd}>⌘K</kbd>
-        </div>
+        <OrgPicker />
+        <GlobalSearch />
         <div className={styles.spacer} />
         {topBarActions}
         <AccountMenu />
@@ -374,38 +377,15 @@ const getStyles = (theme: VyzorixTheme, chromeHeight: number) => ({
     '& img': { width: 46, height: 'auto' },
     '&:focus-visible': getFocusStyles(theme),
   }),
-  search: css({
-    display: 'flex',
-    alignItems: 'center',
-    gap: theme.spacing(1),
-    height: 32,
-    width: 'min(520px, 46vw)',
-    padding: theme.spacing(0, 1.25),
-    background: theme.colors.background.secondary,
-    border: `1px solid ${theme.colors.border.weak}`,
-    borderRadius: theme.shape.radius.default,
-    color: theme.colors.text.disabled,
-    '&:focus-within': { borderColor: theme.colors.primary.border },
-  }),
-  searchInput: css({
+  // The search field already grows to fill the row, so on narrow screens the
+  // spacer is dead weight: it would split the leftover space with the field and
+  // squeeze the organisation picker down to nothing.
+  spacer: css({
     flex: 1,
-    minWidth: 0,
-    background: 'transparent',
-    border: 0,
-    outline: 'none',
-    color: theme.colors.text.primary,
-    fontFamily: 'inherit',
-    fontSize: theme.typography.sm.fontSize,
-    '&::placeholder': { color: theme.colors.text.disabled },
+    [theme.breakpoints.down('sm')]: {
+      flex: 0,
+    },
   }),
-  kbd: css({
-    fontFamily: theme.typography.fontFamilyMonospace,
-    fontSize: 10,
-    border: `1px solid ${theme.colors.border.medium}`,
-    borderRadius: 3,
-    padding: theme.spacing(0, 0.5),
-  }),
-  spacer: css({ flex: 1 }),
   appBar: css({
     display: 'flex',
     alignItems: 'center',

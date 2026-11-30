@@ -21,13 +21,11 @@ func getMonthStartMillis(nowMillis int64) int64 {
 
 // APIKey represents an API key in the system.
 type APIKey struct {
-	// OrganizationID binds this key to a specific organization. Server-side org
-	// resolution reads this instead of trusting a client-supplied header.
-	OrganizationID string
 	LastRequest    *int64
 	ExpiresAt      *int64
 	RevokedAt      *int64
 	UserID         string
+	OrganizationID string
 	Name           string
 	KeyPrefix      string
 	KeyHash        string
@@ -96,13 +94,13 @@ func NewAPIKeyRepository(db *sql.DB) APIKeyRepository {
 // Create inserts a new API key.
 func (r *APIKeyRepositoryImpl) Create(ctx context.Context, key *APIKey) error {
 	query := `
-		INSERT INTO api_keys (id, user_id, name, key_prefix, key_hash, signing_secret, scope, expires_at, is_active, request_count, last_request_at, created_at, updated_at, revoked_at, organization_id)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		INSERT INTO api_keys (id, user_id, name, key_prefix, key_hash, signing_secret, scope, expires_at, is_active, request_count, last_request_at, created_at, updated_at, revoked_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 	_, err := r.db.ExecContext(ctx, query,
 		key.ID, key.UserID, key.Name, key.KeyPrefix, key.KeyHash,
 		key.SigningSecret, key.Scope, key.ExpiresAt, key.IsActive, key.RequestCount,
-		key.LastRequest, key.CreatedAt, key.UpdatedAt, key.RevokedAt, nullString(key.OrganizationID),
+		key.LastRequest, key.CreatedAt, key.UpdatedAt, key.RevokedAt,
 	)
 	return err
 }
@@ -110,7 +108,7 @@ func (r *APIKeyRepositoryImpl) Create(ctx context.Context, key *APIKey) error {
 // GetByID retrieves an API key by its ID.
 func (r *APIKeyRepositoryImpl) GetByID(ctx context.Context, id string) (*APIKey, error) {
 	query := `
-		SELECT id, user_id, name, key_prefix, key_hash, signing_secret, scope, expires_at, is_active, request_count, last_request_at, created_at, updated_at, revoked_at, organization_id
+		SELECT id, user_id, name, key_prefix, key_hash, signing_secret, scope, expires_at, is_active, request_count, last_request_at, created_at, updated_at, revoked_at
 		FROM api_keys WHERE id = ?
 	`
 	row := r.db.QueryRowContext(ctx, query, id)
@@ -120,7 +118,7 @@ func (r *APIKeyRepositoryImpl) GetByID(ctx context.Context, id string) (*APIKey,
 // GetByKeyHash retrieves an API key by its hash.
 func (r *APIKeyRepositoryImpl) GetByKeyHash(ctx context.Context, keyHash string) (*APIKey, error) {
 	query := `
-		SELECT id, user_id, name, key_prefix, key_hash, signing_secret, scope, expires_at, is_active, request_count, last_request_at, created_at, updated_at, revoked_at, organization_id
+		SELECT id, user_id, name, key_prefix, key_hash, signing_secret, scope, expires_at, is_active, request_count, last_request_at, created_at, updated_at, revoked_at
 		FROM api_keys WHERE key_hash = ? AND is_active = 1
 	`
 	row := r.db.QueryRowContext(ctx, query, keyHash)
@@ -138,7 +136,7 @@ func (r *APIKeyRepositoryImpl) ListByUser(ctx context.Context, userID string, li
 
 	// Get paginated results.
 	query := `
-		SELECT id, user_id, name, key_prefix, key_hash, signing_secret, scope, expires_at, is_active, request_count, last_request_at, created_at, updated_at, revoked_at, organization_id
+		SELECT id, user_id, name, key_prefix, key_hash, signing_secret, scope, expires_at, is_active, request_count, last_request_at, created_at, updated_at, revoked_at
 		FROM api_keys WHERE user_id = ?
 		ORDER BY created_at DESC
 		LIMIT ? OFFSET ?
@@ -223,12 +221,11 @@ func (r *APIKeyRepositoryImpl) IncrementRequestCount(ctx context.Context, id str
 func (r *APIKeyRepositoryImpl) scanAPIKey(row *sql.Row) (*APIKey, error) {
 	var key APIKey
 	var expiresAt, lastRequest, revokedAt sql.NullInt64
-	var organizationID sql.NullString
 
 	err := row.Scan(
 		&key.ID, &key.UserID, &key.Name, &key.KeyPrefix, &key.KeyHash,
 		&key.SigningSecret, &key.Scope, &expiresAt, &key.IsActive, &key.RequestCount,
-		&lastRequest, &key.CreatedAt, &key.UpdatedAt, &revokedAt, &organizationID,
+		&lastRequest, &key.CreatedAt, &key.UpdatedAt, &revokedAt,
 	)
 	if err != nil {
 		return nil, err
@@ -243,7 +240,6 @@ func (r *APIKeyRepositoryImpl) scanAPIKey(row *sql.Row) (*APIKey, error) {
 	if revokedAt.Valid {
 		key.RevokedAt = &revokedAt.Int64
 	}
-	key.OrganizationID = organizationID.String
 
 	return &key, nil
 }
@@ -252,12 +248,11 @@ func (r *APIKeyRepositoryImpl) scanAPIKey(row *sql.Row) (*APIKey, error) {
 func (r *APIKeyRepositoryImpl) scanAPIKeyFromRows(rows *sql.Rows) (*APIKey, error) {
 	var key APIKey
 	var expiresAt, lastRequest, revokedAt sql.NullInt64
-	var organizationID sql.NullString
 
 	err := rows.Scan(
 		&key.ID, &key.UserID, &key.Name, &key.KeyPrefix, &key.KeyHash,
 		&key.SigningSecret, &key.Scope, &expiresAt, &key.IsActive, &key.RequestCount,
-		&lastRequest, &key.CreatedAt, &key.UpdatedAt, &revokedAt, &organizationID,
+		&lastRequest, &key.CreatedAt, &key.UpdatedAt, &revokedAt,
 	)
 	if err != nil {
 		return nil, err
@@ -272,7 +267,6 @@ func (r *APIKeyRepositoryImpl) scanAPIKeyFromRows(rows *sql.Rows) (*APIKey, erro
 	if revokedAt.Valid {
 		key.RevokedAt = &revokedAt.Int64
 	}
-	key.OrganizationID = organizationID.String
 
 	return &key, nil
 }
@@ -296,7 +290,7 @@ func (r *APIKeyRepositoryImpl) ListAll(ctx context.Context, limit, offset int) (
 	// Get keys.
 	query := `
 		SELECT id, user_id, name, key_prefix, key_hash, signing_secret, scope, expires_at,
-		       is_active, request_count, last_request_at, created_at, updated_at, revoked_at, organization_id
+		       is_active, request_count, last_request_at, created_at, updated_at, revoked_at
 		FROM api_keys
 		WHERE is_active = 1
 		ORDER BY created_at DESC
@@ -362,7 +356,7 @@ func (r *APIKeyRepositoryImpl) ListAllWithUser(ctx context.Context, limit, offse
 	query := `
 		SELECT k.id, k.user_id, k.name, k.key_prefix, k.key_hash, k.signing_secret, k.scope,
 		       k.expires_at, k.is_active, k.request_count, k.last_request_at,
-		       k.created_at, k.updated_at, k.revoked_at, k.organization_id, o.name
+		       k.created_at, k.updated_at, k.revoked_at, o.name
 		FROM api_keys k
 		LEFT JOIN users o ON o.id = k.user_id
 	` + where + `
@@ -380,11 +374,11 @@ func (r *APIKeyRepositoryImpl) ListAllWithUser(ctx context.Context, limit, offse
 	for rows.Next() {
 		var item APIKeyWithUser
 		var expiresAt, lastRequest, revokedAt sql.NullInt64
-		var organizationID, userName sql.NullString
+		var userName sql.NullString
 		if err := rows.Scan(
 			&item.ID, &item.UserID, &item.Name, &item.KeyPrefix, &item.KeyHash,
 			&item.SigningSecret, &item.Scope, &expiresAt, &item.IsActive, &item.RequestCount,
-			&lastRequest, &item.CreatedAt, &item.UpdatedAt, &revokedAt, &organizationID, &userName,
+			&lastRequest, &item.CreatedAt, &item.UpdatedAt, &revokedAt, &userName,
 		); err != nil {
 			return nil, 0, err
 		}
@@ -397,7 +391,6 @@ func (r *APIKeyRepositoryImpl) ListAllWithUser(ctx context.Context, limit, offse
 		if revokedAt.Valid {
 			item.RevokedAt = &revokedAt.Int64
 		}
-		item.OrganizationID = organizationID.String
 		item.UserName = userName.String
 		results = append(results, item)
 	}

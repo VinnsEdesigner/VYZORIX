@@ -1,6 +1,7 @@
 package organization
 
 import (
+	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/audit"
 	"context"
 	"errors"
 	"log/slog"
@@ -25,6 +26,7 @@ type MemberService struct {
 	// notifier tells a member that their access changed. Optional: a deployment with
 	// notifications unconfigured still works, it just stays silent.
 	notifier MemberNotifier
+	auditLogger *audit.Logger
 }
 
 // MemberNotifier tells a member their access changed. It is an interface so this
@@ -109,8 +111,31 @@ func (s *MemberService) AddMember(ctx context.Context, orgID, userID string, rol
 	if err != nil && !errors.Is(err, organization.ErrMemberNotFound) {
 		return nil, err
 	}
-	if existing != nil && existing.IsActive() {
-		return nil, organization.ErrMemberExists
+	if existing != nil {
+		switch {
+		case existing.IsActive(), existing.IsSuspended():
+			return nil, organization.ErrMemberExists
+		case existing.IsRemoved():
+			// They left (or were removed) earlier. The row was archived, not
+			// deleted, so re-inviting reactivates it: same membership id, same join
+			// date, and every record that referenced them still resolves.
+			if rejoinErr := existing.Rejoin(); rejoinErr != nil {
+				return nil, rejoinErr
+			}
+			existing.UpdateRole(role)
+			existing.InvitedBy = &invitedBy
+			if updateErr := s.memberRepo.Update(ctx, existing); updateErr != nil {
+				return nil, updateErr
+			}
+
+			s.logger.Info("member rejoined organization",
+				"org_id", orgID,
+				"user_id", userID,
+				"role", role,
+			)
+
+			return existing, nil
+		}
 	}
 
 	// Check org member limit.
@@ -138,6 +163,53 @@ func (s *MemberService) AddMember(ctx context.Context, orgID, userID string, rol
 	)
 
 	return member, nil
+}
+
+// LeaveOrganization is a member removing themselves.
+//
+// It archives the membership rather than deleting it. The organisation keeps every
+// record it holds (they are keyed to the organisation, not to the membership), and
+// the membership row keeps its id and join date, so a later invitation can
+// reactivate it. Leaving is therefore reversible by invitation alone — which is what
+// lets someone step away and come back to the state they left.
+func (s *MemberService) LeaveOrganization(ctx context.Context, userID, orgID string) error {
+	member, err := s.memberRepo.FindByUserAndOrg(ctx, userID, orgID)
+	if err != nil {
+		if errors.Is(err, organization.ErrMemberNotFound) {
+			return ErrNotOrgMember
+		}
+		return err
+	}
+	if !member.IsActive() && !member.IsSuspended() {
+		return ErrNotOrgMember
+	}
+
+	// An organisation must keep an owner. Handing ownership over first is a
+	// deliberate act; leaving must not silently strand the organisation.
+	if member.Role == organization.RoleSuperAdmin {
+		supers, countErr := s.memberRepo.CountSuperAdminsByOrganization(ctx, orgID)
+		if countErr != nil {
+			return countErr
+		}
+		if supers <= 1 {
+			return ErrCannotRemoveLastSuperAdmin
+		}
+	}
+
+	if err := member.Remove(); err != nil {
+		return err
+	}
+	if err := s.memberRepo.Update(ctx, member); err != nil {
+		return err
+	}
+
+	s.logger.Info("member left organization",
+		"org_id", orgID,
+		"user_id", userID,
+		"member_id", member.ID,
+	)
+
+	return nil
 }
 
 // RemoveMember removes a member from an organization.
@@ -371,7 +443,7 @@ func (s *MemberService) ListMembers(ctx context.Context, orgID string) ([]*organ
 // a suspended member is still part of the organisation and must be visible so
 // they can be reinstated.
 func (s *MemberService) ListMembersByStatus(ctx context.Context, orgID string, status organization.MemberLifecycle) ([]*organization.OrganizationMember, error) {
-	members, err := s.memberRepo.FindByOrganization(ctx, orgID)
+	members, err := s.memberRepo.FindAllByOrganization(ctx, orgID)
 	if err != nil {
 		return nil, err
 	}
@@ -698,3 +770,6 @@ func (s *MemberService) notifyAccessChange(
 		)
 	}
 }
+
+// SetAuditLogger wires the access-audit logger (optional).
+func (s *MemberService) SetAuditLogger(a *audit.Logger) { s.auditLogger = a }

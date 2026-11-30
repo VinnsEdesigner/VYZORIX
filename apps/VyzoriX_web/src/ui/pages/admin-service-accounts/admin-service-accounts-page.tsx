@@ -85,10 +85,8 @@ export function AdminServiceAccountsPage() {
               <tr>
                 <th className={table.headCell} />
                 <th className={table.headCell}>Account</th>
-                <th className={table.headCell}>ID</th>
-                <th className={table.headCell}>Tokens</th>
+                <th className={cx(table.headCell, styles.hideOnNarrow)}>Tokens</th>
                 <th className={table.headCell}>Status</th>
-                <th className={table.headCell}>Created</th>
                 <th className={table.headCell} />
               </tr>
             </thead>
@@ -134,21 +132,30 @@ function ServiceAccountRow({ account, onOpen }: { account: ServiceAccount; onOpe
           {account.name || '—'}
         </button>
       </td>
-      <td className={table.cell}>
-        <span className={table.ellipsis} title={account.id}>
-          {shortId(account.id)}
-        </span>
-      </td>
-      <td className={table.cell}>{tokenCount > 0 ? tokenCount : 'No tokens'}</td>
+      <td className={cx(table.cell, styles.hideOnNarrow)}>{tokenCount > 0 ? tokenCount : 'No tokens'}</td>
       <td className={table.cell}>
         <StatusBadge label={account.enabled ? 'Enabled' : 'Disabled'} />
       </td>
-      <td className={table.cell}>{formatDate(account.created_at)}</td>
       <td className={table.cell}>
         <div className={table.actions}>
-          <Button variant="secondary" size="sm" onClick={onOpen}>
-            Manage
-          </Button>
+          {/* The identifier and creation time live here rather than in their own
+              columns: two extra columns pushed the row past a phone's width, and
+              neither value is something you scan for. */}
+          <Menu
+            items={[
+              { label: 'ID', value: shortId(account.id) },
+              { label: 'Created', value: formatDate(account.created_at) },
+              { label: 'Manage', icon: 'settings', onClick: onOpen },
+            ]}
+          >
+            <IconButton
+              name="more-horizontal"
+              aria-label={`Actions for ${account.name || 'service account'}`}
+              variant="secondary"
+              fill="text"
+              size="sm"
+            />
+          </Menu>
         </div>
       </td>
     </tr>

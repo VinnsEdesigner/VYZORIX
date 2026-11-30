@@ -20,33 +20,6 @@ func NewOrganizationSettingsRepository(db *sql.DB) *OrganizationSettingsReposito
 	return &OrganizationSettingsRepository{db: db}
 }
 
-// migrateOrganizationSettings creates the organization_settings table.
-func migrateOrganizationSettings(tx *sql.Tx) error {
-	_, err := tx.ExecContext(context.Background(), `
-		CREATE TABLE IF NOT EXISTS organization_settings (
-			id TEXT PRIMARY KEY,
-			organization_id TEXT NOT NULL UNIQUE,
-			timezone TEXT NOT NULL DEFAULT 'UTC',
-			date_format TEXT NOT NULL DEFAULT 'YYYY-MM-DD',
-			alert_cooldown_minutes INTEGER NOT NULL DEFAULT 15,
-			default_thresholds JSONB,
-			created_at INTEGER NOT NULL,
-			updated_at INTEGER NOT NULL,
-			FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE
-		)
-	`)
-	if err != nil {
-		return err
-	}
-
-	// Create index for efficient lookups.
-	_, err = tx.ExecContext(context.Background(), `
-		CREATE INDEX IF NOT EXISTS idx_org_settings_org ON organization_settings(organization_id)
-	`)
-
-	return err
-}
-
 // Create creates new organization settings.
 func (r *OrganizationSettingsRepository) Create(ctx context.Context, settings *organization.OrganizationSettings) error {
 	var thresholdsJSON []byte

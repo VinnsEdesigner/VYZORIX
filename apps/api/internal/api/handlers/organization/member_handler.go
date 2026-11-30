@@ -399,6 +399,51 @@ func (h *MemberHandler) Remove(c *gin.Context) {
 	})
 }
 
+// Leave handles POST /v1/organizations/:id/leave.
+// @Summary      Leave an organisation
+// @Description  Removes the caller's own membership. The membership is archived, not deleted, so an invitation can restore it and the organisation's records stay intact.
+// @Tags         members
+// @Accept       json
+// @Produce      json
+// @Param        X-Organization-ID  header  string  true  "Organization ID"
+// @Param        id  path  string  true  "organization ID"
+// @Success      200  {object}  openapi.MessageResult  "left the organisation"
+// @Failure      400  {object}  openapi.ErrorResponse  "invalid input"
+// @Failure      401  {object}  openapi.ErrorResponse  "authentication required"
+// @Failure      403  {object}  openapi.ErrorResponse  "last super_admin cannot leave"
+// @Failure      500  {object}  openapi.ErrorResponse  "internal error"
+// @Router       /organizations/{id}/leave [post]
+func (h *MemberHandler) Leave(c *gin.Context) {
+	user := middleware.GetUserFromContext(c)
+	if user == nil {
+		h.presenter.Unauthorized(c, "authentication required")
+		return
+	}
+
+	orgID := c.Param("id")
+	if orgID == "" {
+		h.presenter.BadRequest(c, "organization id is required")
+		return
+	}
+
+	if err := h.memberService.LeaveOrganization(c.Request.Context(), user.ID, orgID); err != nil {
+		switch {
+		case errors.Is(err, appOrganization.ErrNotOrgMember):
+			h.presenter.NotFound(c, "you are not a member of this organization")
+		case errors.Is(err, appOrganization.ErrCannotRemoveLastSuperAdmin):
+			h.presenter.Forbidden(c, "hand ownership to someone else before leaving")
+		default:
+			h.presenter.InternalError(c, "failed to leave organization")
+		}
+
+		return
+	}
+
+	h.presenter.AdminAction(c, user.ID, "member_left", "organization_member", user.Email, nil)
+
+	h.presenter.OK(c, openapi.MessageResult{Message: "you left the organization"})
+}
+
 // TransferOwnership handles POST /v1/organizations/:id/members/:memberId/transfer.
 // @Summary      Transfer ownership
 // @Description  Transfers organization ownership to another member

@@ -27,6 +27,12 @@ func newTestResourcePermissionDB(t *testing.T) *sql.DB {
 			group_id TEXT NOT NULL, user_id TEXT NOT NULL, created_at INTEGER NOT NULL,
 			PRIMARY KEY (group_id, user_id))`,
 		`CREATE UNIQUE INDEX idx_rp_test_unique ON resource_permissions(org_id, subject_type, subject_id, scope)`,
+		// ListEffective folds live elevations in, so the store must exist in the fixture.
+		`CREATE TABLE permission_elevations (
+			id TEXT PRIMARY KEY, org_id TEXT NOT NULL, user_id TEXT NOT NULL,
+			action TEXT NOT NULL, scope TEXT NOT NULL, granted_by TEXT NOT NULL,
+			granted_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, reason TEXT,
+			revoked_at INTEGER, revoked_by TEXT)`,
 	}
 	for _, q := range stmts {
 		if _, err := db.Exec(q); err != nil {

@@ -42,11 +42,18 @@ var PathBoundaries = map[string]PathType{
 	// /admin/*, /internal/*, /healthz.
 
 	// SESSION ONLY - Session Cookie required (no API key).
-	"/bin/":         PathTypeSessionOnly,
-	"/v1/api-keys/": PathTypeSessionOnly,
-	"/api/v1/apk/":  PathTypeSessionOnly,
+	"/bin/":          PathTypeSessionOnly,
+	"/v1/api-keys/":  PathTypeSessionOnly,
+	"/api/v1/apk/":   PathTypeSessionOnly,
+	"/v1/auth/api-keys":          PathTypeSessionOnly,
+	"/v1/auth/client-credentials": PathTypeSessionOnly,
+	"/v1/auth/sessions":          PathTypeSessionOnly,
+	"/v1/auth/me/notifications/slack/": PathTypeSessionOnly,
+	"/v1/admin/":                 PathTypeSessionOnly,
+	"/v1/instance/":              PathTypeSessionOnly,
 
 	// TENANT - Session OR API Key + Scope.
+	"/v1/auth/me":             PathTypeTenant,
 	"/v1/dashboard/":          PathTypeTenant,
 	"/v1/devices/":            PathTypeTenant,
 	"/v1/command/":            PathTypeTenant,
@@ -176,13 +183,6 @@ func (t *TenantAPIKeyAuth) Middleware() gin.HandlerFunc {
 			return
 		}
 
-		// Skip admin and API key management paths - these require session only.
-		if strings.HasPrefix(path, "/v1/admin/") ||
-			strings.HasPrefix(path, "/v1/api-keys/") {
-			c.Next()
-			return
-		}
-
 		// Check if already authenticated via session.
 		if _, exists := c.Get("user_id"); exists {
 			c.Next()
@@ -219,12 +219,6 @@ func (t *TenantAPIKeyAuth) Middleware() gin.HandlerFunc {
 		c.Set("api_key_scope", string(key.Scope))
 		c.Set("api_key_name", key.Name)
 		c.Set("auth_type", "tenant_api_key")
-		// The API key's bound organization is the server-side source of org truth
-		// for this credential (org_context reads it; a client header can't change it).
-		if key.OrganizationID != "" {
-			c.Set(ContextKeyOrganizationID, key.OrganizationID)
-			c.Set("org_source", "api_key")
-		}
 		// Expose the API key's signing secret so SessionSignatureMiddleware can.
 		// verify HMAC request signatures for API-key-authenticated requests.
 		c.Set("api_key_signing_secret", key.SigningSecret)
@@ -278,6 +272,13 @@ func (t *TenantAPIKeyAuth) refuseMissingCredential(c *gin.Context) {
 		)
 	}
 	responses.RespondStructuredAbort(c, http.StatusUnauthorized, "X-API-Key header or session required")
+}
+
+// HasAPIKeyCredential reports whether the request carries an API key or service
+// account token, so middleware that owns a different credential can defer to the
+// authenticator that owns this one.
+func HasAPIKeyCredential(c *gin.Context) bool {
+	return extractAPIKeyFromHeader(c) != ""
 }
 
 // extractAPIKeyFromHeader extracts the API key from the X-API-Key header.

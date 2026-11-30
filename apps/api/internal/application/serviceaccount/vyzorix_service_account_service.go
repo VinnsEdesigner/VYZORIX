@@ -693,8 +693,13 @@ func (s *Service) getScoped(ctx context.Context, orgID, id string) (*serviceacco
 	return sa, nil
 }
 
+// serviceAccountTokenBytes is sized so the whole token — the "vxyz_sa_" prefix
+// plus the base64url body — comes to 256 characters: 186 bytes encode to 248
+// characters, and the prefix adds 8.
+const serviceAccountTokenBytes = 186
+
 func generateKey() (string, error) {
-	buf := make([]byte, 32)
+	buf := make([]byte, serviceAccountTokenBytes)
 	if _, err := rand.Read(buf); err != nil {
 		return "", err
 	}

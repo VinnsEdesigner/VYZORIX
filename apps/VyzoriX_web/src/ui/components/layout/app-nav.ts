@@ -14,7 +14,6 @@ export const pageTabs: Record<string, PageTabDef[]> = {
   '/permissions': [
     { id: 'members', text: 'Members' },
     { id: 'review', text: 'Review' },
-    { id: 'invitations', text: 'Invitations' },
     { id: 'audit', text: 'Audit' },
   ],
   '/telemetry': [{ id: 'overview', text: 'Overview' }],
@@ -45,6 +44,10 @@ export const pageTabs: Record<string, PageTabDef[]> = {
   '/admin/users': [{ id: 'overview', text: 'Overview' }],
   '/admin/service-accounts': [{ id: 'overview', text: 'Overview' }],
   '/admin/authentication': [{ id: 'overview', text: 'Overview' }],
+  '/api-keys': [
+    { id: 'keys', text: 'Keys' },
+    { id: 'usage', text: 'Usage' },
+  ],
 };
 
 export const appNav: NavSection[] = [
@@ -63,18 +66,6 @@ export const appNav: NavSection[] = [
           { id: 'deployed', text: 'Deployed', url: '/apps?tab=deployed' },
           { id: 'catalog', text: 'Catalog', url: '/apps?tab=catalog' },
           { id: 'exposure', text: 'Exposure', url: '/apps?tab=exposure' },
-        ],
-      },
-      {
-        id: 'permissions',
-        text: 'Permissions',
-        url: '/permissions',
-        icon: 'shield',
-        children: [
-          { id: 'members', text: 'Members', url: '/permissions?tab=members' },
-          { id: 'review', text: 'Review', url: '/permissions?tab=review' },
-          { id: 'invitations', text: 'Invitations', url: '/permissions?tab=invitations' },
-          { id: 'audit', text: 'Audit', url: '/permissions?tab=audit' },
         ],
       },
       { id: 'telemetry', text: 'Telemetry', url: '/telemetry', icon: 'activity' },
@@ -127,12 +118,19 @@ export const appNav: NavSection[] = [
       {
         id: 'general',
         text: 'General',
-        url: '/admin/default-preferences',
+        url: '/admin/provisioning',
         icon: 'settings',
-        children: [
-          { id: 'default-preferences', text: 'Organisation defaults', url: '/admin/default-preferences' },
-          { id: 'provisioning', text: 'Provisioning', url: '/admin/provisioning' },
-        ],
+        // Organisation defaults used to live here as well, which made three
+        // copies of the same panel. The settings page is the canonical one; the
+        // account menu still opens the standalone route for a quick jump.
+        children: [{ id: 'provisioning', text: 'Provisioning', url: '/admin/provisioning' }],
+      },
+      {
+        id: 'permissions',
+        text: 'Permissions',
+        url: '/permissions',
+        icon: 'permissions',
+        requires: ['members.read'],
       },
       {
         id: 'users-and-access',
@@ -147,6 +145,22 @@ export const appNav: NavSection[] = [
         ],
       },
       { id: 'authentication', text: 'Authentication', url: '/admin/authentication', icon: 'log-in' },
+    ],
+  },
+  {
+    id: 'developer',
+    label: 'Developer',
+    items: [
+      {
+        id: 'api-keys',
+        text: 'API keys',
+        url: '/api-keys',
+        icon: 'key',
+        children: [
+          { id: 'keys', text: 'Keys', url: '/api-keys?tab=keys' },
+          { id: 'usage', text: 'Usage', url: '/api-keys?tab=usage' },
+        ],
+      },
     ],
   },
 ];

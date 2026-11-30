@@ -149,6 +149,13 @@ func WireServer(deps ServerDependencies) *ServerResult {
 	// Create presenter.
 	result.Presenter = response.NewPresenter(deps.AuthService, deps.AuditLogger, deps.IPIntelligence)
 
+	if deps.MemberService != nil {
+		deps.MemberService.SetAuditLogger(deps.AuditLogger)
+	}
+	if deps.InvitationService != nil {
+		deps.InvitationService.SetAuditLogger(deps.AuditLogger)
+	}
+
 	// Wire handlers.
 	handlerDeps := HandlerDependencies{
 		AuthService:           deps.AuthService,

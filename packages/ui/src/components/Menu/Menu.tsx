@@ -8,11 +8,13 @@ import { useOverlay } from '../Overlay/OverlayProvider';
 
 export interface MenuItem {
   label: string;
-  onClick: () => void;
+  onClick?: () => void;
   icon?: IconName;
   disabled?: boolean;
 
   destructive?: boolean;
+
+  value?: string;
 }
 
 export interface MenuProps {
@@ -56,6 +58,15 @@ function getStyles(theme: VyzorixTheme) {
       '&:disabled': { color: theme.colors.action.disabledText, cursor: 'not-allowed' },
     }),
     destructive: css({ color: theme.colors.error.text }),
+
+    label: css({ flexGrow: 1, textAlign: 'left' }),
+    value: css({
+      marginLeft: theme.spacing(2),
+      color: theme.colors.text.secondary,
+      fontVariantNumeric: 'tabular-nums',
+      whiteSpace: 'nowrap',
+    }),
+    staticItem: css({ cursor: 'default', '&:hover': { background: 'transparent' } }),
 
     sheetMenu: css({ display: 'flex', flexDirection: 'column', gap: 2 }),
     sheetItem: css({ minHeight: 44, padding: `${theme.spacing(1)} ${theme.spacing(1.5)}` }),
@@ -109,22 +120,44 @@ export function Menu({ items, children, className }: MenuProps) {
         ? (() => {
             const list = (
               <div role="menu" className={isSheet ? styles.sheetMenu : styles.menu}>
-                {items.map((item) => (
-                  <button
-                    key={item.label}
-                    type="button"
-                    role="menuitem"
-                    disabled={item.disabled}
-                    className={cx(styles.item, isSheet && styles.sheetItem, item.destructive && styles.destructive)}
-                    onClick={() => {
-                      setOpen(false);
-                      item.onClick();
-                    }}
-                  >
-                    {item.icon ? <Icon name={item.icon} size={isSheet ? 'lg' : 'sm'} /> : null}
-                    {item.label}
-                  </button>
-                ))}
+                {items.map((item) => {
+                  const content = (
+                    <>
+                      {item.icon ? <Icon name={item.icon} size={isSheet ? 'lg' : 'sm'} /> : null}
+                      <span className={styles.label}>{item.label}</span>
+                      {item.value ? <span className={styles.value}>{item.value}</span> : null}
+                    </>
+                  );
+
+                  if (!item.onClick) {
+                    return (
+                      <div
+                        key={item.label}
+                        role="menuitem"
+                        aria-disabled="true"
+                        className={cx(styles.item, styles.staticItem, isSheet && styles.sheetItem)}
+                      >
+                        {content}
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <button
+                      key={item.label}
+                      type="button"
+                      role="menuitem"
+                      disabled={item.disabled}
+                      className={cx(styles.item, isSheet && styles.sheetItem, item.destructive && styles.destructive)}
+                      onClick={() => {
+                        setOpen(false);
+                        item.onClick?.();
+                      }}
+                    >
+                      {content}
+                    </button>
+                  );
+                })}
               </div>
             );
 

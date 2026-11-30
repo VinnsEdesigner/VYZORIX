@@ -67,7 +67,15 @@ export function Combobox<T extends string | number>({
     [options, value],
   );
 
-  const [isOpen, setIsOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const isOpen = controlledOpen ?? uncontrolledOpen;
+  const setIsOpen = useCallback(
+    (next: boolean) => {
+      setUncontrolledOpen(next);
+      onOpenChange?.(next);
+    },
+    [onOpenChange],
+  );
   const { presentation } = useOverlay();
   const isSheet = presentation === 'sheet';
 

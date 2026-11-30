@@ -14,6 +14,8 @@ export interface MfaChallenge {
   email: string;
   name: string;
   mfaEnabled: boolean;
+  token: string;
+  expiresAt: number;
 }
 
 export type AuthStatus =

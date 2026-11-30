@@ -10,6 +10,7 @@ import (
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/device"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/devicestore"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/email_verification"
+	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/mfa"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/organization"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/password_reset"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/permission"
@@ -93,6 +94,7 @@ type AuthService struct {
 	jwtManager         *infraauth.JWTManager
 	ldapConfig         *LDAPConfig
 	deviceStore        devicestore.Store
+	mfaRepo            mfa.Repository
 	sessionManager     *infraSession.Manager
 	logger             *slog.Logger
 	sessionTTL         time.Duration
@@ -165,6 +167,11 @@ func (s *AuthService) SetSessionManager(sessionManager *infraSession.Manager) {
 // SetInvitationRepository sets the invitation repository for user deletion flow.
 func (s *AuthService) SetInvitationRepository(invitationRepo organization.InvitationRepository) {
 	s.invitationRepo = invitationRepo
+}
+
+// SetMFARepository sets the pending-enrollment and challenge store.
+func (s *AuthService) SetMFARepository(repo mfa.Repository) {
+	s.mfaRepo = repo
 }
 
 // SetDeviceRepository sets the device repository for user deletion flow.

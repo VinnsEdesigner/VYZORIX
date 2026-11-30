@@ -227,6 +227,7 @@ type Server struct {
 	provisioningScheduler         *provisioningapp.Scheduler
 	logsHandler                   *logshandler.Handler
 	memberHandler                 *organizationhandlers.MemberHandler
+	elevationHandler              *organizationhandlers.ElevationHandler
 	transferHandler               *devicehandlers.TransferHandler
 	// DeviceRepo is the org-scoped device lookup the deploy predicate and the
 	// device-scoped credential check both use.
@@ -565,7 +566,7 @@ func (s *Server) wireFeatureHandlers(cfg *ServerConfig, presenter *response.Pres
 	channelMgr := wschannel.NewManager(wschannel.NewMembershipAuthorizer(storage.NewMemberStorage(cfg.DB.DB())))
 	adapter := wschannel.NewMessageMapAdapter(channelMgr)
 	s.AlertEvaluator.SetStreamPublisher(adapter)
-	s.alertHandler = alerthandlers.NewHandler(alertService, s.AlertEvaluator)
+	s.alertHandler = alerthandlers.NewHandler(alertService, s.AlertEvaluator, cfg.AuditLogger)
 	hubBridge := wschannel.NewHubBridge(channelMgr, cfg.Hub)
 	s.channelHandler = channelhandlers.NewHandler(hubBridge, presenter)
 
@@ -846,13 +847,17 @@ func NewServerWithDeps(cfg *ServerConfigWithDeps) *Server {
 		}
 	}
 
-	// ProvideMiddlewareSet omits the request-signing verifier and the response
+	// ProvideMiddlewareSet omits the request-signing verifiers and the response
 	// encryption key function (only WireMiddleware produced them). Without them
-	// device request signing is silently skipped and response encryption panics
-	// on any request carrying X-Client-ID, so recover both from the factory.
+	// device request signing is silently skipped, API-key requests are accepted
+	// unsigned, and response encryption panics on any request carrying
+	// X-Client-ID, so recover them from the factory.
 	if cfg.Middleware != nil && cfg.Middleware.Factory != nil {
 		if cfg.Middleware.SignatureVerifier == nil {
 			cfg.Middleware.SignatureVerifier = cfg.Middleware.Factory.GetSignatureVerifier()
+		}
+		if cfg.Middleware.SessionSignVerifier == nil {
+			cfg.Middleware.SessionSignVerifier = cfg.Middleware.Factory.GetSessionSignatureVerifier()
 		}
 		if cfg.Middleware.EncryptKeyFn == nil {
 			cfg.Middleware.EncryptKeyFn = cfg.Middleware.Factory.GetEncryptionKeyFn()
@@ -958,6 +963,23 @@ func NewServerWithDeps(cfg *ServerConfigWithDeps) *Server {
 	}
 	s.wireAuthorizationWiring(serverCfg)
 	s.wireOperationalHandlers(serverCfg)
+
+	// Time-boxed org permissions share the grant repository the route guards use, so a
+	// grant or revoke invalidates the same cache the next authorization check reads. It
+	// is wired here, after wireAuthorizationWiring creates that repository.
+	if s.grantRepo != nil && cfg.HandlerSet.MemberService != nil {
+		elevationService := orgapplication.NewElevationService(
+			cfg.HandlerSet.MemberService,
+			s.grantRepo,
+			s.grantRepo,
+			cfg.AuditLogger,
+			cfg.Log,
+		)
+		s.elevationHandler = organizationhandlers.NewElevationHandler(
+			elevationService,
+			response.NewPresenter(nil, cfg.AuditLogger, nil),
+		)
+	}
 
 	// Create updater handler for OTA update distribution.
 	s.updaterHandler = updaterhandlers.NewHandler(cfg.Log, cfg.Config)

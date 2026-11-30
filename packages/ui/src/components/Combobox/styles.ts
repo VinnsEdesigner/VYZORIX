@@ -39,6 +39,11 @@ export const getComboboxStyles = (theme: VyzorixTheme, density: ComboboxDensity 
     padding: MENU_PADDING,
   }),
   menuClosed: css({ display: 'none' }),
+  footer: css({
+    label: 'combobox-footer',
+    borderTop: `1px solid ${theme.colors.border.weak}`,
+    padding: MENU_PADDING,
+  }),
   list: css({ listStyle: 'none', margin: 0, padding: 0 }),
   groupHeader: css({
     label: 'combobox-group',

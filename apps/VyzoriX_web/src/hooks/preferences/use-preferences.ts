@@ -117,6 +117,7 @@ export function useOrgPreferences() {
     preferences: readPreferences(query.data as Record<string, unknown> | undefined),
     isLoading: !organizationId || query.isLoading,
     isError: query.isError,
+    refetch: query.refetch,
   };
 }
 

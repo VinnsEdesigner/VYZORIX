@@ -125,7 +125,7 @@ export function AccountMenu({ className }: { className?: string }) {
     { id: 'profile', label: t('account.profile'), icon: 'user', to: '/profile' },
     { id: 'preferences', label: t('account.preferences'), icon: 'settings', to: '/admin/default-preferences' },
     { id: 'settings', label: t('account.organisationSettings'), icon: 'sliders', to: '/settings' },
-    { id: 'api-keys', label: t('account.apiKeys'), icon: 'key', to: '/settings', search: { tab: 'api-keys' } },
+    { id: 'api-keys', label: t('account.apiKeys'), icon: 'key', to: '/api-keys' },
     { id: 'notifications', label: t('account.notificationHistory'), icon: 'bell', to: '/notifications', badge: unread },
   ];
 

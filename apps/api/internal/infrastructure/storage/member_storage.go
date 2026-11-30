@@ -237,15 +237,20 @@ func (s *MemberStorage) FindActiveByOrganizationPaginated(ctx context.Context, o
 
 // Update updates an existing membership.
 func (s *MemberStorage) Update(ctx context.Context, member *organization.OrganizationMember) error {
+	// removed_at and invited_by are written too: a membership is archived on leave
+	// and reactivated on a later invitation, and both transitions are only correct
+	// if those columns follow the lifecycle.
 	query := `
 		UPDATE organization_members
-		SET role = ?, status = ?, suspended_at = ?
+		SET role = ?, status = ?, suspended_at = ?, removed_at = ?, invited_by = ?
 		WHERE id = ?`
 
 	result, err := s.getQuerier(ctx).ExecContext(ctx, query,
 		string(member.Role),
 		string(member.Lifecycle),
 		timePtrMillis(member.SuspendedAt),
+		timePtrMillis(member.RemovedAt),
+		member.InvitedBy,
 		member.ID,
 	)
 	if err != nil {
@@ -494,4 +499,39 @@ func timePtrMillis(t *time.Time) interface{} {
 	}
 
 	return t.UnixMilli()
+}
+
+// FindAllByOrganization lists every membership that has not been removed — active
+// and suspended alike — with the member's account-level MFA state. FindByOrganization
+// stays active-only for callers that show a working roster.
+func (s *MemberStorage) FindAllByOrganization(ctx context.Context, orgID string) ([]*organization.OrganizationMember, error) {
+	query := `
+		SELECT om.id, om.organization_id, om.user_id, om.role, om.invited_by, om.joined_at, om.removed_at, om.status,
+		       om.suspended_at,
+		       COALESCE(op.name, ''), COALESCE(op.email, ''), COALESCE(op.avatar_url, ''), op.last_login_at,
+		       op.mfa_enabled
+		FROM organization_members om
+		LEFT JOIN users op ON om.user_id = op.id
+		WHERE om.organization_id = ? AND om.removed_at IS NULL
+		ORDER BY om.joined_at ASC`
+
+	rows, err := s.getQuerier(ctx).QueryContext(ctx, query, orgID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	var members []*organization.OrganizationMember
+	for rows.Next() {
+		var sc memberScan
+		var mfaEnabled int
+		if err := rows.Scan(append(sc.targets(), &mfaEnabled)...); err != nil {
+			return nil, err
+		}
+		m := sc.result()
+		m.MFAEnabled = mfaEnabled != 0
+		members = append(members, m)
+	}
+
+	return members, rows.Err()
 }

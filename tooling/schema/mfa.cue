@@ -3,35 +3,39 @@ package vyzorix
 // MFAStatusResult.
 #MFAStatusResult: {
         mfa_enabled: bool
+        required_by_org: bool
+        required_for_instance_admin: bool
+        enrolled_at?: int64
+        last_verified_at?: int64
+        backup_codes_remaining: int
+        method: string
 }
 
 // MFAEnrollResult.
 #MFAEnrollResult: {
+        enrollment_id: string
         secret: string
         uri: string
+        expires_at: int64
 }
 
 // MFAVerifySetupRequest.
 #MFAVerifySetupRequest: {
+        enrollment_id: string
         code: string
-        token: string
 }
 
-// MFAEnableRequest.
-#MFAEnableRequest: {
-        code: string
-        token: string
-}
-
-// MFAEnableResult.
-#MFAEnableResult: {
+// MFAVerifySetupResult.
+#MFAVerifySetupResult: {
+        enabled: bool
         backup_codes: [...string]
-        success: bool
+        enrolled_at: int64
 }
 
 // MFADisableRequest.
 #MFADisableRequest: {
-        code: string
+        code?: string
+        backup_code?: string
 }
 
 // MFABackupCodeRequest.
@@ -44,6 +48,11 @@ package vyzorix
         valid: bool
 }
 
+// MFARegenerateRequest.
+#MFARegenerateRequest: {
+        code: string
+}
+
 // MFARegenerateResult.
 #MFARegenerateResult: {
         backup_codes: [...string]
@@ -51,7 +60,7 @@ package vyzorix
 
 // MFAVerifyRequest.
 #MFAVerifyRequest: {
-        user_id: string
+        challenge_token: string
         code: string
 }
 

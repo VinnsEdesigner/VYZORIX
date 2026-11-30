@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"strings"
 	"time"
 
@@ -93,7 +94,7 @@ func (r *GrantRepository) Save(ctx context.Context, p *permission.ResourcePermis
 // set without N+1 lookups. Results are cached within the TTL window.
 func (r *GrantRepository) ListEffective(ctx context.Context, userID, orgID string) ([]*permission.ResourcePermission, error) {
 	if cached := r.cache.Get(userID, orgID); cached != nil {
-		return cached, nil
+		return liveOnly(cached), nil
 	}
 	query := `
 		SELECT id, org_id, subject_type, subject_id, actions, scope, is_managed, is_inherited, created_at, updated_at
@@ -122,8 +123,171 @@ func (r *GrantRepository) ListEffective(ctx context.Context, userID, orgID strin
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	elevations, err := r.listLiveElevations(ctx, userID, orgID)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, elevations...)
 	r.cache.Put(userID, orgID, out)
-	return out, nil
+
+	return liveOnly(out), nil
+}
+
+// liveOnly drops elevations whose deadline has passed. It runs on both the cache hit and
+// the database read, so a 30s cache can never serve authority the clock has withdrawn.
+func liveOnly(perms []*permission.ResourcePermission) []*permission.ResourcePermission {
+	now := time.Now().UnixMilli()
+	out := make([]*permission.ResourcePermission, 0, len(perms))
+	for _, p := range perms {
+		if p.ExpiresAt > 0 && p.ExpiresAt <= now {
+			continue
+		}
+		out = append(out, p)
+	}
+
+	return out
+}
+
+// listLiveElevations returns the user's time-boxed grants in the org as effective
+// ResourcePermissions. Only rows that are neither revoked nor expired are returned.
+func (r *GrantRepository) listLiveElevations(ctx context.Context, userID, orgID string) ([]*permission.ResourcePermission, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT id, org_id, user_id, action, scope, granted_at, expires_at
+		FROM permission_elevations
+		WHERE org_id = ? AND user_id = ? AND revoked_at IS NULL AND expires_at > ?
+	`, orgID, userID, time.Now().UnixMilli())
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	var out []*permission.ResourcePermission
+	for rows.Next() {
+		var (
+			id, org, user, action, scope string
+			grantedAt, expiresAt         int64
+		)
+		if err := rows.Scan(&id, &org, &user, &action, &scope, &grantedAt, &expiresAt); err != nil {
+			return nil, err
+		}
+		out = append(out, &permission.ResourcePermission{
+			ID:          id,
+			OrgID:       org,
+			SubjectType: permission.SubjectOperator,
+			SubjectID:   user,
+			Actions:     []permission.Action{permission.Action(action)},
+			Scope:       scope,
+			CreatedAt:   grantedAt,
+			UpdatedAt:   grantedAt,
+			ExpiresAt:   expiresAt,
+		})
+	}
+
+	return out, rows.Err()
+}
+
+// CreateElevation persists a time-boxed grant and drops the target's cached effective set.
+func (r *GrantRepository) CreateElevation(ctx context.Context, e *permission.Elevation) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO permission_elevations (id, org_id, user_id, action, scope, granted_by, granted_at, expires_at, reason)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+	`, e.ID, e.OrgID, e.UserID, string(e.Action), e.Scope, e.GrantedBy, e.GrantedAt, e.ExpiresAt, e.Reason)
+	if err != nil {
+		return err
+	}
+	r.cache.InvalidateUser(e.UserID)
+
+	return nil
+}
+
+// GetElevation returns one elevation, or permission.ErrElevationNotFound.
+func (r *GrantRepository) GetElevation(ctx context.Context, id string) (*permission.Elevation, error) {
+	var (
+		e                   permission.Elevation
+		action              string
+		reason, revokedBy   sql.NullString
+		revokedAt           sql.NullInt64
+	)
+	err := r.db.QueryRowContext(ctx, `
+		SELECT id, org_id, user_id, action, scope, granted_by, granted_at, expires_at, reason, revoked_at, revoked_by
+		FROM permission_elevations WHERE id = ?
+	`, id).Scan(&e.ID, &e.OrgID, &e.UserID, &action, &e.Scope, &e.GrantedBy, &e.GrantedAt, &e.ExpiresAt, &reason, &revokedAt, &revokedBy)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, permission.ErrElevationNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	e.Action = permission.Action(action)
+	e.Reason = reason.String
+	e.RevokedAt = revokedAt.Int64
+	e.RevokedBy = revokedBy.String
+
+	return &e, nil
+}
+
+// ListElevations returns the org's elevations, optionally filtered to one user, newest first.
+func (r *GrantRepository) ListElevations(ctx context.Context, orgID, userID string) ([]*permission.Elevation, error) {
+	query := `
+		SELECT id, org_id, user_id, action, scope, granted_by, granted_at, expires_at, reason, revoked_at, revoked_by
+		FROM permission_elevations WHERE org_id = ?`
+	args := []any{orgID}
+	if userID != "" {
+		query += " AND user_id = ?"
+		args = append(args, userID)
+	}
+	query += " ORDER BY granted_at DESC"
+
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	var out []*permission.Elevation
+	for rows.Next() {
+		var (
+			e                 permission.Elevation
+			action            string
+			reason, revokedBy sql.NullString
+			revokedAt         sql.NullInt64
+		)
+		if err := rows.Scan(&e.ID, &e.OrgID, &e.UserID, &action, &e.Scope, &e.GrantedBy, &e.GrantedAt, &e.ExpiresAt, &reason, &revokedAt, &revokedBy); err != nil {
+			return nil, err
+		}
+		e.Action = permission.Action(action)
+		e.Reason = reason.String
+		e.RevokedAt = revokedAt.Int64
+		e.RevokedBy = revokedBy.String
+		out = append(out, &e)
+	}
+
+	return out, rows.Err()
+}
+
+// RevokeElevation marks an elevation revoked and drops the target's cached effective set.
+func (r *GrantRepository) RevokeElevation(ctx context.Context, id, revokedBy string) (bool, error) {
+	var userID string
+	err := r.db.QueryRowContext(ctx, `SELECT user_id FROM permission_elevations WHERE id = ?`, id).Scan(&userID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE permission_elevations SET revoked_at = ?, revoked_by = ? WHERE id = ? AND revoked_at IS NULL
+	`, time.Now().UnixMilli(), revokedBy, id)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	if n > 0 {
+		r.cache.InvalidateUser(userID)
+	}
+
+	return n > 0, err
 }
 
 // ListByOrg returns all ResourcePermissions in an org (admin view).

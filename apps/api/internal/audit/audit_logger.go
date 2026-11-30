@@ -19,6 +19,7 @@ type AuditLogger interface {
 	APIKeyCreated(ctx context.Context, userID, keyID, keyName, keyPrefix, scope, ipAddress, userAgent string)
 	APIKeyUpdated(ctx context.Context, userID, keyID, keyName, changes, ipAddress, userAgent string)
 	APIKeyRevoked(ctx context.Context, userID, keyID, keyName, ipAddress, userAgent string)
+	APIKeyDeleted(ctx context.Context, userID, keyID, keyName, ipAddress, userAgent string)
 	APIKeyRotated(ctx context.Context, userID, keyID, keyName, ipAddress, userAgent string)
 	APIKeyFailed(ctx context.Context, userID, keyPrefix, ipAddress, userAgent, reason string)
 }
@@ -69,6 +70,8 @@ func (n *NoOpLogger) APIKeyCreated(ctx context.Context, userID, keyID, keyName, 
 func (n *NoOpLogger) APIKeyUpdated(ctx context.Context, userID, keyID, keyName, changes, ipAddress, userAgent string) {
 }
 func (n *NoOpLogger) APIKeyRevoked(ctx context.Context, userID, keyID, keyName, ipAddress, userAgent string) {
+}
+func (n *NoOpLogger) APIKeyDeleted(ctx context.Context, userID, keyID, keyName, ipAddress, userAgent string) {
 }
 func (n *NoOpLogger) APIKeyRotated(ctx context.Context, userID, keyID, keyName, ipAddress, userAgent string) {
 }
@@ -223,9 +226,42 @@ func (l *Logger) CountForUser(ctx context.Context, userID string) (int, error) {
 	return l.repo.Count(ctx, Query{UserID: userID})
 }
 
+// List returns audit entries from the primary store.
+func (l *Logger) List(ctx context.Context, q Query) ([]Entry, error) {
+	if l == nil || l.repo == nil {
+		return nil, nil
+	}
+
+	return l.repo.List(ctx, q)
+}
+
+// Count returns the number of audit entries matching the query in the primary
+// store.
+func (l *Logger) Count(ctx context.Context, q Query) (int, error) {
+	if l == nil || l.repo == nil {
+		return 0, nil
+	}
+
+	return l.repo.Count(ctx, q)
+}
+
 // orgContextKey carries the request's organisation into the audit write, so a caller that
 // already has the org context in hand does not have to thread it through every helper.
 type orgContextKey struct{}
+
+// actorContextKey carries the acting user into the audit write. Services audit with the
+// request context, which has no gin context to read an actor from, so the actor has to
+// travel the same way the organisation does.
+type actorContextKey struct{}
+
+// WithActor returns a context that attributes audit entries written through it to userID.
+func WithActor(ctx context.Context, userID string) context.Context {
+	if userID == "" {
+		return ctx
+	}
+
+	return context.WithValue(ctx, actorContextKey{}, userID)
+}
 
 // WithOrg returns a context that attributes audit entries written through it to orgID.
 //
@@ -240,10 +276,45 @@ func WithOrg(ctx context.Context, orgID string) context.Context {
 	return context.WithValue(ctx, orgContextKey{}, orgID)
 }
 
+// OrgFromContext returns the organisation carried by the request context, or "".
+func OrgFromContext(ctx context.Context) string {
+if orgID, ok := ctx.Value(orgContextKey{}).(string); ok {
+return orgID
+}
+return ""
+}
+
+// Record writes an audit entry for a resource mutation. The actor and organisation
+// come from the context (see WithActor and WithOrg), so a handler only has to say
+// what happened; nil-safe, so a handler wired without an audit logger still works.
+func (l *Logger) Record(ctx context.Context, action Action, resourceType, resourceID, message string, metadata map[string]string) {
+	if l == nil {
+		return
+	}
+
+	l.LogEvent(ctx, &Entry{
+		Action:       action,
+		ResourceType: resourceType,
+		ResourceID:   resourceID,
+		Message:      message,
+		Metadata:     metadata,
+		Result:       ResultSuccess,
+	})
+}
+
 func (l *Logger) LogEvent(ctx context.Context, entry *Entry) {
 	if entry.OrgID == "" {
 		if orgID, ok := ctx.Value(orgContextKey{}).(string); ok {
 			entry.OrgID = orgID
+		}
+	}
+
+	if entry.UserID == "" {
+		if actorID, ok := ctx.Value(actorContextKey{}).(string); ok {
+			entry.UserID = actorID
+			if entry.ActorType == "" {
+				entry.ActorType = "user"
+			}
 		}
 	}
 
@@ -570,6 +641,7 @@ var actionMessages = map[Action]string{
 	ActionAPIKeyCreated:          "Created an API key",
 	ActionAPIKeyUpdated:          "Updated an API key",
 	ActionAPIKeyRevoked:          "Revoked an API key",
+	ActionAPIKeyDeleted:          "Deleted an API key",
 	ActionAPIKeyRotated:          "Rotated an API key",
 	ActionAPIKeyFailed:           "An API key request failed",
 	ActionCommandExecuted:        "Ran a command on a device",
@@ -638,6 +710,11 @@ var actionPhrases = map[string]string{
 	"member_reinstated":    "Reinstated",
 	"member_removed":       "Removed",
 	"member_invite_cancel": "Cancelled the invitation for",
+
+	// Time-boxed permission grants. The resource id is the target's address, so the
+	// entry reads "Granted temporary access to jane@acme.io".
+	"permission_elevated":          "Granted temporary access to",
+	"permission_elevation_revoked": "Revoked temporary access from",
 }
 
 // describeAction turns an admin action identifier into a sentence a person can read.
@@ -906,6 +983,22 @@ func (l *Logger) APIKeyRevoked(ctx context.Context, userID, keyID, keyName, ipAd
 	l.LogEvent(ctx, &Entry{
 		UserID:       userID,
 		Action:       ActionAPIKeyRevoked,
+		ResourceType: "api_key",
+		ResourceID:   keyID,
+		IPAddress:    ipAddress,
+		UserAgent:    userAgent,
+		Result:       ResultSuccess,
+		Metadata: map[string]string{
+			"key_name": keyName,
+		},
+	})
+}
+
+// APIKeyDeleted logs an API key deletion event.
+func (l *Logger) APIKeyDeleted(ctx context.Context, userID, keyID, keyName, ipAddress, userAgent string) {
+	l.LogEvent(ctx, &Entry{
+		UserID:       userID,
+		Action:       ActionAPIKeyDeleted,
 		ResourceType: "api_key",
 		ResourceID:   keyID,
 		IPAddress:    ipAddress,

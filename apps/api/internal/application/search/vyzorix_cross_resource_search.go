@@ -65,26 +65,52 @@ func (s *Service) searchNow(ctx context.Context, query, orgID, resourceType stri
 		limit = 20
 	}
 	pattern := "%" + query + "%"
-	var results []Result
 
+	var devices, members, commands, events, updates []Result
 	if resourceType == "" || resourceType == "all" || resourceType == "device" {
-		results = append(results, s.searchDevices(ctx, orgID, pattern, tagFilter, limit)...)
+		devices = s.searchDevices(ctx, orgID, pattern, tagFilter, limit)
+	}
+	if resourceType == "" || resourceType == "all" || resourceType == "member" {
+		members = s.searchMembers(ctx, orgID, pattern, limit)
 	}
 	if resourceType == "" || resourceType == "all" || resourceType == "command" {
-		results = append(results, s.searchCommands(ctx, pattern, limit)...)
+		commands = s.searchCommands(ctx, orgID, pattern, limit)
 	}
 	if resourceType == "" || resourceType == "all" || resourceType == "event" {
-		results = append(results, s.searchEvents(ctx, pattern, limit)...)
+		events = s.searchEvents(ctx, orgID, pattern, limit)
 	}
 	if resourceType == "" || resourceType == "all" || resourceType == "update" {
-		results = append(results, s.searchUpdates(ctx, pattern, limit)...)
+		updates = s.searchUpdates(ctx, pattern, limit)
 	}
 
+	// Interleave rather than concatenate: with a per-source limit and a shared
+	// budget, appending would let devices fill the page and hide every other type.
+	results := interleave(devices, members, commands, events, updates)
 	if sortBy != "" {
 		sortResults(results, sortBy)
 	}
+	if len(results) > limit {
+		results = results[:limit]
+	}
 
 	return results, nil
+}
+
+// interleave takes one result from each group in turn, dropping the empty ones.
+func interleave(groups ...[]Result) []Result {
+	out := make([]Result, 0, 32)
+	for i := 0; ; i++ {
+		added := false
+		for _, group := range groups {
+			if i < len(group) {
+				out = append(out, group[i])
+				added = true
+			}
+		}
+		if !added {
+			return out
+		}
+	}
 }
 
 func (s *Service) searchDevices(ctx context.Context, orgID, pattern, tagFilter string, limit int) []Result {
@@ -129,10 +155,58 @@ func (s *Service) searchDevices(ctx context.Context, orgID, pattern, tagFilter s
 	return results
 }
 
-func (s *Service) searchCommands(ctx context.Context, pattern string, limit int) []Result {
+// searchMembers matches a member of the calling organisation by name or email.
+// organization_members carries the org, so this needs no join through devices.
+func (s *Service) searchMembers(ctx context.Context, orgID, pattern string, limit int) []Result {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, device_id, command, status FROM commands WHERE id LIKE ? OR command LIKE ? OR device_id LIKE ? LIMIT ?`,
-		pattern, pattern, pattern, limit)
+		`SELECT u.id, u.name, u.email, om.role, om.status
+		 FROM organization_members om
+		 JOIN users u ON u.id = om.user_id
+		 WHERE om.organization_id = ?
+		   AND (u.name LIKE ? OR u.email LIKE ? OR om.role LIKE ?)
+		 LIMIT ?`,
+		orgID, pattern, pattern, pattern, limit)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = rows.Close() }()
+
+	var results []Result
+	for rows.Next() {
+		var r Result
+		var name, email, role, status sql.NullString
+		if err := rows.Scan(&r.ID, &name, &email, &role, &status); err != nil {
+			continue
+		}
+		r.Type = "member"
+		r.OrgID = orgID
+		r.Title = name.String
+		if r.Title == "" {
+			r.Title = email.String
+		}
+		r.Snippet = email.String
+		r.Status = status.String
+		if role.String != "" {
+			r.Tags = []string{role.String}
+		}
+		results = append(results, r)
+	}
+	_ = rows.Err()
+	return results
+}
+
+// searchCommands joins devices because commands carry no organisation of their
+// own: without the join a member of one organisation could read another's
+// command history by searching for a device id.
+func (s *Service) searchCommands(ctx context.Context, orgID, pattern string, limit int) []Result {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT c.id, c.device_id, c.command, c.status
+		 FROM commands c
+		 JOIN devices d ON d.id = c.device_id
+		 WHERE d.organization_id = ?
+		   AND (c.id LIKE ? OR c.command LIKE ? OR c.device_id LIKE ?)
+		 LIMIT ?`,
+		orgID, pattern, pattern, pattern, limit)
 	if err != nil {
 		return nil
 	}
@@ -146,6 +220,7 @@ func (s *Service) searchCommands(ctx context.Context, pattern string, limit int)
 			continue
 		}
 		r.Type = "command"
+		r.OrgID = orgID
 		r.Title = cmd.String
 		r.Snippet = "device: " + deviceID.String
 		r.Status = status.String
@@ -155,10 +230,16 @@ func (s *Service) searchCommands(ctx context.Context, pattern string, limit int)
 	return results
 }
 
-func (s *Service) searchEvents(ctx context.Context, pattern string, limit int) []Result {
+// searchEvents joins devices for the same reason as searchCommands.
+func (s *Service) searchEvents(ctx context.Context, orgID, pattern string, limit int) []Result {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, device_id, event_type FROM device_events WHERE device_id LIKE ? OR event_type LIKE ? LIMIT ?`,
-		pattern, pattern, limit)
+		`SELECT e.id, e.device_id, e.event_type, e.severity
+		 FROM device_events e
+		 JOIN devices d ON d.id = e.device_id
+		 WHERE d.organization_id = ?
+		   AND (e.device_id LIKE ? OR e.event_type LIKE ?)
+		 LIMIT ?`,
+		orgID, pattern, pattern, limit)
 	if err != nil {
 		return nil
 	}
@@ -167,19 +248,24 @@ func (s *Service) searchEvents(ctx context.Context, pattern string, limit int) [
 	var results []Result
 	for rows.Next() {
 		var r Result
-		var deviceID, eventType sql.NullString
-		if err := rows.Scan(&r.ID, &deviceID, &eventType); err != nil {
+		var deviceID, eventType, severity sql.NullString
+		if err := rows.Scan(&r.ID, &deviceID, &eventType, &severity); err != nil {
 			continue
 		}
 		r.Type = "event"
+		r.OrgID = orgID
 		r.Title = eventType.String
 		r.Snippet = "device: " + deviceID.String
+		r.Status = severity.String
 		results = append(results, r)
 	}
 	_ = rows.Err()
 	return results
 }
 
+// searchUpdates searches the release catalogue. It is deliberately not
+// org-scoped: update_versions has no organisation column because a release is
+// an instance-wide artefact, the same APK for every tenant.
 func (s *Service) searchUpdates(ctx context.Context, pattern string, limit int) []Result {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT version, apk_filename, release_type FROM update_versions WHERE version LIKE ? OR apk_filename LIKE ? LIMIT ?`,

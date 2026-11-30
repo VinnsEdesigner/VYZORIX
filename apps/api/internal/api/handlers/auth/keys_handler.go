@@ -103,6 +103,7 @@ func (h *Handler) RegisterRoutes(r *gin.RouterGroup) {
 		keys.GET("/:keyId", h.GetKey)
 		keys.PATCH("/:keyId", h.UpdateKey)
 		keys.DELETE("/:keyId", h.RevokeKey)
+		keys.DELETE("/:keyId/permanent", h.DeleteKey)
 		keys.POST("/:keyId/rotate", h.RotateKey)
 	}
 }
@@ -382,6 +383,65 @@ func (h *Handler) RevokeKey(c *gin.Context) {
 
 	// Audit log successful key revocation.
 	h.auditLogger.APIKeyRevoked(
+		c.Request.Context(),
+		userID,
+		keyID,
+		key.Name,
+		c.ClientIP(),
+		c.GetHeader("User-Agent"),
+	)
+
+	c.Status(http.StatusNoContent)
+}
+
+// DeleteKey permanently removes an API key.
+// @Summary      Delete API key
+// @Description  Permanently removes an API key record. The audit log keeps the deletion event.
+// @Tags         api-keys
+// @Accept       json
+// @Produce      json
+// @Param        keyId  path  string  true  "API key ID"
+// @Success      204  "no content"
+// @Failure      401  {object}  openapi.ErrorResponse  "authentication required"
+// @Failure      404  {object}  openapi.ErrorResponse  "not found"
+// @Failure      500  {object}  openapi.ErrorResponse  "internal error"
+// @Router       /auth/api-keys/{keyId}/permanent [delete]
+func (h *Handler) DeleteKey(c *gin.Context) {
+	userIDVal, exists := c.Get("user_id")
+	if !exists {
+		_ = c.Error(apperrors.NewServerError(apperrors.CodeAuthTokenInvalid, "operator not found"))
+
+		return
+	}
+	userID, ok := userIDVal.(string)
+	if !ok {
+		_ = c.Error(apperrors.NewServerError(apperrors.CodeAuthTokenInvalid, "invalid operator id"))
+
+		return
+	}
+
+	keyID := c.Param("keyId")
+
+	key, err := h.service.GetKey(c.Request.Context(), userID, keyID)
+	if err != nil {
+		status := apikeydomain.HTTPStatusCode(err)
+		c.JSON(status, openapi.ErrorResponse{
+			Error:   apikeydomain.ErrorCode(err),
+			Message: err.Error(),
+		})
+		return
+	}
+
+	if err := h.service.DeleteKey(c.Request.Context(), userID, keyID); err != nil {
+		status := apikeydomain.HTTPStatusCode(err)
+		c.JSON(status, openapi.ErrorResponse{
+			Error:   apikeydomain.ErrorCode(err),
+			Message: err.Error(),
+		})
+		return
+	}
+
+	h.auditLogger.APIKeyDeleted(
 		c.Request.Context(),
 		userID,
 		keyID,

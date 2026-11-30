@@ -18,6 +18,7 @@ package vyzorix
         user_email?: string
         avatar_url?: string
         last_seen?: int64
+        mfa_enabled: bool
 }
 
 // OrganizationMemberListResult.

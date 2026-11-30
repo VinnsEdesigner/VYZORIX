@@ -1,6 +1,7 @@
 package organization
 
 import (
+	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/audit"
 	"context"
 	"errors"
 	"fmt"
@@ -92,6 +93,7 @@ type InvitationService struct {
 	policy         InvitationPolicySource
 	baseURL        string
 	emailWg        sync.WaitGroup
+	auditLogger *audit.Logger
 }
 
 // SetPolicySource wires the organisation policy reader. Optional: when unset the
@@ -412,8 +414,27 @@ func (s *InvitationService) AcceptInvitation(ctx context.Context, token, userID,
 
 		// Check if user is already a member of this org.
 		existingMember, err := s.memberRepo.FindByUserAndOrg(txCtx, userID, inv.OrganizationID)
-		if err == nil && existingMember != nil && existingMember.IsActive() {
-			return ErrAlreadyOrgMember
+		if err == nil && existingMember != nil {
+			switch {
+			case existingMember.IsActive(), existingMember.IsSuspended():
+				return ErrAlreadyOrgMember
+			case existingMember.IsRemoved():
+				// They left (or were removed) earlier and the row was archived. Accepting
+				// the invitation reactivates that same membership, so their history and
+				// anything keyed to it survive; inserting a second row would collide on
+				// UNIQUE(organization_id, user_id) anyway.
+				if rejoinErr := existingMember.Rejoin(); rejoinErr != nil {
+					return rejoinErr
+				}
+				existingMember.UpdateRole(inv.Role)
+				if inv.InvitedBy != "" {
+					existingMember.InvitedBy = &inv.InvitedBy
+				}
+				if updateErr := s.memberRepo.Update(txCtx, existingMember); updateErr != nil {
+					return updateErr
+				}
+				resultMember = existingMember
+			}
 		}
 
 		// Check org capacity.
@@ -425,6 +446,23 @@ func (s *InvitationService) AcceptInvitation(ctx context.Context, token, userID,
 			return ErrOrgAtCapacity
 		}
 
+		// Check the invitee's own membership cap. This is deliberately separate
+		// from the creation cap: a user who has created their two organisations can
+		// still be invited to others, up to MaxActiveMembershipsPerUser in total.
+		memberships, err := s.orgRepo.ListByUser(txCtx, userID)
+		if err != nil {
+			return err
+		}
+		activeMemberships := 0
+		for _, joined := range memberships {
+			if !joined.IsDeleted() {
+				activeMemberships++
+			}
+		}
+		if activeMemberships >= MaxActiveMembershipsPerUser {
+			return ErrMaxActiveMembershipsReached
+		}
+
 		// Use lifecycle Accept() method to properly transition invitation state.
 		if err := inv.Accept(userID, notes); err != nil {
 			return err
@@ -434,22 +472,28 @@ func (s *InvitationService) AcceptInvitation(ctx context.Context, token, userID,
 			return err
 		}
 
-		// Create membership using domain constructor.
-		member := organization.NewMember(
-			uuid.New().String(),
-			inv.OrganizationID,
-			userID,
-			inv.Role, // Role is already OrganizationRole.
-		)
-		if inv.InvitedBy != "" {
-			member.InvitedBy = &inv.InvitedBy
-		}
-
-		if err := s.memberRepo.Create(txCtx, member); err != nil {
-			if isUniqueConstraintError(err) {
-				return ErrAlreadyOrgMember
+		// Create membership using domain constructor, unless the invitation
+		// reactivated an archived one above.
+		if resultMember == nil {
+			member := organization.NewMember(
+				uuid.New().String(),
+				inv.OrganizationID,
+				userID,
+				inv.Role, // Role is already OrganizationRole.
+			)
+			if inv.InvitedBy != "" {
+				member.InvitedBy = &inv.InvitedBy
 			}
-			return err
+
+			if err := s.memberRepo.Create(txCtx, member); err != nil {
+				if isUniqueConstraintError(err) {
+					return ErrAlreadyOrgMember
+				}
+				return err
+			}
+
+			// Store member reference for return value.
+			resultMember = member
 		}
 
 		// Accepting an invite activates the org on all of the user's sessions.
@@ -466,7 +510,7 @@ func (s *InvitationService) AcceptInvitation(ctx context.Context, token, userID,
 		)
 
 		// Store member reference for return value.
-		resultMember = member
+		_ = resultMember
 
 		s.sendAcceptedNotification(inv, userEmail, notes)
 		_ = inv
@@ -740,3 +784,6 @@ func (s *InvitationService) ExpireStaleInvitations(ctx context.Context) (int64, 
 	}
 	return expired, nil
 }
+
+// SetAuditLogger wires the access-audit logger (optional).
+func (s *InvitationService) SetAuditLogger(a *audit.Logger) { s.auditLogger = a }

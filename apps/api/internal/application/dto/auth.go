@@ -25,7 +25,10 @@ type LoginResponse struct {
 	SigningKey           string             `json:"signing_key"`
 	MFAPolicyBlockedOrg  string             `json:"mfa_policy_blocked_org,omitempty"`
 	Organizations        []OrganizationInfo `json:"organizations,omitempty"`
-	MFAEnabled           bool               `json:"mfa_enabled"`
+	MFAChallengeToken     string             `json:"mfa_challenge_token,omitempty"`
+	MFAEnabled            bool               `json:"mfa_enabled"`
+	MFAChallengeExpiresAt int64              `json:"mfa_challenge_expires_at,omitempty"`
+	MFAEnrollmentRequired bool               `json:"mfa_enrollment_required,omitempty"`
 	NeedsOrganization    bool               `json:"needs_organization"`
 }
 
@@ -43,7 +46,10 @@ type LoginWithTokensResponse struct {
 	MFAPolicyBlockedOrg  string             `json:"mfa_policy_blocked_org,omitempty"`
 	Organizations        []OrganizationInfo `json:"organizations,omitempty"`
 	ExpiresAt            int64              `json:"expires_at"`
-	MFAEnabled           bool               `json:"mfa_enabled"`
+	MFAChallengeToken     string             `json:"mfa_challenge_token,omitempty"`
+	MFAEnabled            bool               `json:"mfa_enabled"`
+	MFAChallengeExpiresAt int64              `json:"mfa_challenge_expires_at,omitempty"`
+	MFAEnrollmentRequired bool               `json:"mfa_enrollment_required,omitempty"`
 	NeedsOrganization    bool               `json:"needs_organization"`
 }
 

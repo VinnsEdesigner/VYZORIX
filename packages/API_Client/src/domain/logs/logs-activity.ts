@@ -1,11 +1,11 @@
 import type { EntryJSON, FacetJSON, FacetsJSON, ListJSON, VolumeJSON } from '../../generated/vyzorixUpdateServerAPI.schemas';
 
 /** Which slice of the activity log a read covers. Mirrors the server's scope values. */
-export const LOG_SCOPES = ['personal', 'organization'] as const;
+export const LOG_SCOPES = ['personal', 'organization', 'instance'] as const;
 export type LogScope = (typeof LOG_SCOPES)[number];
 
 export function isLogScope(value: string | undefined): value is LogScope {
-  return value === 'personal' || value === 'organization';
+  return value === 'personal' || value === 'organization' || value === 'instance';
 }
 
 export interface ActivityEntry {

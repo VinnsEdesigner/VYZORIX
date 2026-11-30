@@ -17,6 +17,9 @@ export function useLogin() {
           email: result.email ?? '',
           name: result.name ?? '',
           mfaEnabled: result.mfa_enabled ?? false,
+          token: (result as LoginResult & { mfa_challenge_token?: string }).mfa_challenge_token ?? '',
+          expiresAt:
+            (result as LoginResult & { mfa_challenge_expires_at?: number }).mfa_challenge_expires_at ?? 0,
         };
         setMfaChallenge(challenge);
         return result;

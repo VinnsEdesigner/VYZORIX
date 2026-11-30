@@ -27,6 +27,12 @@ type ResourcePermission struct {
 	IsInherited bool
 	CreatedAt   int64
 	UpdatedAt   int64
+	// ExpiresAt is when a time-boxed elevation lapses (epoch-millis). Zero means the
+	// grant is durable. It is set only for elevations folded into the effective set.
+	ExpiresAt int64
+	// Delegable marks a live elevation the holder may pass on to another lower-role
+	// member. Managed grants are never delegable.
+	Delegable bool
 }
 
 // Grant is a compatibility alias for ResourcePermission restricted to a single

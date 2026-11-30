@@ -23,7 +23,7 @@ func TestEveryActionHasAMessage(t *testing.T) {
 		ActionSettingsChanged, ActionWebhookTest, ActionWebhookSecretRotated,
 		ActionMFAVerifyAttempt, ActionMFAVerifySuccess, ActionMFAVerifyFailed,
 		ActionServiceAccountCreated, ActionServiceAccountUpdated, ActionServiceAccountDeleted,
-		ActionAPIKeyCreated, ActionAPIKeyUpdated, ActionAPIKeyRevoked, ActionAPIKeyRotated, ActionAPIKeyFailed,
+		ActionAPIKeyCreated, ActionAPIKeyUpdated, ActionAPIKeyRevoked, ActionAPIKeyDeleted, ActionAPIKeyRotated, ActionAPIKeyFailed,
 		ActionCommandExecuted, ActionPTYSessionOpened, ActionPTYSessionClosed,
 		ActionDeploySucceeded, ActionDeployFailed, ActionDeployRolledBack, ActionDeployApplied,
 		ActionDeployCredentialNew, ActionDeployCredentialOff, ActionDeploySecretSet, ActionDeploySecretUnset,

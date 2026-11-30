@@ -32,7 +32,8 @@ func (s *AuthService) buildLoginResponse(user *userdomain.User, blockedOrg strin
 			UserID:               user.ID,
 			Email:                user.Email,
 			Name:                 user.Name,
-			MFAEnabled:           user.MFAEnabled,
+			MFAEnabled:            user.MFAEnabled,
+			MFAEnrollmentRequired: NeedsMFAEnrollment(user),
 			NeedsOrganization:    true,
 			Organizations:        nil,
 			LastOrganizationID:   user.LastOrganizationID,
@@ -80,13 +81,34 @@ func (s *AuthService) buildLoginResponse(user *userdomain.User, blockedOrg strin
 		UserID:               user.ID,
 		Email:                user.Email,
 		Name:                 user.Name,
-		MFAEnabled:           user.MFAEnabled,
+		MFAEnabled:            user.MFAEnabled,
+			MFAEnrollmentRequired: NeedsMFAEnrollment(user),
 		NeedsOrganization:    needsOrg,
 		Organizations:        dtoOrgs,
 		LastOrganizationID:   user.LastOrganizationID,
 		SelectedOrganization: selectedOrg,
 		MFAPolicyBlockedOrg:  blockedOrg,
 	}
+}
+
+func (s *AuthService) attachMFAChallenge(ctx context.Context, userID string, resp *dto.LoginResponse) error {
+	token, expiresAt, err := s.issueMFAChallenge(ctx, userID)
+	if err != nil {
+		return err
+	}
+	resp.MFAChallengeToken = token
+	resp.MFAChallengeExpiresAt = expiresAt.UnixMilli()
+	return nil
+}
+
+func (s *AuthService) attachMFAChallengeTokens(ctx context.Context, userID string, resp *dto.LoginWithTokensResponse) error {
+	token, expiresAt, err := s.issueMFAChallenge(ctx, userID)
+	if err != nil {
+		return err
+	}
+	resp.MFAChallengeToken = token
+	resp.MFAChallengeExpiresAt = expiresAt.UnixMilli()
+	return nil
 }
 
 // Login authenticates a user and creates a session.
@@ -136,6 +158,9 @@ func (s *AuthService) Login(ctx context.Context, req *dto.LoginRequest, meta Ses
 	if user.MFARequired || user.HasMFA() {
 		resp := s.buildLoginResponse(user, "")
 		resp.MFAEnabled = true
+		if err := s.attachMFAChallenge(ctx, user.ID, resp); err != nil {
+			return nil, nil, err
+		}
 		return resp, nil, application.ErrMFARequired
 	}
 
@@ -228,6 +253,9 @@ func (s *AuthService) LoginWithTokens(ctx context.Context, req *dto.LoginRequest
 	if user.MFARequired || user.HasMFA() {
 		resp := s.buildLoginWithTokensResponse(user)
 		resp.MFAEnabled = true
+		if err := s.attachMFAChallengeTokens(ctx, user.ID, resp); err != nil {
+			return nil, err
+		}
 		return resp, application.ErrMFARequired
 	}
 
@@ -281,7 +309,8 @@ func (s *AuthService) buildLoginWithTokensResponse(user *userdomain.User) *dto.L
 			UserID:               user.ID,
 			Email:                user.Email,
 			Name:                 user.Name,
-			MFAEnabled:           user.MFAEnabled,
+			MFAEnabled:            user.MFAEnabled,
+			MFAEnrollmentRequired: NeedsMFAEnrollment(user),
 			NeedsOrganization:    true,
 			Organizations:        nil,
 			LastOrganizationID:   user.LastOrganizationID,
@@ -323,7 +352,8 @@ func (s *AuthService) buildLoginWithTokensResponse(user *userdomain.User) *dto.L
 		UserID:               user.ID,
 		Email:                user.Email,
 		Name:                 user.Name,
-		MFAEnabled:           user.MFAEnabled,
+		MFAEnabled:            user.MFAEnabled,
+			MFAEnrollmentRequired: NeedsMFAEnrollment(user),
 		NeedsOrganization:    needsOrg,
 		Organizations:        dtoOrgs,
 		LastOrganizationID:   user.LastOrganizationID,

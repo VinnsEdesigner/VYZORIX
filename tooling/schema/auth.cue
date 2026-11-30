@@ -22,6 +22,9 @@ package vyzorix
         mfa_enabled: bool
         needs_organization: bool
         requires_mfa?: bool
+        mfa_challenge_token?: string
+        mfa_challenge_expires_at?: int64
+        mfa_enrollment_required?: bool
         error?: string
         message?: string
         retry_after?: int64
@@ -45,6 +48,9 @@ package vyzorix
         expires_at: int64
         needs_organization: bool
         requires_mfa?: bool
+        mfa_challenge_token?: string
+        mfa_challenge_expires_at?: int64
+        mfa_enrollment_required?: bool
         mfa_enabled: bool
         error?: string
         message?: string

@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/responses"
+	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/audit"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/organization"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/session"
 	"github.com/gin-gonic/gin"
@@ -27,17 +28,15 @@ func NewOrganizationContext(skipIfMissing *bool) *OrganizationContext {
 
 // Middleware returns the gin middleware handler.
 //
-// The organization is resolved from server-side credential state, never blindly
-// trusted from the client:
-//   - API-key auth: the org bound to the key at creation (set by the tenant API
-//     key middleware as ContextKeyOrganizationID with org_source=api_key).
+// The organization is resolved from server-side credential state where the
+// credential carries one:
 //   - Session auth: the session's SelectedOrganizationID.
+//   - Service-account auth: the account's organization.
 //
-// A client may still send ?organization_id= or X-Organization-ID. If it
-// disagrees with the server-resolved org, the request is rejected (400) rather
-// than silently honored — this is how the server, not the client, owns org
-// state: the server forces a validated org switch instead of trusting a
-// per-request header).
+// A personal API key carries no organization. It names the organization per
+// request with ?organization_id= or X-Organization-ID, and the membership
+// middleware then proves the owner belongs to it. A client-supplied org that
+// disagrees with a server-resolved org is rejected (400).
 func (c *OrganizationContext) Middleware() gin.HandlerFunc {
 	return func(ctx *gin.Context) {
 		clientOrg := ctx.Query("organization_id")
@@ -80,6 +79,12 @@ func (c *OrganizationContext) Middleware() gin.HandlerFunc {
 		}
 
 		ctx.Set(ContextKeyOrganizationID, orgID)
+
+		// Carry the resolved org into the request context so a service that audits
+		// below the handler layer writes the entry against this organisation. Without
+		// it the row lands unattributed and an org-scoped log never shows it.
+		ctx.Request = ctx.Request.WithContext(audit.WithOrg(ctx.Request.Context(), orgID))
+
 		ctx.Next()
 	}
 }

@@ -30,6 +30,7 @@ package vyzorix
         last_organization_id?: string
         organizations: [...#OrganizationInfo]
         mfa_enabled: bool
+        mfa_enrollment_required: bool
         email_verified: bool
         needs_organization: bool
         // When the account was created (Unix millis) — the profile's "joined".

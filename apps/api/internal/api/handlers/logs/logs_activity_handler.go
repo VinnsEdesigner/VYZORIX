@@ -120,28 +120,30 @@ func toEntryJSON(e audit.Entry) entryJSON {
 
 // scopeFor resolves the requested scope.
 //
-// Authorisation already happened at the route: only an instance admin reaches this handler.
-// What is left is a data question — which slice to read. Personal filters by the caller,
-// organization by the org context; an org scope with no org is a bad request, not a
-// permission problem, because an instance admin with no organisation selected simply has no
-// org to scope to.
+// Authorisation already happened at the route, per scope: personal needs any member,
+// organization needs audit.read in the org, instance needs audit.read.instance. What is left
+// is a data question — which slice to read. Personal filters by the caller, organization by
+// the org context, instance to deployment-level admin actions. An org scope with no org is a
+// bad request, not a permission problem, because the caller simply has no org to scope to.
 func (h *Handler) scopeFor(c *gin.Context) (activitylogs.Scope, bool) {
-	requested := strings.TrimSpace(c.Query("scope"))
-	if requested == "" || requested == string(activitylogs.ScopePersonal) {
+	switch strings.TrimSpace(c.Query("scope")) {
+	case "", string(activitylogs.ScopePersonal):
 		return activitylogs.ScopePersonal, true
-	}
-	if requested != string(activitylogs.ScopeOrganization) {
-		h.presenter.BadRequest(c, "scope must be personal or organization")
+	case string(activitylogs.ScopeInstance):
+		return activitylogs.ScopeInstance, true
+	case string(activitylogs.ScopeOrganization):
+		if middleware.GetOrganizationID(c) == "" {
+			h.presenter.BadRequest(c, "organization scope needs an organization context")
+
+			return "", false
+		}
+
+		return activitylogs.ScopeOrganization, true
+	default:
+		h.presenter.BadRequest(c, "scope must be personal, organization or instance")
 
 		return "", false
 	}
-	if middleware.GetOrganizationID(c) == "" {
-		h.presenter.BadRequest(c, "organization scope needs an organization context")
-
-		return "", false
-	}
-
-	return activitylogs.ScopeOrganization, true
 }
 
 // request builds the service request from the query string and the caller.

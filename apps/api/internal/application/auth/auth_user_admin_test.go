@@ -200,6 +200,10 @@ func (r *memberRepoFor) FindByOrganization(_ context.Context, orgID string) ([]*
 	return r.byOrg[orgID], nil
 }
 
+func (r *memberRepoFor) FindAllByOrganization(_ context.Context, orgID string) ([]*organization.OrganizationMember, error) {
+	return r.byOrg[orgID], nil
+}
+
 func (r *memberRepoFor) FindByUserAndOrg(_ context.Context, userID, orgID string) (*organization.OrganizationMember, error) {
 	for _, m := range r.byOrg[orgID] {
 		if m.UserID == userID {

@@ -61,6 +61,7 @@ const (
 	ActionAPIKeyCreated Action = "api_key_created"
 	ActionAPIKeyUpdated Action = "api_key_updated"
 	ActionAPIKeyRevoked Action = "api_key_revoked"
+	ActionAPIKeyDeleted Action = "api_key_deleted"
 	ActionAPIKeyRotated Action = "api_key_rotated" //nolint:gosec // G101 false positive: audit action identifier, not a secret
 	ActionAPIKeyFailed  Action = "api_key_failed"
 	// Command execution audit actions (Phase 2 risk/audit).
@@ -84,6 +85,32 @@ const (
 	ActionDeployCredentialOff Action = "deploy_credential_revoked"
 	ActionDeploySecretSet     Action = "deploy_secret_set"
 	ActionDeploySecretUnset   Action = "deploy_secret_unset"
+
+	// Alerting, annotations, contact points and configuration history. These are the
+	// administrative surfaces that previously wrote nothing at all, so a change to who
+	// gets paged, or a restore of an older config, left no trace.
+	ActionAlertRuleCreated      Action = "alert_rule_created"
+	ActionAlertRuleUpdated      Action = "alert_rule_updated"
+	ActionAlertRuleDeleted      Action = "alert_rule_deleted"
+	ActionAnnotationCreated     Action = "annotation_created"
+	ActionAnnotationUpdated     Action = "annotation_updated"
+	ActionAnnotationDeleted     Action = "annotation_deleted"
+	ActionContactPointCreated   Action = "contact_point_created"
+	ActionContactPointUpdated   Action = "contact_point_updated"
+	ActionContactPointDeleted   Action = "contact_point_deleted"
+	ActionContactPointTested    Action = "contact_point_tested"
+	ActionConfigVersionRestored Action = "config_version_restored"
+
+	// GitOps provisioning. A connection holds git credentials and a repository decides
+	// what a device runs, so creating, editing or deleting either is auditable.
+	ActionProvisioningConnectionCreated  Action = "provisioning_connection_created"
+	ActionProvisioningConnectionUpdated  Action = "provisioning_connection_updated"
+	ActionProvisioningConnectionDeleted  Action = "provisioning_connection_deleted"
+	ActionProvisioningRepositoryCreated  Action = "provisioning_repository_created"
+	ActionProvisioningRepositoryUpdated  Action = "provisioning_repository_updated"
+	ActionProvisioningRepositoryDeleted  Action = "provisioning_repository_deleted"
+	ActionProvisioningSyncStarted        Action = "provisioning_sync_started"
+	ActionProvisioningEventsDismissed    Action = "provisioning_events_dismissed"
 )
 
 // Result represents the outcome of an action.
@@ -204,7 +231,12 @@ type Query struct {
 	UserID    string
 	// OrgID scopes a read to one organisation. An empty OrgID does not mean "all orgs":
 	// callers set exactly one of UserID or OrgID, and neither would leak every tenant.
-	OrgID        string
+	OrgID string
+	// InstanceOnly narrows a read to deployment-level admin actions: rows with no
+	// organisation whose action is the generic admin bucket. It is what keeps the
+	// instance scope from ever returning a tenant's entry, and it cannot be widened by
+	// the other filters.
+	InstanceOnly bool
 	Action       Action
 	ResourceType string
 	ResourceID   string

@@ -20,33 +20,6 @@ func NewDeviceSettingsRepository(db *sql.DB) *DeviceSettingsRepository {
 	return &DeviceSettingsRepository{db: db}
 }
 
-// migrateDeviceSettings creates the device_settings table.
-func migrateDeviceSettings(tx *sql.Tx) error {
-	_, err := tx.ExecContext(context.Background(), `
-		CREATE TABLE IF NOT EXISTS device_settings (
-			id TEXT PRIMARY KEY,
-			device_imei TEXT NOT NULL UNIQUE,
-			custom_name TEXT,
-			location TEXT,
-			metadata JSONB,
-			thresholds JSONB,
-			created_at INTEGER NOT NULL,
-			updated_at INTEGER NOT NULL,
-			FOREIGN KEY (device_imei) REFERENCES devices(imei) ON DELETE CASCADE
-		)
-	`)
-	if err != nil {
-		return err
-	}
-
-	// Create index for efficient lookups.
-	_, err = tx.ExecContext(context.Background(), `
-		CREATE INDEX IF NOT EXISTS idx_device_settings_imei ON device_settings(device_imei)
-	`)
-
-	return err
-}
-
 // Create creates new device settings.
 func (r *DeviceSettingsRepository) Create(ctx context.Context, settings *device.DeviceSettings) error {
 	var metadataJSON, thresholdsJSON []byte

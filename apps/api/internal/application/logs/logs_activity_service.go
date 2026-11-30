@@ -1,5 +1,6 @@
-// Package logs serves the global activity log, read from the audit trail. Access is gated
-// on instance authority at the route; this package only decides which slice to read.
+// Package logs serves the global activity log, read from the audit trail. Authorisation
+// happens per scope at the route (personal: any member, organization: audit.read, instance:
+// audit.read.instance); this package only decides which slice to read.
 package logs
 
 import (
@@ -19,6 +20,9 @@ const (
 	ScopePersonal Scope = "personal"
 	// ScopeOrganization is the caller's current organisation. It needs an org context.
 	ScopeOrganization Scope = "organization"
+	// ScopeInstance is deployment-level admin activity: rows with no organisation. It
+	// needs instance authority and no org context.
+	ScopeInstance Scope = "instance"
 )
 
 // ErrScopeRequiresOrg is returned when organization scope is asked for with no org context.
@@ -67,8 +71,8 @@ const (
 )
 
 // query builds the repository filter for a scope. The scope is what makes the read safe:
-// personal filters by actor, organization by org, and never both, so one scope can never
-// widen into another.
+// personal filters by actor, organization by org, and instance to deployment-level admin
+// actions, and they never combine, so one scope can never widen into another.
 func (s *ActivityService) query(scope Scope, req ListRequest) (audit.Query, error) {
 	q := audit.Query{
 		Action: audit.Action(strings.TrimSpace(req.Action)),
@@ -89,6 +93,8 @@ func (s *ActivityService) query(scope Scope, req ListRequest) (audit.Query, erro
 			return audit.Query{}, ErrScopeRequiresOrg
 		}
 		q.OrgID = req.OrgID
+	case ScopeInstance:
+		q.InstanceOnly = true
 	default:
 		return audit.Query{}, errors.New("unknown scope")
 	}

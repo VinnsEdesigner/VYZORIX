@@ -211,6 +211,8 @@ type OrganizationMember struct {
 	UserEmail string
 	AvatarURL string
 	ID        string
+	// MFAEnabled is the user's account-level MFA state.
+	MFAEnabled bool
 }
 
 // NewMember creates a new OrganizationMember as an active member.
@@ -251,6 +253,19 @@ func (m *OrganizationMember) Suspend() error {
 // Reinstate transitions from suspended back to active.
 func (m *OrganizationMember) Reinstate() error {
 	return m.Lifecycle.TransitionTo(MemberLifecycleActive)
+}
+
+// Rejoin reactivates a removed membership in place, keeping its id and original
+// join date so everything keyed to it survives. A re-invitation uses this rather
+// than inserting a second row (UNIQUE(organization_id, user_id)).
+func (m *OrganizationMember) Rejoin() error {
+if !m.IsRemoved() {
+return ErrMemberExists
+}
+m.Lifecycle = MemberLifecycleActive
+m.RemovedAt = nil
+m.SuspendedAt = nil
+return nil
 }
 
 // Remove transitions to removed state (soft delete).

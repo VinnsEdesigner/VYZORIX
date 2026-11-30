@@ -114,7 +114,9 @@ function RootComponent() {
     <QueryProvider>
       <BrandingProvider settings={brandingSettings}>
         <ThemeProvider>
-          <OverlayProvider mode="sheet">
+          {/* auto: a real popover on desktop, a sheet on narrow screens. Pinned to
+              "sheet" before, which made every dropdown a modal overlay. */}
+          <OverlayProvider mode="auto">
             <VyzorI18nProvider>
               <VyzorAnalyticsProvider>
                 <ToastProvider>

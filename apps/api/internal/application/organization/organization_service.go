@@ -24,14 +24,35 @@ const (
 
 // Organization limits.
 const (
-	// MaxActiveOrgsPerUser is the maximum number of active organizations a user can have.
-	MaxActiveOrgsPerUser = 2
+	// MaxCreatedOrgsPerUser caps how many organisations one user may create.
+	// Ownership is the `created_by` column, so this counts organisations the user
+	// created and is still an active member of.
+	MaxCreatedOrgsPerUser = 2
+
+	// MaxActiveMembershipsPerUser caps how many organisations a user may be an
+	// active member of, however they got there — created or invited. Creating an
+	// organisation also consumes one of these slots.
+	MaxActiveMembershipsPerUser = 5
+
 	// DefaultOrgMaxMembers is the default maximum members per organization.
 	DefaultOrgMaxMembers = 100
 )
 
 var (
-	ErrMaxOrgsReached = errors.New("maximum 2 active organizations allowed")
+	// ErrMaxCreatedOrgsReached is returned when a user tries to create a third
+	// organisation.
+	ErrMaxCreatedOrgsReached = errors.New("maximum 2 organisations can be created")
+
+	// ErrMaxActiveMembershipsReached is returned when joining would put a user
+	// past the active-membership cap, whether by creating or by accepting an
+	// invitation.
+	ErrMaxActiveMembershipsReached = errors.New("maximum 5 active organisation memberships allowed")
+
+	// ErrMaxOrgsReached is kept for callers that predate the split between the
+	// creation cap and the membership cap.
+	//
+	// Deprecated: use ErrMaxCreatedOrgsReached or ErrMaxActiveMembershipsReached.
+	ErrMaxOrgsReached = ErrMaxCreatedOrgsReached
 )
 
 // Pagination represents pagination metadata.
@@ -162,12 +183,17 @@ func (s *OrganizationService) createOrgWithTx(ctx context.Context, userID, name,
 	var createdOrg *organization.Organization
 
 	txErr := s.txManager.WithTx(ctx, func(txCtx context.Context) error {
-		activeCount, countErr := s.countActiveOrgs(txCtx, userID)
+		activeCount, createdCount, countErr := s.countUserOrgs(txCtx, userID)
 		if countErr != nil {
 			return countErr
 		}
-		if activeCount >= MaxActiveOrgsPerUser {
-			return ErrMaxOrgsReached
+		if createdCount >= MaxCreatedOrgsPerUser {
+			return ErrMaxCreatedOrgsReached
+		}
+		// Creating also adds a membership, so the membership cap applies too: a
+		// user invited into five organisations cannot create a sixth.
+		if activeCount >= MaxActiveMembershipsPerUser {
+			return ErrMaxActiveMembershipsReached
 		}
 
 		if err := s.checkOrgNameUnique(txCtx, userID, name); err != nil {
@@ -182,20 +208,26 @@ func (s *OrganizationService) createOrgWithTx(ctx context.Context, userID, name,
 	return createdOrg, txErr
 }
 
-// countActiveOrgs counts active organizations for a user.
-func (s *OrganizationService) countActiveOrgs(ctx context.Context, userID string) (int, error) {
+// countUserOrgs returns how many organisations the user is an active member of,
+// and how many of those they created. Deleted organisations are excluded by the
+// repository, which only returns live rows.
+func (s *OrganizationService) countUserOrgs(ctx context.Context, userID string) (active, created int, err error) {
 	orgs, err := s.orgRepo.ListByUser(ctx, userID)
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
 
-	count := 0
 	for _, org := range orgs {
-		if !org.IsDeleted() {
-			count++
+		if org.IsDeleted() {
+			continue
+		}
+		active++
+		if org.CreatedBy == userID {
+			created++
 		}
 	}
-	return count, nil
+
+	return active, created, nil
 }
 
 // checkOrgNameUnique checks if an organization name is unique for the user.

@@ -148,6 +148,11 @@ func GenerateBoundSecret(userID string) (MFASecretBinding, error) {
 	return totp.GenerateBoundSecret(userID)
 }
 
+// HashBackupCodes hashes backup codes before they are persisted.
+func HashBackupCodes(codes []string) []string {
+	return totp.HashBackupCodes(codes)
+}
+
 // ValidateBackupCode validates a backup code.
 func ValidateBackupCode(stored []string, code string) int {
 	return totp.ValidateBackupCode(stored, code)

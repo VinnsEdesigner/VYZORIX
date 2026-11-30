@@ -167,6 +167,19 @@ export function createApiKeysHandlers() {
       return HttpResponse.json(toResponse(key));
     }),
 
+    http.delete(`${API_BASE}/:keyId/permanent`, async ({ params }) => {
+      await delay(20);
+      const index = keys.findIndex((k) => k.id === params.keyId);
+      if (index === -1) {
+        return HttpResponse.json(
+          { error: 'api_key_not_found', message: 'api key not found' },
+          { status: 404 },
+        );
+      }
+      keys.splice(index, 1);
+      return new HttpResponse(null, { status: 204 });
+    }),
+
     http.delete(`${API_BASE}/:keyId`, async ({ params }) => {
       await delay(20);
       const key = keys.find((k) => k.id === params.keyId);

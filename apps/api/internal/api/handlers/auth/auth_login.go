@@ -388,8 +388,11 @@ func (h *LoginHandler) Handle(c *gin.Context) {
 			// Clear lockout on successful credential verification.
 			h.lockout.Clear(req.Email, lockOrg)
 			h.presenter.OK(c, openapi.LoginResult{
-				RequiresMFA: true,
-				UserID:      result.UserID,
+				RequiresMFA:           true,
+				UserID:                result.UserID,
+				MFAChallengeToken:     result.MFAChallengeToken,
+				MFAChallengeExpiresAt: int64Ptr(result.MFAChallengeExpiresAt),
+				MFAEnrollmentRequired: result.MFAEnrollmentRequired,
 			})
 		case errors.Is(err, application.ErrAccountLocked):
 			h.presenter.OK(c, openapi.ErrorResponse{
@@ -512,11 +515,14 @@ func (h *LoginHandler) HandleWithTokens(c *gin.Context) {
 			// MFA is required - return partial response with mfa_required flag.
 			// MFA is about user's own account security, not organization role.
 			h.presenter.OK(c, openapi.LoginWithTokensResult{
-				RequiresMFA: true,
-				UserID:      result.UserID,
-				Email:       result.Email,
-				Name:        result.Name,
-				MFAEnabled:  true,
+				RequiresMFA:           true,
+				UserID:                result.UserID,
+				Email:                 result.Email,
+				Name:                  result.Name,
+				MFAEnabled:            true,
+				MFAChallengeToken:     result.MFAChallengeToken,
+				MFAChallengeExpiresAt: int64Ptr(result.MFAChallengeExpiresAt),
+				MFAEnrollmentRequired: result.MFAEnrollmentRequired,
 			})
 		case errors.Is(err, application.ErrInvalidCredentials):
 			h.lockout.RecordFailed(req.Email, lockOrg, c.ClientIP(), c.GetHeader("User-Agent"), lockThreshold)

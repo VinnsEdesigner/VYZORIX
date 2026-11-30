@@ -13,6 +13,7 @@ import { createConnectivityHandlers } from './vyzor-msw-handlers-connectivity';
 import { createApiKeysHandlers } from './vyzor-msw-handlers-apikeys';
 import { createAdminApiKeysHandlers } from './vyzor-msw-handlers-admin-apikeys';
 import { createProvisioningHandlers } from './vyzor-msw-handlers-provisioning';
+import { createPermissionsHandlers } from './vyzor-msw-handlers-permissions';
 import { createInstanceHandlers } from './vyzor-msw-handlers-instance';
 
 export function createVyzorHandlers(): HttpHandler[] {
@@ -31,6 +32,7 @@ export function createVyzorHandlers(): HttpHandler[] {
     ...createApiKeysHandlers(),
     ...createAdminApiKeysHandlers(),
     ...createProvisioningHandlers(),
+    ...createPermissionsHandlers(),
     ...createInstanceHandlers(),
   ];
 }

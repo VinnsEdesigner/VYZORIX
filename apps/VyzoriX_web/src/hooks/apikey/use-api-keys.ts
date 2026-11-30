@@ -1,4 +1,7 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { restClient } from '@vyzorix/api-client';
 import {
+  getGetAuthApiKeysQueryKey,
   useGetAuthApiKeys,
   usePostAuthApiKeys,
   useGetAuthApiKeysKeyId,
@@ -6,6 +9,8 @@ import {
   useDeleteAuthApiKeysKeyId,
   usePostAuthApiKeysKeyIdRotate,
 } from '@/generated-rq/api-keys/user-api-keys';
+
+export type { APIKey, CreateAPIKeyRequest } from '@vyzorix/api-client';
 
 export interface ApiKeyParams {
   page?: number;
@@ -34,4 +39,13 @@ export function useRevokeApiKey() {
 
 export function useRotateApiKey() {
   return usePostAuthApiKeysKeyIdRotate();
+}
+
+export function useDeleteApiKeyPermanently() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ keyId }: { keyId: string }) =>
+      restClient.delete<void>(`/v1/auth/api-keys/${keyId}/permanent`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetAuthApiKeysQueryKey() }),
+  });
 }

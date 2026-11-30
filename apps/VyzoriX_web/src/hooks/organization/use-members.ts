@@ -3,7 +3,7 @@ import {
   useDeleteOrganizationsIdMembersMemberId,
   usePostOrganizationsIdMembersMemberIdSuspend,
   usePostOrganizationsIdMembersMemberIdReinstate,
-  usePatchOrganizationsIdMembersMemberIdRole,
+  usePatchOrganizationsIdMembersMemberId,
 } from '@/generated-rq/members/organization-members';
 import {
   usePostInvitations,
@@ -30,7 +30,7 @@ export function useRemoveMember() {
 }
 
 export function useUpdateMemberRole() {
-  return usePatchOrganizationsIdMembersMemberIdRole();
+  return usePatchOrganizationsIdMembersMemberId();
 }
 
 export function useInviteMember() {

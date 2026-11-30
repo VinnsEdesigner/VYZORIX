@@ -9,6 +9,7 @@ export { getCommands } from './generated/commands/commands';
 export { getUpdates } from './generated/updates/updates';
 export { getInbox } from './generated/inbox/inbox';
 export { getOrganizations } from './generated/organizations/organizations';
+export { getPermissions } from './generated/permissions/permissions';
 export { getMembers } from './generated/members/members';
 export { getInvitations } from './generated/invitations/invitations';
 export { getSettings } from './generated/settings/settings';
@@ -129,7 +130,10 @@ export type {
   EmailNotifications,
   EmailVerifyRequest,
   EmailVerifyResult,
+  Elevation,
+  ElevationListResult,
   ErrorResponse,
+  GrantElevationRequest,
   ErrorResponseFields,
   ForgotPasswordRequest,
   GetAdminApiKeysUserUserIdParams,

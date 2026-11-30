@@ -6,6 +6,7 @@ export interface NavChild {
   url: string;
 
   requiresInstanceAdmin?: boolean;
+  requires?: string[];
 }
 
 export interface NavItem {
@@ -13,6 +14,7 @@ export interface NavItem {
   text: string;
   url: string;
   icon?: IconName;
+  requires?: string[];
   children?: NavChild[];
 }
 
@@ -25,6 +27,7 @@ export interface NavSection {
 export interface PageTabDef {
   id: string;
   text: string;
+  requires?: string[];
 }
 
 export function stripTrailingSlash(value: string): string {

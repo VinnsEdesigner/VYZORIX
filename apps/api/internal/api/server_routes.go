@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/pprof"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -90,6 +91,7 @@ func (s *Server) deviceIdempotencyMiddleware() gin.HandlerFunc {
 
 func (s *Server) setupGlobalMiddleware() {
 	s.engine.Use(s.mwFactory.Tracing())
+	s.engine.Use(middleware.AuditContext())
 	s.engine.Use(s.mwFactory.Logger())
 	s.engine.Use(s.mwFactory.CORS())
 	s.engine.Use(s.mwFactory.SecurityHeaders())
@@ -267,6 +269,10 @@ func (s *Server) setupAuthenticatedRoutes() {
 	// This provides automatic idempotency for all POST/PUT/PATCH requests.
 	tenantGroup.Use(s.idempotencyMiddleware())
 
+	// Stamp the authenticated actor onto the request context so services that audit
+	// below the handler layer attribute the entry to a person rather than to nobody.
+	tenantGroup.Use(middleware.AuditContext())
+
 	// Verify per-session HMAC request signatures on tenant routes.
 	// This runs after cookie/API-key auth so the session is available.
 	tenantGroup.Use(middleware.SessionSignatureMiddleware(s.sessionSignatureVerifier))
@@ -285,10 +291,15 @@ func (s *Server) setupAuthenticatedRoutes() {
 	s.setupServiceAccountRoutes(tenantGroup)
 	s.setupAnnotationRoutes(tenantGroup)
 	s.setupConfigVersionRoutes(tenantGroup)
-	s.setupChannelRoutes(tenantGroup)
 
 	// Channel subscription routes: live channels (stream/<org>/<scope>).
-	// These routes manage API keys - shouldn't use API key auth.
+	s.setupChannelRoutes(tenantGroup)
+
+	// Account reads and profile/settings writes accept a session or a personal
+	// API key; the key's read/write ceiling is applied by the tenant scope guard.
+	s.setupAccountRoutes(tenantGroup)
+
+	// Key management stays session-only: a leaked key must not mint more keys.
 	s.setupAPIKeysRoutes(tenantGroup)
 
 	// Session management routes: Auth + Org required for org-scoped session management.
@@ -763,8 +774,14 @@ func (s *Server) setupSearchRoutes(r *gin.RouterGroup) {
 			orgID := middleware.GetOrganizationID(c)
 			q := c.Query("q")
 			resultType := c.Query("type")
+			limit := 20
+			if raw := c.Query("limit"); raw != "" {
+				if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 && parsed <= 100 {
+					limit = parsed
+				}
+			}
 			if s.searchService != nil {
-				results, err := s.searchService.Search(c.Request.Context(), q, orgID, resultType, 20, c.Query("tag"), c.Query("sort"))
+				results, err := s.searchService.Search(c.Request.Context(), q, orgID, resultType, limit, c.Query("tag"), c.Query("sort"))
 				if err != nil {
 					c.JSON(500, gin.H{"error": "search failed"})
 					return
@@ -835,7 +852,11 @@ func (s *Server) setupServiceAccountRoutes(r *gin.RouterGroup) {
 	saGroup.Use(middleware.NewOrganizationMembership(s.memberHandler.MembershipChecker()).Middleware())
 	{
 		// Registered before "/:id" so "roles" is not captured as an account id.
-		saGroup.GET("/roles", s.ServiceAccountHandler.ListFixedRoles)
+		// The scope guard is required here too: it is what stashes the caller's
+		// evaluator, and the catalog is filtered to what that caller may grant.
+		saGroup.GET("/roles",
+			s.requireScope(permission.ActionServiceAccountsRead, permission.WildcardScope(permission.ScopeOrg)),
+			s.ServiceAccountHandler.ListFixedRoles)
 		saGroup.GET("",
 			s.requireScope(permission.ActionServiceAccountsRead, permission.WildcardScope(permission.ScopeOrg)),
 			s.ServiceAccountHandler.List)
@@ -848,8 +869,11 @@ func (s *Server) setupServiceAccountRoutes(r *gin.RouterGroup) {
 		saGroup.DELETE("/:id",
 			s.requireScope(permission.ActionServiceAccountsWrite, permission.WildcardScope(permission.ScopeOrg)),
 			s.ServiceAccountHandler.Delete)
+		// Token metadata (key prefix, expiry, last use) is management data, not
+		// account data: reading the account must not expose the fingerprints of
+		// its credentials, so listing tokens needs the write grant.
 		saGroup.GET("/:id/tokens",
-			s.requireScope(permission.ActionServiceAccountsRead, permission.WildcardScope(permission.ScopeOrg)),
+			s.requireScope(permission.ActionServiceAccountsWrite, permission.WildcardScope(permission.ScopeOrg)),
 			s.ServiceAccountHandler.ListTokens)
 		saGroup.POST("/:id/tokens",
 			s.requireScope(permission.ActionServiceAccountsWrite, permission.WildcardScope(permission.ScopeOrg)),
@@ -935,13 +959,42 @@ func (s *Server) setupAlertRoutes(r *gin.RouterGroup) {
 	}
 }
 
+func (s *Server) setupAccountRoutes(r *gin.RouterGroup) {
+	if s.authHandlers == nil || s.authHandlers.Me == nil {
+		return
+	}
+
+	account := r.Group("/auth")
+	account.Use(middleware.NoCache())
+	account.Use(s.mwFactory.CSRF())
+	{
+		account.GET("/me", s.authHandlers.Me.Handle)
+		account.PATCH("/me", s.authHandlers.Settings.UpdateName)
+		account.GET("/me/profile-summary", s.authHandlers.Profile.Summary)
+		account.POST("/me/avatar", s.authHandlers.Profile.UploadAvatar)
+		account.GET("/me/settings", s.authHandlers.Settings.GetSettings)
+		account.PATCH("/me/settings", s.authHandlers.Settings.UpdateSettings)
+		account.GET("/me/thresholds", s.authHandlers.Settings.GetThresholds)
+		account.PATCH("/me/thresholds", s.authHandlers.Settings.UpdateThresholds)
+		account.GET("/me/notifications", s.authHandlers.Settings.GetNotifications)
+		account.PATCH("/me/notifications", s.authHandlers.Settings.UpdateNotifications)
+		account.POST("/me/notifications/webhook/test", s.authHandlers.Settings.TestWebhook)
+		account.POST("/me/notifications/webhook/rotate", s.authHandlers.Settings.RotateWebhookSecret)
+		account.GET("/me/notifications/history", s.authHandlers.NotificationHistory.List)
+		account.GET("/me/notifications/devices", s.authHandlers.NotificationHistory.ListDeviceEvents)
+		account.POST("/me/notifications/history/read", s.authHandlers.NotificationHistory.MarkRead)
+		account.GET("/me/notifications/push/public-key", s.authHandlers.Push.PublicKey)
+		account.POST("/me/notifications/push/subscribe", s.authHandlers.Push.Subscribe)
+		account.POST("/me/notifications/push/test", s.authHandlers.Push.Test)
+		account.POST("/me/notifications/push/unsubscribe", s.authHandlers.Push.Unsubscribe)
+	}
+}
+
 func (s *Server) setupAPIKeysRoutes(r *gin.RouterGroup) {
 	if s.apiKeysHandler != nil {
 		authGroup := r.Group("/auth")
-		// All API keys routes require organization context for multi-tenant isolation.
-		authGroup.Use(middleware.NewOrganizationContext(nil).Middleware())
-		authGroup.Use(middleware.NewOrganizationMembership(s.memberHandler.MembershipChecker()).Middleware())
-		authGroup.Use(s.requireScope(permission.ActionKeysManage, permission.WildcardScope(permission.ScopeOrg)))
+		authGroup.Use(middleware.NoCache())
+		authGroup.Use(s.mwFactory.CSRF())
 		s.apiKeysHandler.RegisterRoutes(authGroup)
 	}
 }
@@ -1022,8 +1075,22 @@ func (s *Server) setupOrganizationRoutes(r *gin.RouterGroup) {
 		orgScoped.POST("/:id/members/:memberId/suspend", s.requireScope(permission.ActionMembersWrite, permission.WildcardScope(permission.ScopeOrg)), s.memberHandler.Suspend)
 		orgScoped.POST("/:id/members/:memberId/reinstate", s.requireScope(permission.ActionMembersWrite, permission.WildcardScope(permission.ScopeOrg)), s.memberHandler.Reinstate)
 
+		// Time-boxed permissions: a higher-role member lends one action on one scope to
+		// a lower-role member until a deadline. Reading them is members.read; granting
+		// and revoking are members.write, and the service additionally requires a
+		// strictly higher role and that the actor already holds the action.
+		if s.elevationHandler != nil {
+			orgScoped.GET("/:id/elevations", s.requireScope(permission.ActionMembersRead, permission.WildcardScope(permission.ScopeOrg)), s.elevationHandler.List)
+			orgScoped.POST("/:id/elevations", s.requireScope(permission.ActionMembersWrite, permission.WildcardScope(permission.ScopeOrg)), s.elevationHandler.Grant)
+			orgScoped.DELETE("/:id/elevations/:elevationId", s.requireScope(permission.ActionMembersWrite, permission.WildcardScope(permission.ScopeOrg)), s.elevationHandler.Revoke)
+		}
+
 		// Invitation routes under organizations.
 		orgScoped.GET("/:id/invitations", s.requireScope(permission.ActionMembersRead, permission.WildcardScope(permission.ScopeOrg)), s.invitationHandler.ListByOrganization)
+
+		orgScoped.GET("/:id/permissions/catalog", s.requireScope(permission.ActionMembersRead, permission.WildcardScope(permission.ScopeOrg)), s.permissionCatalogHandler)
+		orgScoped.GET("/:id/audit", s.requireScope(permission.ActionAuditRead, permission.WildcardScope(permission.ScopeOrg)), s.accessAuditHandler)
+		orgScoped.GET("/:id/audit/export", s.requireScope(permission.ActionAuditRead, permission.WildcardScope(permission.ScopeOrg)), s.accessAuditExportHandler)
 
 		// Organization settings routes.
 		if s.organizationSettingsHandler != nil {

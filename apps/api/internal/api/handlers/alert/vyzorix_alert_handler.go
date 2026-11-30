@@ -11,6 +11,7 @@ import (
 
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/middleware"
 	alertapp "github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/alert"
+	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/audit"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/alert"
 	apperrors "github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/errors"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/openapi"
@@ -36,11 +37,12 @@ var (
 type Handler struct {
 	service   *alertapp.Service
 	evaluator *alertapp.Evaluator
+	audit     *audit.Logger
 }
 
-// NewHandler creates a new alert Handler.
-func NewHandler(service *alertapp.Service, evaluator *alertapp.Evaluator) *Handler {
-	return &Handler{service: service, evaluator: evaluator}
+// NewHandler creates a new alert Handler. auditLogger may be nil.
+func NewHandler(service *alertapp.Service, evaluator *alertapp.Evaluator, auditLogger *audit.Logger) *Handler {
+	return &Handler{service: service, evaluator: evaluator, audit: auditLogger}
 }
 
 // Service returns the underlying alert application service (used by GraphQL registration).
@@ -164,6 +166,8 @@ func (h *Handler) Create(c *gin.Context) {
 		_ = c.Error(apperrors.NewServerError(apperrors.CodeInternalServerError, "failed to load created rule"))
 		return
 	}
+	h.audit.Record(c.Request.Context(), audit.ActionAlertRuleCreated, "alert_rule", rule.ID,
+		"Created alert rule "+rule.Name, nil)
 	c.JSON(http.StatusCreated, ruleJSON(view))
 }
 
@@ -240,6 +244,8 @@ func (h *Handler) Delete(c *gin.Context) {
 		h.writeServiceError(c, err)
 		return
 	}
+	h.audit.Record(c.Request.Context(), audit.ActionAlertRuleDeleted, "alert_rule", c.Param("id"),
+		"Deleted alert rule "+c.Param("id"), nil)
 	c.JSON(http.StatusOK, openapi.DeletedResult{Deleted: true})
 }
 

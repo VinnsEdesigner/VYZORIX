@@ -183,3 +183,62 @@ func ValidOrgRole(name string) bool {
 func OrgRoles() []string {
 	return []string{"viewer", "operator", "admin"}
 }
+
+// GrantableFixedRoles returns the fixed roles the evaluator may hand to a service
+// account token: those whose every action it already holds.
+//
+// A token must never be a way to escalate. Without this, an operator who cannot
+// delete devices could mint a token that can, and then use the token.
+func (e *Evaluator) GrantableFixedRoles() []FixedRole {
+	out := make([]FixedRole, 0, len(fixedRoleCatalog))
+	for _, role := range fixedRoleCatalog {
+		grantable := true
+		for _, action := range role.Actions {
+			// Each action is checked at the scope it acts on: devices.read is held
+			// at devices:*, not org:*, so a single org wildcard would refuse every
+			// device role and offer only the org-scoped readers.
+			if !e.Grants(action, WildcardScope(RequiredScope(action))) {
+				grantable = false
+				break
+			}
+		}
+		if grantable {
+			out = append(out, role)
+		}
+	}
+
+	return out
+}
+
+// GrantableOrgRoles returns the org roles the evaluator may hand to a token: the
+// ones whose default permission set it already holds, so a token cannot be
+// created with a role above its creator's.
+func (e *Evaluator) GrantableOrgRoles() []string {
+	out := make([]string, 0, len(OrgRoles()))
+	for _, candidate := range OrgRoles() {
+		grantable := true
+		for _, perm := range DefaultScopesForRole(candidate) {
+			if !e.Grants(perm.Action, perm.Scope) {
+				grantable = false
+				break
+			}
+		}
+		if grantable {
+			out = append(out, candidate)
+		}
+	}
+
+	return out
+}
+
+// CanGrantFixedRole reports whether the evaluator may hand out the fixed role with
+// this ID. Unknown IDs are refused: the catalog is the allow-list.
+func (e *Evaluator) CanGrantFixedRole(id string) bool {
+	for _, role := range e.GrantableFixedRoles() {
+		if role.ID == id {
+			return true
+		}
+	}
+
+	return false
+}

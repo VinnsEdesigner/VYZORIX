@@ -187,6 +187,11 @@ func ProvideUserRepository(db *sql.DB, cfg config.Config) *storage.UserRepositor
 	return repo
 }
 
+// ProvideMFARepository creates the pending-enrollment and login-challenge store.
+func ProvideMFARepository(db *sql.DB, cfg config.Config) *storage.MFARepository {
+	return storage.NewMFARepository(db, cfg.SessionSecret)
+}
+
 // ProvideDeviceRepository creates the device repository.
 func ProvideDeviceRepository(db *sql.DB) *storage.DeviceRepository {
 	return storage.NewDeviceRepository(db)
@@ -322,6 +327,7 @@ func ProvideAuthService(
 	invitationRepo *storage.InvitationStorage,
 	orgRepo *storage.OrganizationStorage,
 	sqlite *storage.SQLite,
+	mfaRepo *storage.MFARepository,
 ) *auth.AuthService {
 	sessionTTL := 7 * 24 * time.Hour
 	svc := auth.NewAuthServiceWithRefresh(
@@ -337,6 +343,7 @@ func ProvideAuthService(
 		nil, // ldapConfig - not used currently.
 	)
 	svc.SetLogger(log)
+	svc.SetMFARepository(mfaRepo)
 	// Wire the member repository so membership-dependent flows work: listing the.
 	// user's organizations (GET /v1/auth/organizations, /v1/auth/me) and.
 	// organization selection (POST /v1/auth/organizations/select). Without this,
@@ -875,6 +882,7 @@ var WireInjector = wire.NewSet(
 	ProvideSessionManager,
 	ProvideGoogleVerifier,
 	ProvideUserRepository,
+	ProvideMFARepository,
 	ProvideDeviceRepository,
 	ProvideCommandRepository,
 	ProvideSessionRepository,

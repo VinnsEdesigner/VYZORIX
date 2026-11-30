@@ -229,6 +229,13 @@ func (p *CSRFProtector) Middleware() gin.HandlerFunc {
 			return
 		}
 
+		// An API key is an explicit header credential, not an ambient cookie, so
+		// it is not a CSRF vector. Only session-authenticated mutations need a token.
+		if _, err := c.Cookie(CookieName); err != nil && HasAPIKeyCredential(c) {
+			c.Next()
+			return
+		}
+
 		// Check for X-Requested-With header as additional cross-origin protection.
 		// AJAX requests typically send this header automatically.
 		// Note: We don't block requests without this header - the double-submit check provides protection.

@@ -90,6 +90,8 @@ describe('auth-store — setFromLoginWithTokens', () => {
       email: 'test@vyzorix.com',
       name: 'Test User',
       mfaEnabled: true,
+    token: 'challenge',
+    expiresAt: 0,
     });
     expect(useAuthStore.getState().mfaChallenge).not.toBeNull();
 
@@ -131,6 +133,8 @@ describe('auth-store — setMfaChallenge', () => {
       email: 'test@vyzorix.com',
       name: 'Test User',
       mfaEnabled: true,
+    token: 'challenge',
+    expiresAt: 0,
     };
     useAuthStore.getState().setMfaChallenge(challenge);
 
@@ -145,6 +149,8 @@ describe('auth-store — setMfaChallenge', () => {
       email: 'test@vyzorix.com',
       name: 'Test User',
       mfaEnabled: true,
+    token: 'challenge',
+    expiresAt: 0,
     });
     expect(useAuthStore.getState().status).toBe('mfa_required');
 
@@ -210,6 +216,8 @@ describe('auth-store — setLockout', () => {
       email: 'test@vyzorix.com',
       name: 'Test User',
       mfaEnabled: true,
+    token: 'challenge',
+    expiresAt: 0,
     });
     expect(useAuthStore.getState().status).toBe('mfa_required');
 
@@ -265,6 +273,8 @@ describe('auth-store — status derivation priority', () => {
       email: 'test@vyzorix.com',
       name: 'Test User',
       mfaEnabled: true,
+    token: 'challenge',
+    expiresAt: 0,
     });
     useAuthStore.getState().setLockout({
       isLocked: true,
