@@ -2522,6 +2522,61 @@
         }
       }
     },
+    "/auth/api-keys/{keyId}/permanent": {
+      "delete": {
+        "summary": "Delete API key",
+        "description": "Permanently removes an API key record. The audit log keeps the deletion event.",
+        "tags": [
+          "api-keys"
+        ],
+        "parameters": [
+          {
+            "name": "keyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "API key ID"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "no content"
+          },
+          "401": {
+            "description": "authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/auth/api-keys/{keyId}/rotate": {
       "post": {
         "summary": "Rotate API key",
@@ -12883,6 +12938,256 @@
         }
       }
     },
+    "/organizations/{id}/audit": {
+      "get": {
+        "summary": "List organization access audit",
+        "description": "Returns access-change audit entries for the organization, newest first.",
+        "tags": [
+          "permissions"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "organization ID"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "page number"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "page size (max 200)"
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "access action"
+          },
+          {
+            "name": "actor_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "actor user ID"
+          },
+          {
+            "name": "result",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "success, failure, blocked or pending"
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "start time, epoch millis"
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "end time, epoch millis"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "actor email or resource ID search"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "audit entries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessAuditListResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "organization mismatch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "audit store is not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organizations/{id}/audit/export": {
+      "get": {
+        "summary": "Export organization access audit",
+        "description": "Exports the filtered access audit as CSV.",
+        "tags": [
+          "permissions"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "organization ID"
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "access action"
+          },
+          {
+            "name": "actor_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "actor user ID"
+          },
+          {
+            "name": "result",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "success, failure, blocked or pending"
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "start time, epoch millis"
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "end time, epoch millis"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "actor email or resource ID search"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV export",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid query or too many rows",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "organization mismatch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "audit store is not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organizations/{id}/devices/{imei}/transfer": {
       "post": {
         "summary": "Transfer device",
@@ -12994,6 +13299,236 @@
         }
       }
     },
+    "/organizations/{id}/elevations": {
+      "get": {
+        "summary": "List time-boxed permissions",
+        "description": "Returns the organisation's elevations, newest first, optionally filtered to one user.",
+        "tags": [
+          "members"
+        ],
+        "parameters": [
+          {
+            "name": "X-Organization-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Organization ID"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "organization ID"
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "filter to one user"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "elevations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ElevationListResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Grant a time-boxed permission",
+        "description": "Grants one action on one scope to a member for a bounded time. The actor must have a strictly higher role and already hold the action durably.",
+        "tags": [
+          "members"
+        ],
+        "parameters": [
+          {
+            "name": "X-Organization-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Organization ID"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "organization ID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "elevation",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrantElevationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Elevation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad action, scope or ttl",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficient authority or target role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "target is not a member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organizations/{id}/elevations/{elevationId}": {
+      "delete": {
+        "summary": "Revoke a time-boxed permission",
+        "description": "Ends an elevation early. The actor must have a strictly higher role than the target.",
+        "tags": [
+          "members"
+        ],
+        "parameters": [
+          {
+            "name": "X-Organization-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Organization ID"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "organization ID"
+          },
+          {
+            "name": "elevationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "elevation ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficient authority",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "elevation not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organizations/{id}/invitations": {
       "get": {
         "summary": "List organization invitations",
@@ -13053,6 +13588,87 @@
           },
           "401": {
             "description": "authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organizations/{id}/leave": {
+      "post": {
+        "summary": "Leave an organisation",
+        "description": "Removes the caller's own membership. The membership is archived, not deleted, so an invitation can restore it and the organisation's records stay intact.",
+        "tags": [
+          "members"
+        ],
+        "parameters": [
+          {
+            "name": "X-Organization-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Organization ID"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "organization ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "left the organisation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "last super_admin cannot leave",
             "content": {
               "application/json": {
                 "schema": {
@@ -13865,6 +14481,58 @@
           },
           "409": {
             "description": "organization already paused or deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organizations/{id}/permissions/catalog": {
+      "get": {
+        "summary": "Get organization permission catalog",
+        "description": "Returns the org-scoped actions, action sets, role defaults and access-audit actions. The server is the only source of role permissions.",
+        "tags": [
+          "permissions"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "organization ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "permission catalog",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionCatalogResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "organization id is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "organization mismatch",
             "content": {
               "application/json": {
                 "schema": {
@@ -20567,6 +21235,76 @@
           }
         }
       },
+      "AccessAuditEntry": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "actor_email": {
+            "type": "string"
+          },
+          "actor_id": {
+            "type": "string"
+          },
+          "actor_type": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "ip_address": {
+            "type": "string"
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "new_value": {
+            "type": "string"
+          },
+          "old_value": {
+            "type": "string"
+          },
+          "resource_id": {
+            "type": "string"
+          },
+          "resource_type": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string"
+          }
+        }
+      },
+      "AccessAuditListResult": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccessAuditEntry"
+            }
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "total_pages": {
+            "type": "integer"
+          }
+        }
+      },
       "AdminAPIKey": {
         "type": "object",
         "properties": {
@@ -22202,6 +22940,58 @@
           }
         }
       },
+      "Elevation": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "delegable": {
+            "type": "boolean"
+          },
+          "expires_at": {
+            "type": "integer"
+          },
+          "granted_at": {
+            "type": "integer"
+          },
+          "granted_by": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "org_id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "revoked_at": {
+            "type": "integer"
+          },
+          "revoked_by": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "user_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ElevationListResult": {
+        "type": "object",
+        "properties": {
+          "elevations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Elevation"
+            }
+          }
+        }
+      },
       "EmailNotifications": {
         "type": "object",
         "properties": {
@@ -22370,6 +23160,29 @@
           },
           "total_users": {
             "type": "integer"
+          }
+        }
+      },
+      "GrantElevationRequest": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "delegable": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "ttl_minutes": {
+            "type": "integer"
+          },
+          "user_id": {
+            "type": "string"
           }
         }
       },
@@ -22737,7 +23550,16 @@
           "message": {
             "type": "string"
           },
+          "mfa_challenge_expires_at": {
+            "type": "integer"
+          },
+          "mfa_challenge_token": {
+            "type": "string"
+          },
           "mfa_enabled": {
+            "type": "boolean"
+          },
+          "mfa_enrollment_required": {
             "type": "boolean"
           },
           "mfa_session": {
@@ -22799,7 +23621,16 @@
           "message": {
             "type": "string"
           },
+          "mfa_challenge_expires_at": {
+            "type": "integer"
+          },
+          "mfa_challenge_token": {
+            "type": "string"
+          },
           "mfa_enabled": {
+            "type": "boolean"
+          },
+          "mfa_enrollment_required": {
             "type": "boolean"
           },
           "mfa_session": {
@@ -22867,6 +23698,9 @@
       "MFADisableRequest": {
         "type": "object",
         "properties": {
+          "backup_code": {
+            "type": "string"
+          },
           "code": {
             "type": "string"
           }
@@ -22900,6 +23734,12 @@
       "MFAEnrollResult": {
         "type": "object",
         "properties": {
+          "enrollment_id": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "integer"
+          },
           "secret": {
             "type": "string"
           },
@@ -22922,7 +23762,25 @@
       "MFAStatusResult": {
         "type": "object",
         "properties": {
+          "backup_codes_remaining": {
+            "type": "integer"
+          },
+          "enrolled_at": {
+            "type": "integer"
+          },
+          "last_verified_at": {
+            "type": "integer"
+          },
+          "method": {
+            "type": "string"
+          },
           "mfa_enabled": {
+            "type": "boolean"
+          },
+          "required_by_org": {
+            "type": "boolean"
+          },
+          "required_for_instance_admin": {
             "type": "boolean"
           }
         }
@@ -22950,10 +23808,10 @@
       "MFAVerifyRequest": {
         "type": "object",
         "properties": {
-          "code": {
+          "challenge_token": {
             "type": "string"
           },
-          "user_id": {
+          "code": {
             "type": "string"
           }
         }
@@ -22990,7 +23848,7 @@
           "code": {
             "type": "string"
           },
-          "token": {
+          "enrollment_id": {
             "type": "string"
           }
         }
@@ -23028,6 +23886,9 @@
             "type": "string"
           },
           "mfa_enabled": {
+            "type": "boolean"
+          },
+          "mfa_enrollment_required": {
             "type": "boolean"
           },
           "name": {
@@ -23363,6 +24224,9 @@
           "last_seen": {
             "type": "integer"
           },
+          "mfa_enabled": {
+            "type": "boolean"
+          },
           "organization_id": {
             "type": "string"
           },
@@ -23507,6 +24371,100 @@
           },
           "total_pages": {
             "type": "integer"
+          }
+        }
+      },
+      "PermissionActionInfo": {
+        "type": "object",
+        "properties": {
+          "access": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          }
+        }
+      },
+      "PermissionActionSetInfo": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "PermissionCatalogResult": {
+        "type": "object",
+        "properties": {
+          "action_sets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermissionActionSetInfo"
+            }
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermissionActionInfo"
+            }
+          },
+          "audit_actions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "role_defaults": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermissionRoleDefaults"
+            }
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "PermissionGrantInfo": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          }
+        }
+      },
+      "PermissionRoleDefaults": {
+        "type": "object",
+        "properties": {
+          "grants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermissionGrantInfo"
+            }
+          },
+          "role": {
+            "type": "string"
           }
         }
       },

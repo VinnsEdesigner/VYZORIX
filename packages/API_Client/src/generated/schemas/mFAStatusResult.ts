@@ -7,5 +7,11 @@
  */
 
 export interface MFAStatusResult {
+  backup_codes_remaining?: number;
+  enrolled_at?: number;
+  last_verified_at?: number;
+  method?: string;
   mfa_enabled?: boolean;
+  required_by_org?: boolean;
+  required_for_instance_admin?: boolean;
 }

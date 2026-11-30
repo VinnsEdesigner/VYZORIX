@@ -7,6 +7,8 @@
  */
 
 export interface MFAEnrollResult {
+  enrollment_id?: string;
+  expires_at?: number;
   secret?: string;
   uri?: string;
 }

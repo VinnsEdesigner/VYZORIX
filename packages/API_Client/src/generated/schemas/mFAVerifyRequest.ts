@@ -7,6 +7,6 @@
  */
 
 export interface MFAVerifyRequest {
+  challenge_token?: string;
   code?: string;
-  user_id?: string;
 }

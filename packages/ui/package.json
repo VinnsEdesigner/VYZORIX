@@ -19,7 +19,8 @@
     "downshift": "^9.5.0",
     "lucide-react": "^0.511.0",
     "micro-memoize": "^4.1.2",
-    "tinycolor2": "^1.6.0"
+    "tinycolor2": "^1.6.0",
+    "recharts": "^2.12.7"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",

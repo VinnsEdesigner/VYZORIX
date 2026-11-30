@@ -14,7 +14,10 @@ export interface LoginResult {
   last_organization_id?: string;
   locked_until?: number;
   message?: string;
+  mfa_challenge_expires_at?: number;
+  mfa_challenge_token?: string;
   mfa_enabled?: boolean;
+  mfa_enrollment_required?: boolean;
   mfa_session?: string;
   name?: string;
   needs_organization?: boolean;

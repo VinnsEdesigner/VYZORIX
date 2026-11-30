@@ -647,6 +647,32 @@ export interface APIKeyWithSecret {
   user_id?: string;
 }
 
+export type AccessAuditEntryMetadata = {[key: string]: string};
+
+export interface AccessAuditEntry {
+  action?: string;
+  actor_email?: string;
+  actor_id?: string;
+  actor_type?: string;
+  created_at?: number;
+  id?: string;
+  ip_address?: string;
+  metadata?: AccessAuditEntryMetadata;
+  new_value?: string;
+  old_value?: string;
+  resource_id?: string;
+  resource_type?: string;
+  result?: string;
+}
+
+export interface AccessAuditListResult {
+  entries?: AccessAuditEntry[];
+  limit?: number;
+  page?: number;
+  total?: number;
+  total_pages?: number;
+}
+
 export interface AdminAPIKey {
   created_at?: number;
   expires_at?: number;
@@ -1314,6 +1340,25 @@ export interface DownloadProgressResult {
   recorded?: boolean;
 }
 
+export interface Elevation {
+  action?: string;
+  delegable?: boolean;
+  expires_at?: number;
+  granted_at?: number;
+  granted_by?: string;
+  id?: string;
+  org_id?: string;
+  reason?: string;
+  revoked_at?: number;
+  revoked_by?: string;
+  scope?: string;
+  user_id?: string;
+}
+
+export interface ElevationListResult {
+  elevations?: Elevation[];
+}
+
 export interface EmailNotifications {
   commandFailed?: boolean;
   deviceOffline?: boolean;
@@ -1402,6 +1447,15 @@ export interface GlobalAPIKeyStatsResult {
   total_keys?: number;
   total_requests?: number;
   total_users?: number;
+}
+
+export interface GrantElevationRequest {
+  action?: string;
+  delegable?: boolean;
+  reason?: string;
+  scope?: string;
+  ttl_minutes?: number;
+  user_id?: string;
 }
 
 export interface GrantInstanceRoleRequest {
@@ -1547,7 +1601,10 @@ export interface LoginResult {
   last_organization_id?: string;
   locked_until?: number;
   message?: string;
+  mfa_challenge_expires_at?: number;
+  mfa_challenge_token?: string;
   mfa_enabled?: boolean;
+  mfa_enrollment_required?: boolean;
   mfa_session?: string;
   name?: string;
   needs_organization?: boolean;
@@ -1568,7 +1625,10 @@ export interface LoginWithTokensResult {
   last_organization_id?: string;
   locked_until?: number;
   message?: string;
+  mfa_challenge_expires_at?: number;
+  mfa_challenge_token?: string;
   mfa_enabled?: boolean;
+  mfa_enrollment_required?: boolean;
   mfa_session?: string;
   name?: string;
   needs_organization?: boolean;
@@ -1595,6 +1655,7 @@ export interface MFABackupCodeResult {
 }
 
 export interface MFADisableRequest {
+  backup_code?: string;
   code?: string;
 }
 
@@ -1609,6 +1670,8 @@ export interface MFAEnableResult {
 }
 
 export interface MFAEnrollResult {
+  enrollment_id?: string;
+  expires_at?: number;
   secret?: string;
   uri?: string;
 }
@@ -1618,7 +1681,13 @@ export interface MFARegenerateResult {
 }
 
 export interface MFAStatusResult {
+  backup_codes_remaining?: number;
+  enrolled_at?: number;
+  last_verified_at?: number;
+  method?: string;
   mfa_enabled?: boolean;
+  required_by_org?: boolean;
+  required_for_instance_admin?: boolean;
 }
 
 export interface MFAUser {
@@ -1630,8 +1699,8 @@ export interface MFAUser {
 }
 
 export interface MFAVerifyRequest {
+  challenge_token?: string;
   code?: string;
-  user_id?: string;
 }
 
 export interface MFAVerifyResult {
@@ -1646,7 +1715,7 @@ export interface MFAVerifyResult {
 
 export interface MFAVerifySetupRequest {
   code?: string;
-  token?: string;
+  enrollment_id?: string;
 }
 
 export interface MarkNotificationsReadResult {
@@ -1662,6 +1731,7 @@ export interface MeResult {
   last_login_at?: number;
   last_organization_id?: string;
   mfa_enabled?: boolean;
+  mfa_enrollment_required?: boolean;
   name?: string;
   needs_organization?: boolean;
   organizations?: OrganizationInfo[];
@@ -1806,6 +1876,7 @@ export interface OrganizationMember {
   invited_by?: string;
   joined_at?: number;
   last_seen?: number;
+  mfa_enabled?: boolean;
   organization_id?: string;
   removed_at?: number;
   role?: string;
@@ -1861,6 +1932,36 @@ export interface OrganizationSettingsResult {
   timezone?: string;
   updatedAt?: string;
   weekStart?: string;
+}
+
+export interface PermissionActionInfo {
+  access?: string;
+  action?: string;
+  scope?: string;
+}
+
+export interface PermissionActionSetInfo {
+  action?: string;
+  members?: string[];
+  roles?: string[];
+}
+
+export interface PermissionGrantInfo {
+  action?: string;
+  scope?: string;
+}
+
+export interface PermissionRoleDefaults {
+  grants?: PermissionGrantInfo[];
+  role?: string;
+}
+
+export interface PermissionCatalogResult {
+  action_sets?: PermissionActionSetInfo[];
+  actions?: PermissionActionInfo[];
+  audit_actions?: string[];
+  role_defaults?: PermissionRoleDefaults[];
+  roles?: string[];
 }
 
 export interface PollVerificationResult {
@@ -2928,6 +3029,75 @@ result?: string;
  * match action, resource, trace or actor
  */
 search?: string;
+};
+
+export type GetOrganizationsIdAuditParams = {
+/**
+ * page number
+ */
+page?: number;
+/**
+ * page size (max 200)
+ */
+limit?: number;
+/**
+ * access action
+ */
+action?: string;
+/**
+ * actor user ID
+ */
+actor_id?: string;
+/**
+ * success, failure, blocked or pending
+ */
+result?: string;
+/**
+ * start time, epoch millis
+ */
+from?: number;
+/**
+ * end time, epoch millis
+ */
+to?: number;
+/**
+ * actor email or resource ID search
+ */
+q?: string;
+};
+
+export type GetOrganizationsIdAuditExportParams = {
+/**
+ * access action
+ */
+action?: string;
+/**
+ * actor user ID
+ */
+actor_id?: string;
+/**
+ * success, failure, blocked or pending
+ */
+result?: string;
+/**
+ * start time, epoch millis
+ */
+from?: number;
+/**
+ * end time, epoch millis
+ */
+to?: number;
+/**
+ * actor email or resource ID search
+ */
+q?: string;
+};
+
+export type GetOrganizationsIdElevationsParams = {
+/**
+ * filter to one user
+ */
+user_id?: string;
 };
 
 export type GetOrganizationsIdInvitationsParams = {

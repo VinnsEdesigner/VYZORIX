@@ -529,6 +529,77 @@ export const usePatchAuthApiKeysKeyId = <TError = ErrorResponse,
       const backupQueryClient = useQueryClient();
       return useMutation(getPatchAuthApiKeysKeyIdMutationOptions(queryClient ?? backupQueryClient, options), queryClient);
     }
+    export const getDeleteAuthApiKeysKeyIdPermanentUrl = (keyId: string,) => {
+
+
+
+
+  return `/auth/api-keys/${keyId}/permanent`
+}
+
+/**
+ * Permanently removes an API key record. The audit log keeps the deletion event.
+ * @summary Delete API key
+ */
+export const deleteAuthApiKeysKeyIdPermanent = async (keyId: string, options?: Parameters<typeof customAxios>[1]): Promise<void> => {
+
+  return customAxios<void>(getDeleteAuthApiKeysKeyIdPermanentUrl(keyId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteAuthApiKeysKeyIdPermanentMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAuthApiKeysKeyIdPermanent>>, TError,{keyId: string}, TContext>, request?: SecondParameter<typeof customAxios>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteAuthApiKeysKeyIdPermanent>>, TError,{keyId: string}, TContext> => {
+
+const mutationKey = ['deleteAuthApiKeysKeyIdPermanent'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteAuthApiKeysKeyIdPermanent>>, {keyId: string}> = (props) => {
+          const {keyId} = props ?? {};
+
+          return  deleteAuthApiKeysKeyIdPermanent(keyId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteAuthApiKeysKeyIdPermanentMutationResult = NonNullable<Awaited<ReturnType<typeof deleteAuthApiKeysKeyIdPermanent>>>
+
+    export type DeleteAuthApiKeysKeyIdPermanentMutationError = ErrorResponse
+
+    /**
+ * @summary Delete API key
+ */
+export const useDeleteAuthApiKeysKeyIdPermanent = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAuthApiKeysKeyIdPermanent>>, TError,{keyId: string}, TContext>, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteAuthApiKeysKeyIdPermanent>>,
+        TError,
+        {keyId: string},
+        TContext
+      > => {
+      return useMutation(getDeleteAuthApiKeysKeyIdPermanentMutationOptions(options), queryClient);
+    }
     export const getPostAuthApiKeysKeyIdRotateUrl = (keyId: string,) => {
 
 

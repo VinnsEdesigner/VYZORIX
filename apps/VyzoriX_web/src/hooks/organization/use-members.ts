@@ -3,7 +3,7 @@ import {
   useDeleteOrganizationsIdMembersMemberId,
   usePostOrganizationsIdMembersMemberIdSuspend,
   usePostOrganizationsIdMembersMemberIdReinstate,
-  usePatchOrganizationsIdMembersMemberId,
+  usePatchOrganizationsIdMembersMemberIdRole,
 } from '@/generated-rq/members/organization-members';
 import {
   usePostInvitations,

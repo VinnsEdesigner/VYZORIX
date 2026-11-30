@@ -7,5 +7,6 @@
  */
 
 export interface MFADisableRequest {
+  backup_code?: string;
   code?: string;
 }

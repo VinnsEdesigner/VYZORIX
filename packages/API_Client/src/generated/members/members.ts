@@ -6,11 +6,16 @@
  * OpenAPI spec version: 0.0.01
  */
 import type {
+  Elevation,
+  ElevationListResult,
+  GetOrganizationsIdElevationsParams,
   GetOrganizationsIdMembersParams,
+  GrantElevationRequest,
   MemberActionRequest,
   MessageResult,
   OrganizationMember,
   OrganizationMemberListResult,
+  SuccessResult,
   UpdateMemberRoleRequest
 } from '../vyzorixUpdateServerAPI.schemas';
 
@@ -22,6 +27,60 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
   export const getMembers = () => {
 /**
+ * Returns the organisation's elevations, newest first, optionally filtered to one user.
+ * @summary List time-boxed permissions
+ */
+const getOrganizationsIdElevations = (
+    id: string,
+    params?: GetOrganizationsIdElevationsParams,
+ options?: SecondParameter<typeof customAxios<ElevationListResult>>,) => {
+      return customAxios<ElevationListResult>(
+      {url: `/organizations/${id}/elevations`, method: 'GET',
+        params
+    },
+      options);
+    }
+  /**
+ * Grants one action on one scope to a member for a bounded time. The actor must have a strictly higher role and already hold the action durably.
+ * @summary Grant a time-boxed permission
+ */
+const postOrganizationsIdElevations = (
+    id: string,
+    grantElevationRequest: GrantElevationRequest,
+ options?: SecondParameter<typeof customAxios<Elevation>>,) => {
+      return customAxios<Elevation>(
+      {url: `/organizations/${id}/elevations`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: grantElevationRequest
+    },
+      options);
+    }
+  /**
+ * Ends an elevation early. The actor must have a strictly higher role than the target.
+ * @summary Revoke a time-boxed permission
+ */
+const deleteOrganizationsIdElevationsElevationId = (
+    id: string,
+    elevationId: string,
+ options?: SecondParameter<typeof customAxios<SuccessResult>>,) => {
+      return customAxios<SuccessResult>(
+      {url: `/organizations/${id}/elevations/${elevationId}`, method: 'DELETE'
+    },
+      options);
+    }
+  /**
+ * Removes the caller's own membership. The membership is archived, not deleted, so an invitation can restore it and the organisation's records stay intact.
+ * @summary Leave an organisation
+ */
+const postOrganizationsIdLeave = (
+    id: string,
+ options?: SecondParameter<typeof customAxios<MessageResult>>,) => {
+      return customAxios<MessageResult>(
+      {url: `/organizations/${id}/leave`, method: 'POST'
+    },
+      options);
+    }
+  /**
  * Returns all members of an organization
  * @summary List organization members
  */
@@ -122,7 +181,11 @@ const postOrganizationsIdMembersMemberIdTransfer = (
     },
       options);
     }
-  return {getOrganizationsIdMembers,getOrganizationsIdMembersMemberId,deleteOrganizationsIdMembersMemberId,postOrganizationsIdMembersMemberIdReinstate,patchOrganizationsIdMembersMemberIdRole,postOrganizationsIdMembersMemberIdSuspend,postOrganizationsIdMembersMemberIdTransfer}};
+  return {getOrganizationsIdElevations,postOrganizationsIdElevations,deleteOrganizationsIdElevationsElevationId,postOrganizationsIdLeave,getOrganizationsIdMembers,getOrganizationsIdMembersMemberId,deleteOrganizationsIdMembersMemberId,postOrganizationsIdMembersMemberIdReinstate,patchOrganizationsIdMembersMemberIdRole,postOrganizationsIdMembersMemberIdSuspend,postOrganizationsIdMembersMemberIdTransfer}};
+export type GetOrganizationsIdElevationsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMembers>['getOrganizationsIdElevations']>>>
+export type PostOrganizationsIdElevationsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMembers>['postOrganizationsIdElevations']>>>
+export type DeleteOrganizationsIdElevationsElevationIdResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMembers>['deleteOrganizationsIdElevationsElevationId']>>>
+export type PostOrganizationsIdLeaveResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMembers>['postOrganizationsIdLeave']>>>
 export type GetOrganizationsIdMembersResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMembers>['getOrganizationsIdMembers']>>>
 export type GetOrganizationsIdMembersMemberIdResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMembers>['getOrganizationsIdMembersMemberId']>>>
 export type DeleteOrganizationsIdMembersMemberIdResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMembers>['deleteOrganizationsIdMembersMemberId']>>>

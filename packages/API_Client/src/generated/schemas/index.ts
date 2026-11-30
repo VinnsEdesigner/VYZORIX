@@ -6,6 +6,9 @@
  * OpenAPI spec version: 0.0.01
  */
 
+export * from './accessAuditEntry';
+export * from './accessAuditEntryMetadata';
+export * from './accessAuditListResult';
 export * from './action';
 export * from './adminAPIKey';
 export * from './adminAPIKeyListResult';
@@ -127,6 +130,8 @@ export * from './downloadProgressResult';
 export * from './driftResponse';
 export * from './editRequest';
 export * from './editResultJSON';
+export * from './elevation';
+export * from './elevationListResult';
 export * from './emailNotifications';
 export * from './emailVerifyRequest';
 export * from './emailVerifyResult';
@@ -182,6 +187,9 @@ export * from './getInstanceUsersLookupParams';
 export * from './getLogsFacetsParams';
 export * from './getLogsParams';
 export * from './getLogsVolumeParams';
+export * from './getOrganizationsIdAuditExportParams';
+export * from './getOrganizationsIdAuditParams';
+export * from './getOrganizationsIdElevationsParams';
 export * from './getOrganizationsIdInvitationsParams';
 export * from './getOrganizationsIdMembersParams';
 export * from './getProvisioningEventsParams';
@@ -200,6 +208,7 @@ export * from './getUpdatesHistoryParams';
 export * from './getUpdatesVersionsParams';
 export * from './globalAPIKeyStatsResult';
 export * from './globalAPIKeyStatsResultRequestsByScope';
+export * from './grantElevationRequest';
 export * from './grantInstanceRoleRequest';
 export * from './healthJSON';
 export * from './healthPointJSON';
@@ -271,6 +280,11 @@ export * from './orgUserListResult';
 export * from './orgUserStatsResult';
 export * from './orgUserStatsResultByRole';
 export * from './pagination';
+export * from './permissionActionInfo';
+export * from './permissionActionSetInfo';
+export * from './permissionCatalogResult';
+export * from './permissionGrantInfo';
+export * from './permissionRoleDefaults';
 export * from './pollVerificationResult';
 export * from './postAuthOauthGithubParams';
 export * from './postAuthOauthGoogleParams';

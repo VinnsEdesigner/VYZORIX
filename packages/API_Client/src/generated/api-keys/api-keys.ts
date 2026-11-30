@@ -88,6 +88,18 @@ const patchAuthApiKeysKeyId = (
       options);
     }
   /**
+ * Permanently removes an API key record. The audit log keeps the deletion event.
+ * @summary Delete API key
+ */
+const deleteAuthApiKeysKeyIdPermanent = (
+    keyId: string,
+ options?: SecondParameter<typeof customAxios<void>>,) => {
+      return customAxios<void>(
+      {url: `/auth/api-keys/${keyId}/permanent`, method: 'DELETE'
+    },
+      options);
+    }
+  /**
  * Rotates an API key, returning a new full secret (shown only once)
  * @summary Rotate API key
  */
@@ -99,10 +111,11 @@ const postAuthApiKeysKeyIdRotate = (
     },
       options);
     }
-  return {getAuthApiKeys,postAuthApiKeys,getAuthApiKeysKeyId,deleteAuthApiKeysKeyId,patchAuthApiKeysKeyId,postAuthApiKeysKeyIdRotate}};
+  return {getAuthApiKeys,postAuthApiKeys,getAuthApiKeysKeyId,deleteAuthApiKeysKeyId,patchAuthApiKeysKeyId,deleteAuthApiKeysKeyIdPermanent,postAuthApiKeysKeyIdRotate}};
 export type GetAuthApiKeysResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getApiKeys>['getAuthApiKeys']>>>
 export type PostAuthApiKeysResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getApiKeys>['postAuthApiKeys']>>>
 export type GetAuthApiKeysKeyIdResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getApiKeys>['getAuthApiKeysKeyId']>>>
 export type DeleteAuthApiKeysKeyIdResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getApiKeys>['deleteAuthApiKeysKeyId']>>>
 export type PatchAuthApiKeysKeyIdResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getApiKeys>['patchAuthApiKeysKeyId']>>>
+export type DeleteAuthApiKeysKeyIdPermanentResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getApiKeys>['deleteAuthApiKeysKeyIdPermanent']>>>
 export type PostAuthApiKeysKeyIdRotateResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getApiKeys>['postAuthApiKeysKeyIdRotate']>>>

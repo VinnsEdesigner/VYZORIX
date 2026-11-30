@@ -26,7 +26,7 @@ beforeEach(() => {
 function rawLoginTokensMfaRequired() {
   return HttpResponse.json({
     requires_mfa: true,
-    user_id: 'user-1',
+    challenge_token: 'user-1',
     email: 'test@vyzorix.com',
     name: 'Test User',
     mfa_enabled: true,
@@ -100,7 +100,7 @@ describe('useMfaVerify', () => {
     const { result } = renderHookWithQueryClient(() => useMfaVerify());
 
     await act(async () => {
-      result.current.mutate({ data: { user_id: 'user-1', code: '123456' } });
+      result.current.mutate({ data: { challenge_token: 'user-1', code: '123456' } });
     });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
@@ -125,7 +125,7 @@ describe('useMfaVerify', () => {
     const { result } = renderHookWithQueryClient(() => useMfaVerify());
 
     await act(async () => {
-      result.current.mutate({ data: { user_id: 'user-1', code: '000000' } });
+      result.current.mutate({ data: { challenge_token: 'user-1', code: '000000' } });
     });
     await waitFor(() => expect(result.current.isError).toBe(true));
 

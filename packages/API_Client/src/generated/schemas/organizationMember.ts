@@ -12,6 +12,7 @@ export interface OrganizationMember {
   invited_by?: string;
   joined_at?: number;
   last_seen?: number;
+  mfa_enabled?: boolean;
   organization_id?: string;
   removed_at?: number;
   role?: string;

@@ -8,5 +8,5 @@
 
 export interface MFAVerifySetupRequest {
   code?: string;
-  token?: string;
+  enrollment_id?: string;
 }

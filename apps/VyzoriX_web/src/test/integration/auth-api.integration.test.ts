@@ -185,7 +185,7 @@ describe('MFA endpoints (generated SDK)', () => {
 
   it('verify completes login and returns tokens', async () => {
     const result = await getMfa().postAuthMfaVerify({
-      user_id: 'user-test-1',
+      challenge_token: 'user-test-1',
       code: '123456',
     });
     expect(result.success).toBe(true);
@@ -195,7 +195,7 @@ describe('MFA endpoints (generated SDK)', () => {
 
   it('verify rejects a wrong code', async () => {
     await expect(
-      getMfa().postAuthMfaVerify({ user_id: 'user-test-1', code: '000000' }),
+      getMfa().postAuthMfaVerify({ challenge_token: 'user-test-1', code: '000000' }),
     ).rejects.toThrow();
   });
 

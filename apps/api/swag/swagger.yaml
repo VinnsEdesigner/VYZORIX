@@ -1032,6 +1032,52 @@ definitions:
       user_id:
         type: string
     type: object
+  openapi.AccessAuditEntry:
+    properties:
+      action:
+        type: string
+      actor_email:
+        type: string
+      actor_id:
+        type: string
+      actor_type:
+        type: string
+      created_at:
+        type: integer
+      id:
+        type: string
+      ip_address:
+        type: string
+      metadata:
+        additionalProperties:
+          type: string
+        type: object
+      new_value:
+        type: string
+      old_value:
+        type: string
+      resource_id:
+        type: string
+      resource_type:
+        type: string
+      result:
+        type: string
+    type: object
+  openapi.AccessAuditListResult:
+    properties:
+      entries:
+        items:
+          $ref: '#/definitions/openapi.AccessAuditEntry'
+        type: array
+      limit:
+        type: integer
+      page:
+        type: integer
+      total:
+        type: integer
+      total_pages:
+        type: integer
+    type: object
   openapi.AdminAPIKey:
     properties:
       created_at:
@@ -2096,6 +2142,40 @@ definitions:
       recorded:
         type: boolean
     type: object
+  openapi.Elevation:
+    properties:
+      action:
+        type: string
+      delegable:
+        type: boolean
+      expires_at:
+        type: integer
+      granted_at:
+        type: integer
+      granted_by:
+        type: string
+      id:
+        type: string
+      org_id:
+        type: string
+      reason:
+        type: string
+      revoked_at:
+        type: integer
+      revoked_by:
+        type: string
+      scope:
+        type: string
+      user_id:
+        type: string
+    type: object
+  openapi.ElevationListResult:
+    properties:
+      elevations:
+        items:
+          $ref: '#/definitions/openapi.Elevation'
+        type: array
+    type: object
   openapi.EmailNotifications:
     properties:
       commandFailed:
@@ -2206,6 +2286,21 @@ definitions:
         type: integer
       total_users:
         type: integer
+    type: object
+  openapi.GrantElevationRequest:
+    properties:
+      action:
+        type: string
+      delegable:
+        type: boolean
+      reason:
+        type: string
+      scope:
+        type: string
+      ttl_minutes:
+        type: integer
+      user_id:
+        type: string
     type: object
   openapi.GrantInstanceRoleRequest:
     properties:
@@ -2445,7 +2540,13 @@ definitions:
         type: integer
       message:
         type: string
+      mfa_challenge_expires_at:
+        type: integer
+      mfa_challenge_token:
+        type: string
       mfa_enabled:
+        type: boolean
+      mfa_enrollment_required:
         type: boolean
       mfa_session:
         type: string
@@ -2486,7 +2587,13 @@ definitions:
         type: integer
       message:
         type: string
+      mfa_challenge_expires_at:
+        type: integer
+      mfa_challenge_token:
+        type: string
       mfa_enabled:
+        type: boolean
+      mfa_enrollment_required:
         type: boolean
       mfa_session:
         type: string
@@ -2530,6 +2637,8 @@ definitions:
     type: object
   openapi.MFADisableRequest:
     properties:
+      backup_code:
+        type: string
       code:
         type: string
     type: object
@@ -2551,6 +2660,10 @@ definitions:
     type: object
   openapi.MFAEnrollResult:
     properties:
+      enrollment_id:
+        type: string
+      expires_at:
+        type: integer
       secret:
         type: string
       uri:
@@ -2565,7 +2678,19 @@ definitions:
     type: object
   openapi.MFAStatusResult:
     properties:
+      backup_codes_remaining:
+        type: integer
+      enrolled_at:
+        type: integer
+      last_verified_at:
+        type: integer
+      method:
+        type: string
       mfa_enabled:
+        type: boolean
+      required_by_org:
+        type: boolean
+      required_for_instance_admin:
         type: boolean
     type: object
   openapi.MFAUser:
@@ -2583,9 +2708,9 @@ definitions:
     type: object
   openapi.MFAVerifyRequest:
     properties:
-      code:
+      challenge_token:
         type: string
-      user_id:
+      code:
         type: string
     type: object
   openapi.MFAVerifyResult:
@@ -2609,7 +2734,7 @@ definitions:
     properties:
       code:
         type: string
-      token:
+      enrollment_id:
         type: string
     type: object
   openapi.MarkNotificationsReadResult:
@@ -2634,6 +2759,8 @@ definitions:
       last_organization_id:
         type: string
       mfa_enabled:
+        type: boolean
+      mfa_enrollment_required:
         type: boolean
       name:
         type: string
@@ -2852,6 +2979,8 @@ definitions:
         type: integer
       last_seen:
         type: integer
+      mfa_enabled:
+        type: boolean
       organization_id:
         type: string
       removed_at:
@@ -2948,6 +3077,67 @@ definitions:
         type: integer
       total_pages:
         type: integer
+    type: object
+  openapi.PermissionActionInfo:
+    properties:
+      access:
+        type: string
+      action:
+        type: string
+      scope:
+        type: string
+    type: object
+  openapi.PermissionActionSetInfo:
+    properties:
+      action:
+        type: string
+      members:
+        items:
+          type: string
+        type: array
+      roles:
+        items:
+          type: string
+        type: array
+    type: object
+  openapi.PermissionCatalogResult:
+    properties:
+      action_sets:
+        items:
+          $ref: '#/definitions/openapi.PermissionActionSetInfo'
+        type: array
+      actions:
+        items:
+          $ref: '#/definitions/openapi.PermissionActionInfo'
+        type: array
+      audit_actions:
+        items:
+          type: string
+        type: array
+      role_defaults:
+        items:
+          $ref: '#/definitions/openapi.PermissionRoleDefaults'
+        type: array
+      roles:
+        items:
+          type: string
+        type: array
+    type: object
+  openapi.PermissionGrantInfo:
+    properties:
+      action:
+        type: string
+      scope:
+        type: string
+    type: object
+  openapi.PermissionRoleDefaults:
+    properties:
+      grants:
+        items:
+          $ref: '#/definitions/openapi.PermissionGrantInfo'
+        type: array
+      role:
+        type: string
     type: object
   openapi.PollVerificationResult:
     properties:
@@ -5413,6 +5603,38 @@ paths:
           schema:
             $ref: '#/definitions/openapi.ErrorResponse'
       summary: Update API key
+      tags:
+      - api-keys
+  /auth/api-keys/{keyId}/permanent:
+    delete:
+      consumes:
+      - application/json
+      description: Permanently removes an API key record. The audit log keeps the
+        deletion event.
+      parameters:
+      - description: API key ID
+        in: path
+        name: keyId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: no content
+        "401":
+          description: authentication required
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "404":
+          description: not found
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "500":
+          description: internal error
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+      summary: Delete API key
       tags:
       - api-keys
   /auth/api-keys/{keyId}/rotate:
@@ -11026,6 +11248,127 @@ paths:
       summary: Update organization
       tags:
       - organizations
+  /organizations/{id}/audit:
+    get:
+      consumes:
+      - application/json
+      description: Returns access-change audit entries for the organization, newest
+        first.
+      parameters:
+      - description: organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: page number
+        in: query
+        name: page
+        type: integer
+      - description: page size (max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: access action
+        in: query
+        name: action
+        type: string
+      - description: actor user ID
+        in: query
+        name: actor_id
+        type: string
+      - description: success, failure, blocked or pending
+        in: query
+        name: result
+        type: string
+      - description: start time, epoch millis
+        in: query
+        name: from
+        type: integer
+      - description: end time, epoch millis
+        in: query
+        name: to
+        type: integer
+      - description: actor email or resource ID search
+        in: query
+        name: q
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: audit entries
+          schema:
+            $ref: '#/definitions/openapi.AccessAuditListResult'
+        "400":
+          description: invalid query
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "403":
+          description: organization mismatch
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "503":
+          description: audit store is not configured
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+      summary: List organization access audit
+      tags:
+      - permissions
+  /organizations/{id}/audit/export:
+    get:
+      description: Exports the filtered access audit as CSV.
+      parameters:
+      - description: organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: access action
+        in: query
+        name: action
+        type: string
+      - description: actor user ID
+        in: query
+        name: actor_id
+        type: string
+      - description: success, failure, blocked or pending
+        in: query
+        name: result
+        type: string
+      - description: start time, epoch millis
+        in: query
+        name: from
+        type: integer
+      - description: end time, epoch millis
+        in: query
+        name: to
+        type: integer
+      - description: actor email or resource ID search
+        in: query
+        name: q
+        type: string
+      produces:
+      - text/csv
+      responses:
+        "200":
+          description: CSV export
+          schema:
+            type: string
+        "400":
+          description: invalid query or too many rows
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "403":
+          description: organization mismatch
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "503":
+          description: audit store is not configured
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+      summary: Export organization access audit
+      tags:
+      - permissions
   /organizations/{id}/devices/{imei}/transfer:
     post:
       consumes:
@@ -11084,6 +11427,129 @@ paths:
       summary: Transfer device
       tags:
       - devices
+  /organizations/{id}/elevations:
+    get:
+      description: Returns the organisation's elevations, newest first, optionally
+        filtered to one user.
+      parameters:
+      - description: Organization ID
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
+      - description: organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: filter to one user
+        in: query
+        name: user_id
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: elevations
+          schema:
+            $ref: '#/definitions/openapi.ElevationListResult'
+        "401":
+          description: not authenticated
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+      summary: List time-boxed permissions
+      tags:
+      - members
+    post:
+      consumes:
+      - application/json
+      description: Grants one action on one scope to a member for a bounded time.
+        The actor must have a strictly higher role and already hold the action durably.
+      parameters:
+      - description: Organization ID
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
+      - description: organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: elevation
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/openapi.GrantElevationRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: granted
+          schema:
+            $ref: '#/definitions/openapi.Elevation'
+        "400":
+          description: bad action, scope or ttl
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "401":
+          description: not authenticated
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "403":
+          description: insufficient authority or target role
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "404":
+          description: target is not a member
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+      summary: Grant a time-boxed permission
+      tags:
+      - members
+  /organizations/{id}/elevations/{elevationId}:
+    delete:
+      description: Ends an elevation early. The actor must have a strictly higher
+        role than the target.
+      parameters:
+      - description: Organization ID
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
+      - description: organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: elevation ID
+        in: path
+        name: elevationId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: revoked
+          schema:
+            $ref: '#/definitions/openapi.SuccessResult'
+        "401":
+          description: not authenticated
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "403":
+          description: insufficient authority
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "404":
+          description: elevation not found
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+      summary: Revoke a time-boxed permission
+      tags:
+      - members
   /organizations/{id}/invitations:
     get:
       consumes:
@@ -11127,6 +11593,50 @@ paths:
       summary: List organization invitations
       tags:
       - invitations
+  /organizations/{id}/leave:
+    post:
+      consumes:
+      - application/json
+      description: Removes the caller's own membership. The membership is archived,
+        not deleted, so an invitation can restore it and the organisation's records
+        stay intact.
+      parameters:
+      - description: Organization ID
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
+      - description: organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: left the organisation
+          schema:
+            $ref: '#/definitions/openapi.MessageResult'
+        "400":
+          description: invalid input
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "401":
+          description: authentication required
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "403":
+          description: last super_admin cannot leave
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "500":
+          description: internal error
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+      summary: Leave an organisation
+      tags:
+      - members
   /organizations/{id}/members:
     get:
       consumes:
@@ -11539,6 +12049,36 @@ paths:
       summary: Pause organization
       tags:
       - organizations
+  /organizations/{id}/permissions/catalog:
+    get:
+      consumes:
+      - application/json
+      description: Returns the org-scoped actions, action sets, role defaults and
+        access-audit actions. The server is the only source of role permissions.
+      parameters:
+      - description: organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: permission catalog
+          schema:
+            $ref: '#/definitions/openapi.PermissionCatalogResult'
+        "400":
+          description: organization id is required
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "403":
+          description: organization mismatch
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+      summary: Get organization permission catalog
+      tags:
+      - permissions
   /organizations/{id}/policy:
     get:
       consumes:

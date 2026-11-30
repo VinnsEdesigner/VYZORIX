@@ -48,6 +48,6 @@ export function CapabilityGate({ anyOf, children }: CapabilityGateProps) {
   return <>{children}</>;
 }
 
-const getStyles = (theme: VyzorixTheme) => ({
+const getStyles = (_theme: VyzorixTheme) => ({
   body: css({ maxWidth: 560 }),
 });

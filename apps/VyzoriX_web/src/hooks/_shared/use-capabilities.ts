@@ -63,7 +63,6 @@ export function useCapabilities(): Capabilities {
 
   const canAny = (actions: string[], scope = 'org:*') => actions.some((action) => can(action, scope));
 
-  const canAny = (actions: string[], scope = 'org:*') => actions.some((action) => can(action, scope));
 
   const canManageMember = (targetRole: string | undefined) => {
     if (!can('members.write')) return false;

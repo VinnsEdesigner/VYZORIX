@@ -16,6 +16,7 @@ export interface MeResult {
   last_login_at?: number;
   last_organization_id?: string;
   mfa_enabled?: boolean;
+  mfa_enrollment_required?: boolean;
   name?: string;
   needs_organization?: boolean;
   organizations?: OrganizationInfo[];
