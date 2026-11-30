@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { cx } from '@emotion/css';
 import { useCombobox } from 'downshift';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -38,6 +39,9 @@ export interface ComboboxProps<T extends string | number> {
   id?: string;
   disabled?: boolean;
   invalid?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  footer?: ReactNode;
 
   'aria-label'?: string;
   'data-testid'?: string;
@@ -53,6 +57,9 @@ export function Combobox<T extends string | number>({
   id,
   disabled,
   invalid,
+  open: controlledOpen,
+  onOpenChange,
+  footer,
   'aria-label': ariaLabel,
   'data-testid': dataTestId,
 }: ComboboxProps<T>) {
@@ -245,6 +252,7 @@ export function Combobox<T extends string | number>({
                 />
               </div>
             ) : null}
+            {isOpen && footer ? <div className={styles.footer}>{footer}</div> : null}
           </div>
         </Portal>
       )}

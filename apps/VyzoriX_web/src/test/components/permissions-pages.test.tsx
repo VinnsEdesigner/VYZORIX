@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { ThemeContext, getThemeById } from '@vyzorix/ui';
@@ -13,8 +13,6 @@ import {
 } from '../fixtures/permissions-fixtures';
 import { useAuthStore } from '@/stores';
 import { MembersTab } from '@/ui/pages/permissions/members-tab';
-import { ReviewTab } from '@/ui/pages/permissions/review-tab';
-import { AuditTab } from '@/ui/pages/permissions/audit-tab';
 import { pageTabs, appNav } from '@/ui/components/layout/app-nav';
 
 const { server } = setupIntegrationTest();
@@ -68,28 +66,56 @@ beforeEach(() => {
 });
 
 describe('permissions page registry', () => {
-  it('has only Members, Review and Audit tabs', () => {
-    expect(pageTabs['/permissions']?.map((tab) => tab.id)).toEqual(['members', 'review', 'audit']);
+  it('has only the Members tab', () => {
+    expect(pageTabs['/permissions']?.map((tab) => tab.id)).toEqual(['members']);
   });
 
-  it('does not contain the removed invitations nav child', () => {
+  it('points the permissions nav item at the members page', () => {
     const permissions = appNav.flatMap((section) => section.items).find((item) => item.id === 'permissions');
-    expect(permissions?.children?.map((child) => child.id)).toEqual(['members', 'review', 'audit']);
-    expect(permissions?.requires).toEqual(['members.read', 'audit.read']);
+    expect(permissions?.url).toBe('/permissions');
+    expect(permissions?.children).toBeUndefined();
+    expect(permissions?.requires).toEqual(['members.read']);
   });
 });
 
 describe('MembersTab', () => {
-  it('renders members, MFA state, suspended state and stats', async () => {
+  it('renders members, suspended state and stats', async () => {
     server.use(capabilitiesHandler());
     renderWithProviders(<MembersTab organizationId={TEST_ORG_ID} />);
 
     expect(await screen.findByText('Sam Okafor')).toBeInTheDocument();
     expect(screen.getByText('Oscar Porter')).toBeInTheDocument();
     expect(screen.getByText('Dana Feld')).toBeInTheDocument();
-    expect(screen.getByText('Suspended')).toBeInTheDocument();
+    expect(screen.getAllByText('Suspended').length).toBeGreaterThan(0);
     expect(screen.getByText('Without MFA')).toBeInTheDocument();
     expect(screen.getByText('Pending invites')).toBeInTheDocument();
+  });
+
+  it('keeps only name, role, status and change role in the row', async () => {
+    server.use(capabilitiesHandler());
+    renderWithProviders(<MembersTab organizationId={TEST_ORG_ID} />);
+    const sam = await screen.findByText('Sam Okafor');
+    const row = sam.closest('tr');
+    expect(row).not.toBeNull();
+
+    expect(within(row!).getByRole('button', { name: 'Change role' })).toBeInTheDocument();
+    expect(within(row!).queryByRole('button', { name: 'Suspend' })).not.toBeInTheDocument();
+    expect(within(row!).queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'MFA' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Last login' })).not.toBeInTheDocument();
+  });
+
+  it('shows MFA status and last login in the row details menu', async () => {
+    server.use(capabilitiesHandler());
+    renderWithProviders(<MembersTab organizationId={TEST_ORG_ID} />);
+    const sam = await screen.findByText('Sam Okafor');
+    const row = sam.closest('tr');
+
+    fireEvent.click(within(row!).getByRole('button', { name: 'Details for Sam Okafor' }));
+
+    const mfa = await screen.findByRole('menuitem', { name: /MFA/ });
+    expect(mfa).toHaveTextContent('On');
+    expect(screen.getByRole('menuitem', { name: /Last login/ })).toBeInTheDocument();
   });
 
   it('filters by status and by search', async () => {
@@ -97,11 +123,12 @@ describe('MembersTab', () => {
     renderWithProviders(<MembersTab organizationId={TEST_ORG_ID} />);
     await screen.findByText('Sam Okafor');
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Suspended' }));
+    const statusGroup = screen.getByRole('radiogroup', { name: 'Status' });
+    fireEvent.click(within(statusGroup).getByRole('radio', { name: 'Suspended' }));
     expect(screen.queryByText('Sam Okafor')).not.toBeInTheDocument();
     expect(screen.getByText('Dana Feld')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('radio', { name: 'All' }));
+    fireEvent.click(within(statusGroup).getByRole('radio', { name: 'All' }));
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'oscar' } });
     await waitFor(() => expect(screen.queryByText('Dana Feld')).not.toBeInTheDocument());
     expect(screen.getByText('Oscar Porter')).toBeInTheDocument();
@@ -122,7 +149,7 @@ describe('MembersTab', () => {
     renderWithProviders(<MembersTab organizationId={TEST_ORG_ID} />);
     await screen.findByText('Sam Okafor');
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Change role' })[1]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Change role' })[1]!);
     expect(await screen.findByRole('dialog', { name: 'Change role' })).toBeInTheDocument();
     expect(screen.getByText('The new role takes effect immediately.')).toBeInTheDocument();
   });
@@ -132,45 +159,5 @@ describe('MembersTab', () => {
     renderWithProviders(<MembersTab organizationId={TEST_ORG_ID} />);
     await screen.findByText('Sam Okafor');
     expect(screen.queryByRole('button', { name: 'Invite member' })).not.toBeInTheDocument();
-  });
-});
-
-describe('ReviewTab', () => {
-  it('renders the server-derived role matrix and action sets', async () => {
-    server.use(capabilitiesHandler());
-    renderWithProviders(<ReviewTab organizationId={TEST_ORG_ID} />);
-
-    expect(await screen.findByText('Role capabilities')).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Super admin' })).toBeInTheDocument();
-    expect(screen.getByLabelText('device.read granted admin')).toBeInTheDocument();
-    expect(screen.getByLabelText('device.delete not granted viewer')).toBeInTheDocument();
-    expect(screen.getByText('Manage devices')).toBeInTheDocument();
-    expect(screen.getByText('Manage members')).toBeInTheDocument();
-  });
-});
-
-describe('AuditTab', () => {
-  it('renders access entries and opens the detail drawer', async () => {
-    server.use(capabilitiesHandler());
-    renderWithProviders(<AuditTab organizationId={TEST_ORG_ID} />);
-
-    expect(await screen.findByText('Changed the role of sam@acme.io')).toBeInTheDocument();
-    expect(screen.getByText('Suspended dana@acme.io')).toBeInTheDocument();
-    expect(screen.getByText('Invited ravi@acme.io')).toBeInTheDocument();
-
-    fireEvent.click(screen.getAllByRole('button', { name: 'View' })[0]);
-    expect(await screen.findByRole('dialog', { name: 'Changed the role of sam@acme.io' })).toBeInTheDocument();
-    expect(screen.getByText('203.0.113.7')).toBeInTheDocument();
-    expect(screen.getByText('sam@acme.io')).toBeInTheDocument();
-  });
-
-  it('filters audit entries by actor search', async () => {
-    server.use(capabilitiesHandler());
-    renderWithProviders(<AuditTab organizationId={TEST_ORG_ID} />);
-    await screen.findByText('Changed the role of sam@acme.io');
-
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'dana' } });
-    await waitFor(() => expect(screen.queryByText('Member role changed')).not.toBeInTheDocument());
-    expect(screen.getByText('Suspended dana@acme.io')).toBeInTheDocument();
   });
 });

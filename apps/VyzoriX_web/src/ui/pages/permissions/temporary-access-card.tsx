@@ -121,7 +121,7 @@ export function TemporaryAccessCard({ organizationId, members, onGrant }: Tempor
               {active.map((elevation) => {
                 const member = memberById.get(elevation.userId);
                 const manageable = member
-                  ? canManageRole(capabilities.myRole, member.role) && !isSelf(currentUser.id, member.userId)
+                  ? canManageRole(capabilities.myRole, member.role) && !isSelf(currentUser.id, member.user_id)
                   : false;
 
                 return (

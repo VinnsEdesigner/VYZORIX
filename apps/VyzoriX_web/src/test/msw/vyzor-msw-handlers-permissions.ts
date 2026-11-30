@@ -11,6 +11,7 @@ import {
 } from '../fixtures/permissions-fixtures';
 
 interface ElevationFixture {
+  delegable?: boolean;
   id: string;
   org_id: string;
   user_id: string;

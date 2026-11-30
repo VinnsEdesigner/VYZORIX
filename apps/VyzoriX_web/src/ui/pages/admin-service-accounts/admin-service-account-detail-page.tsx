@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useCapabilities } from '@/hooks/_shared/use-capabilities';
 import { css, cx } from '@emotion/css';
 import {
   Button,
@@ -302,6 +303,8 @@ function disabledSummary(account: ServiceAccount): string {
 function TokensSection({ account }: { account: ServiceAccount }) {
   const styles = useStyles2(getStyles);
   const table = useStyles2(filterTableStyles);
+  const capabilities = useCapabilities();
+  const canWrite = capabilities.can('service_accounts.write');
   const tokens = useServiceAccountTokens(account.id);
   const revoke = useRevokeServiceAccountToken();
   const rotate = useRotateServiceAccountToken();

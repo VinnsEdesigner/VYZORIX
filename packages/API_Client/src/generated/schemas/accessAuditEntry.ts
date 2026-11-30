@@ -15,6 +15,7 @@ export interface AccessAuditEntry {
   created_at?: number;
   id?: string;
   ip_address?: string;
+  message?: string;
   metadata?: AccessAuditEntryMetadata;
   new_value?: string;
   old_value?: string;

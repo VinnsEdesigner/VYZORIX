@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { css } from '@emotion/css';
+import { css, cx } from '@emotion/css';
 import { useNavigate } from '@tanstack/react-router';
 import {
   Button,
@@ -8,6 +8,8 @@ import {
   Input,
   LoadingPlaceholder,
   Modal,
+  Menu,
+  IconButton,
   useStyles2,
 } from '@vyzorix/ui';
 import type { ServiceAccount } from '@/hooks/service-accounts';
@@ -114,6 +116,7 @@ export function AdminServiceAccountsPage() {
 
 function ServiceAccountRow({ account, onOpen }: { account: ServiceAccount; onOpen: () => void }) {
   const table = useStyles2(filterTableStyles);
+  const styles = useStyles2(getStyles);
   const tokenCount = account.token_count ?? 0;
 
   return (
@@ -218,4 +221,5 @@ const formActionsStyle = css({ display: 'flex', justifyContent: 'flex-end', gap:
 
 const getStyles = () => ({
   search: css({ flex: '0 1 420px', minWidth: 240 }),
+  hideOnNarrow: css({ display: 'none', '@media (min-width: 720px)': { display: 'table-cell' } }),
 });

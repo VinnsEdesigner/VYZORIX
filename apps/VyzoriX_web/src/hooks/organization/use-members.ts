@@ -30,7 +30,7 @@ export function useRemoveMember() {
 }
 
 export function useUpdateMemberRole() {
-  return usePatchOrganizationsIdMembersMemberId();
+  return usePatchOrganizationsIdMembersMemberIdRole();
 }
 
 export function useInviteMember() {

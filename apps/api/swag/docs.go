@@ -17341,6 +17341,9 @@ const docTemplate = `{
                 "ip_address": {
                     "type": "string"
                 },
+                "message": {
+                    "type": "string"
+                },
                 "metadata": {
                     "type": "object",
                     "additionalProperties": {

@@ -1048,6 +1048,8 @@ definitions:
         type: string
       ip_address:
         type: string
+      message:
+        type: string
       metadata:
         additionalProperties:
           type: string

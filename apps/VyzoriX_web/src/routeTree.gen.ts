@@ -11,10 +11,12 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AlertsIndexRouteImport } from './routes/alerts/index'
+import { Route as ApiKeysIndexRouteImport } from './routes/api-keys/index'
 import { Route as AppsIndexRouteImport } from './routes/apps/index'
 import { Route as DevicesIndexRouteImport } from './routes/devices/index'
 import { Route as LogsIndexRouteImport } from './routes/logs/index'
 import { Route as NotificationsIndexRouteImport } from './routes/notifications/index'
+import { Route as OrganizationsNewRouteImport } from './routes/organizations/new'
 import { Route as PermissionsIndexRouteImport } from './routes/permissions/index'
 import { Route as ProfileIndexRouteImport } from './routes/profile/index'
 import { Route as ProfileAvatarRouteImport } from './routes/profile/avatar'
@@ -51,6 +53,11 @@ const AlertsIndexRoute = AlertsIndexRouteImport.update({
   path: '/alerts/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiKeysIndexRoute = ApiKeysIndexRouteImport.update({
+  id: '/api-keys/',
+  path: '/api-keys/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppsIndexRoute = AppsIndexRouteImport.update({
   id: '/apps/',
   path: '/apps/',
@@ -69,6 +76,11 @@ const LogsIndexRoute = LogsIndexRouteImport.update({
 const NotificationsIndexRoute = NotificationsIndexRouteImport.update({
   id: '/notifications/',
   path: '/notifications/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OrganizationsNewRoute = OrganizationsNewRouteImport.update({
+  id: '/organizations/new',
+  path: '/organizations/new',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PermissionsIndexRoute = PermissionsIndexRouteImport.update({
@@ -211,8 +223,10 @@ const AdminUsersUserIdActionsActionRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/organizations/new': typeof OrganizationsNewRoute
   '/profile/avatar': typeof ProfileAvatarRoute
   '/alerts/': typeof AlertsIndexRoute
+  '/api-keys/': typeof ApiKeysIndexRoute
   '/apps/': typeof AppsIndexRoute
   '/devices/': typeof DevicesIndexRoute
   '/logs/': typeof LogsIndexRoute
@@ -244,8 +258,10 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/organizations/new': typeof OrganizationsNewRoute
   '/profile/avatar': typeof ProfileAvatarRoute
   '/alerts': typeof AlertsIndexRoute
+  '/api-keys': typeof ApiKeysIndexRoute
   '/apps': typeof AppsIndexRoute
   '/devices': typeof DevicesIndexRoute
   '/logs': typeof LogsIndexRoute
@@ -278,8 +294,10 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/organizations/new': typeof OrganizationsNewRoute
   '/profile/avatar': typeof ProfileAvatarRoute
   '/alerts/': typeof AlertsIndexRoute
+  '/api-keys/': typeof ApiKeysIndexRoute
   '/apps/': typeof AppsIndexRoute
   '/devices/': typeof DevicesIndexRoute
   '/logs/': typeof LogsIndexRoute
@@ -313,8 +331,10 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/organizations/new'
     | '/profile/avatar'
     | '/alerts/'
+    | '/api-keys/'
     | '/apps/'
     | '/devices/'
     | '/logs/'
@@ -346,8 +366,10 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/organizations/new'
     | '/profile/avatar'
     | '/alerts'
+    | '/api-keys'
     | '/apps'
     | '/devices'
     | '/logs'
@@ -379,8 +401,10 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/organizations/new'
     | '/profile/avatar'
     | '/alerts/'
+    | '/api-keys/'
     | '/apps/'
     | '/devices/'
     | '/logs/'
@@ -413,8 +437,10 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  OrganizationsNewRoute: typeof OrganizationsNewRoute
   ProfileAvatarRoute: typeof ProfileAvatarRoute
   AlertsIndexRoute: typeof AlertsIndexRoute
+  ApiKeysIndexRoute: typeof ApiKeysIndexRoute
   AppsIndexRoute: typeof AppsIndexRoute
   DevicesIndexRoute: typeof DevicesIndexRoute
   LogsIndexRoute: typeof LogsIndexRoute
@@ -461,6 +487,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AlertsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api-keys/': {
+      id: '/api-keys/'
+      path: '/api-keys'
+      fullPath: '/api-keys/'
+      preLoaderRoute: typeof ApiKeysIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/apps/': {
       id: '/apps/'
       path: '/apps'
@@ -487,6 +520,13 @@ declare module '@tanstack/react-router' {
       path: '/notifications'
       fullPath: '/notifications/'
       preLoaderRoute: typeof NotificationsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/organizations/new': {
+      id: '/organizations/new'
+      path: '/organizations/new'
+      fullPath: '/organizations/new'
+      preLoaderRoute: typeof OrganizationsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/permissions/': {
@@ -669,8 +709,10 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  OrganizationsNewRoute: OrganizationsNewRoute,
   ProfileAvatarRoute: ProfileAvatarRoute,
   AlertsIndexRoute: AlertsIndexRoute,
+  ApiKeysIndexRoute: ApiKeysIndexRoute,
   AppsIndexRoute: AppsIndexRoute,
   DevicesIndexRoute: DevicesIndexRoute,
   LogsIndexRoute: LogsIndexRoute,

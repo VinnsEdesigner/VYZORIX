@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { css } from '@emotion/css';
 import { Button, Combobox, Field, Modal } from '@vyzorix/ui';
 import { assignableRoles, roleLabelKey } from '@vyzorix/api-client';
 import { useUpdateMemberRole } from '@/hooks/organization';
@@ -81,6 +82,6 @@ export function ChangeRoleDialog({
   );
 }
 
-const formStyle = { display: 'flex', flexDirection: 'column', gap: 16 } as const;
-const memberStyle = { color: 'inherit' } as const;
-const actionsStyle = { display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 } as const;
+const formStyle = css({ display: 'flex', flexDirection: 'column', gap: 16 });
+const memberStyle = css({ color: 'inherit' });
+const actionsStyle = css({ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 });

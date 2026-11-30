@@ -81,6 +81,7 @@ func (s *Server) accessAuditHandler(c *gin.Context) {
 		entry := &entries[i]
 		out = append(out, openapi.AccessAuditEntry{
 			ID:           entry.ID,
+			Message:      entry.Message,
 			CreatedAt:    entry.CreatedAt.UnixMilli(),
 			ActorID:      entry.UserID,
 			ActorEmail:   entry.ActorEmail,

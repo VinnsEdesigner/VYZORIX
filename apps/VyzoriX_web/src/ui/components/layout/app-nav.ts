@@ -11,11 +11,7 @@ export const pageTabs: Record<string, PageTabDef[]> = {
     { id: 'catalog', text: 'Catalog' },
     { id: 'exposure', text: 'Exposure' },
   ],
-  '/permissions': [
-    { id: 'members', text: 'Members' },
-    { id: 'review', text: 'Review' },
-    { id: 'audit', text: 'Audit' },
-  ],
+  '/permissions': [{ id: 'members', text: 'Members' }],
   '/telemetry': [{ id: 'overview', text: 'Overview' }],
   '/updates': [
     { id: 'overview', text: 'Overview' },

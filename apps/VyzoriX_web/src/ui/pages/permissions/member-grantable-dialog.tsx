@@ -22,7 +22,7 @@ export function MemberGrantableDialog({ organizationId, member, onDismiss }: Mem
   const styles = useStyles2(getStyles);
   const { t } = useVyzorTranslation();
   const { formatTimestamp } = usePreferencesFormat();
-  const { permissions, isLoading, isError, error } = useGrantablePermissions(organizationId, member.user_id);
+  const { permissions, isLoading, isError, error } = useGrantablePermissions(organizationId, member.user_id ?? '');
   const label = member.user_name || member.user_email || member.user_id || '';
 
   const sourceLabel = (source: string) => {

@@ -2019,6 +2019,7 @@ type PermissionCatalogResult struct {
 // Access-audit DTOs.
 type AccessAuditEntry struct {
 	ID           string            `json:"id"`
+	Message      string            `json:"message,omitempty"`
 	CreatedAt    int64             `json:"created_at"`
 	ActorID      string            `json:"actor_id"`
 	ActorEmail   string            `json:"actor_email"`

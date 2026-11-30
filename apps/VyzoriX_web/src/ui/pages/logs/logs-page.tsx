@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { css } from '@emotion/css';
-import { Button, Combobox, Icon, LoadingPlaceholder, Tabs, useStyles2, type VyzorixTheme } from '@vyzorix/ui';
+import { Button, Combobox, Icon, LoadingPlaceholder, Tabs, useStyles2, type VyzorixTheme, type TabItem } from '@vyzorix/ui';
 import { Page } from '@/ui/components/layout';
 import { EmptySurface, StatusSurface } from '@/ui/components/shared/surface-state';
 import { describeError } from '@/lib/error';
@@ -19,7 +19,7 @@ import { LogsVolumeView } from './logs-volume-view';
 
 export type LogsTab = 'entries' | 'volume';
 
-const SCOPE_TABS = [
+const SCOPE_TABS: TabItem<LogScope>[] = [
   { label: 'Mine', value: 'personal' as const, icon: 'user' as const },
   { label: 'Organisation', value: 'organization' as const, icon: 'users' as const },
   { label: 'Instance', value: 'instance' as const, icon: 'server' as const },
@@ -47,7 +47,7 @@ export function LogsPage({ tab = 'entries' }: { tab?: LogsTab }) {
   const canOrgLog = capabilities.can('audit.read');
   const canInstanceLog = capabilities.can('audit.read.instance', 'instance:*');
 
-  const tabs = useMemo(
+  const tabs: TabItem<LogScope>[] = useMemo(
     () =>
       SCOPE_TABS.flatMap((scopeTab) => {
         if (scopeTab.value === 'organization') {

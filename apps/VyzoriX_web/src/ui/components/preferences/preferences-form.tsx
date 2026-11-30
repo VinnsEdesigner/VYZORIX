@@ -23,6 +23,7 @@ import {
 export interface PreferencesFormProps {
   preferences: Preferences;
   scope: 'user' | 'org';
+  readOnly?: boolean;
   isLoading?: boolean;
   isSaving?: boolean;
   isError?: boolean;
@@ -83,6 +84,7 @@ export function PreferencesForm({
   onConfirm,
   description,
   savedMessage,
+  readOnly,
 }: PreferencesFormProps) {
   const styles = useStyles2(getStyles);
   const [draft, setDraft] = useState<Preferences>(preferences);

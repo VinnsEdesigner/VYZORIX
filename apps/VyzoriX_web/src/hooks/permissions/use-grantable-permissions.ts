@@ -4,6 +4,7 @@ export interface GrantablePermission {
   action: string;
   scope: string;
   source: 'role' | 'grant' | 'delegation';
+  expiresAt?: number;
 }
 
 // A member can grant what their role holds; without a dedicated backend endpoint
