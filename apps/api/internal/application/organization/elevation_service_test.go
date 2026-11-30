@@ -126,7 +126,7 @@ func newElevationFixture() (*ElevationService, *fakeMembers, *fakeGrants, *fakeE
 func TestElevationGrantByHigherRole(t *testing.T) {
 	svc, _, _, elevs, auditor := newElevationFixture()
 
-	e, err := svc.Grant(context.Background(), "org-1", "u-super", "u-viewer", "shell.execute", "devices:dev-1", 30, "debug", "203.0.113.7")
+	e, err := svc.Grant(context.Background(), GrantElevationInput{OrgID: "org-1", ActorID: "u-super", TargetUserID: "u-viewer", Action: "shell.execute", Scope: "devices:dev-1", TTLMinutes: 30, Reason: "debug", IPAddress: "203.0.113.7"})
 	if err != nil {
 		t.Fatalf("Grant: %v", err)
 	}
@@ -147,7 +147,7 @@ func TestElevationGrantByHigherRole(t *testing.T) {
 func TestElevationGrantRefusesEqualOrHigherRole(t *testing.T) {
 	svc, _, _, _, _ := newElevationFixture()
 
-	_, err := svc.Grant(context.Background(), "org-1", "u-admin", "u-super", "shell.execute", "devices:dev-1", 30, "", "")
+	_, err := svc.Grant(context.Background(), GrantElevationInput{OrgID: "org-1", ActorID: "u-admin", TargetUserID: "u-super", Action: "shell.execute", Scope: "devices:dev-1", TTLMinutes: 30, Reason: "", IPAddress: ""})
 	if !errors.Is(err, ErrElevationTargetRole) {
 		t.Fatalf("err = %v, want ErrElevationTargetRole", err)
 	}
@@ -157,7 +157,7 @@ func TestElevationGrantRefusesActionActorLacks(t *testing.T) {
 	svc, _, _, _, _ := newElevationFixture()
 
 	// An operator outranks a viewer but does not hold shell.execute (admin-only).
-	_, err := svc.Grant(context.Background(), "org-1", "u-op", "u-viewer", "shell.execute", "devices:dev-1", 30, "", "")
+	_, err := svc.Grant(context.Background(), GrantElevationInput{OrgID: "org-1", ActorID: "u-op", TargetUserID: "u-viewer", Action: "shell.execute", Scope: "devices:dev-1", TTLMinutes: 30, Reason: "", IPAddress: ""})
 	if !errors.Is(err, ErrElevationNotPermitted) {
 		t.Fatalf("err = %v, want ErrElevationNotPermitted", err)
 	}
@@ -171,7 +171,7 @@ func TestElevationGrantRefusesReLendingTemporaryAuthority(t *testing.T) {
 		ExpiresAt: time.Now().Add(time.Minute).UnixMilli(),
 	}}
 
-	_, err := svc.Grant(context.Background(), "org-1", "u-op", "u-viewer", "shell.execute", "devices:dev-1", 30, "", "")
+	_, err := svc.Grant(context.Background(), GrantElevationInput{OrgID: "org-1", ActorID: "u-op", TargetUserID: "u-viewer", Action: "shell.execute", Scope: "devices:dev-1", TTLMinutes: 30, Reason: "", IPAddress: ""})
 	if !errors.Is(err, ErrElevationNotPermitted) {
 		t.Fatalf("err = %v, want ErrElevationNotPermitted: a loan must not be re-lent", err)
 	}
@@ -180,7 +180,7 @@ func TestElevationGrantRefusesReLendingTemporaryAuthority(t *testing.T) {
 func TestElevationGrantRefusesSelf(t *testing.T) {
 	svc, _, _, _, _ := newElevationFixture()
 
-	_, err := svc.Grant(context.Background(), "org-1", "u-admin", "u-admin", "shell.execute", "devices:dev-1", 30, "", "")
+	_, err := svc.Grant(context.Background(), GrantElevationInput{OrgID: "org-1", ActorID: "u-admin", TargetUserID: "u-admin", Action: "shell.execute", Scope: "devices:dev-1", TTLMinutes: 30, Reason: "", IPAddress: ""})
 	if !errors.Is(err, ErrElevationSelf) {
 		t.Fatalf("err = %v, want ErrElevationSelf", err)
 	}
@@ -206,7 +206,7 @@ func TestElevationGrantValidatesActionScopeAndTTL(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := svc.Grant(context.Background(), "org-1", "u-super", "u-viewer", tc.action, tc.scope, tc.ttl, "", "")
+			_, err := svc.Grant(context.Background(), GrantElevationInput{OrgID: "org-1", ActorID: "u-super", TargetUserID: "u-viewer", Action: tc.action, Scope: tc.scope, TTLMinutes: tc.ttl, Reason: "", IPAddress: ""})
 			if !errors.Is(err, tc.wantErr) {
 				t.Fatalf("err = %v, want %v", err, tc.wantErr)
 			}

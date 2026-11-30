@@ -117,7 +117,7 @@ func TestRoleLadderIsCumulative(t *testing.T) {
 		for _, grant := range DefaultScopesForRole(roleLadder[i-1]) {
 			if !higher.Grants(grant.Action, grant.Scope) {
 				t.Errorf("%s does not include %s granted by %s",
-					roleLadder[i], grant.Action+"@"+grant.Scope, roleLadder[i-1])
+					roleLadder[i], string(grant.Action)+"@"+grant.Scope, roleLadder[i-1])
 			}
 		}
 	}

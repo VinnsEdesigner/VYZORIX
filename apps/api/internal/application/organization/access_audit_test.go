@@ -79,7 +79,7 @@ func newAccessAuditHarness(t *testing.T) *accessAuditHarness {
 			expires_at INTEGER
 		);
 		CREATE TABLE audit_logs (
-			id TEXT PRIMARY KEY, org_id TEXT, user_id TEXT, action TEXT NOT NULL,
+			id TEXT PRIMARY KEY, org_id TEXT, user_id TEXT, action TEXT NOT NULL, details TEXT,
 			resource_type TEXT, resource_id TEXT, ip_address TEXT, user_agent TEXT,
 			metadata TEXT, result TEXT NOT NULL, created_at INTEGER NOT NULL,
 			trace_id TEXT, risk_tier TEXT, actor_type TEXT, actor_email TEXT,
@@ -182,7 +182,7 @@ func TestMemberServiceWritesAccessAuditEvents(t *testing.T) {
 		t.Errorf("metadata = %+v", entry.Metadata)
 	}
 
-	if err := h.memberSvc.SuspendMember(ctx, "org-a", "member-target", "user-super"); err != nil {
+	if err := h.memberSvc.SuspendMember(ctx, "org-a", "member-target", "user-super", ""); err != nil {
 		t.Fatalf("suspend: %v", err)
 	}
 	suspended := h.waitFor(t, "org-a", audit.ActionMemberSuspended)
@@ -190,7 +190,7 @@ func TestMemberServiceWritesAccessAuditEvents(t *testing.T) {
 		t.Errorf("suspend old/new = %q/%q", suspended.OldValue, suspended.NewValue)
 	}
 
-	if err := h.memberSvc.ReinstateMember(ctx, "org-a", "member-target", "user-super"); err != nil {
+	if err := h.memberSvc.ReinstateMember(ctx, "org-a", "member-target", "user-super", ""); err != nil {
 		t.Fatalf("reinstate: %v", err)
 	}
 	reinstated := h.waitFor(t, "org-a", audit.ActionMemberReinstated)
@@ -198,7 +198,7 @@ func TestMemberServiceWritesAccessAuditEvents(t *testing.T) {
 		t.Errorf("reinstate old/new = %q/%q", reinstated.OldValue, reinstated.NewValue)
 	}
 
-	if err := h.memberSvc.RemoveMember(ctx, "org-a", "member-target", "user-super"); err != nil {
+	if err := h.memberSvc.RemoveMember(ctx, "org-a", "member-target", "user-super", ""); err != nil {
 		t.Fatalf("remove: %v", err)
 	}
 	removed := h.waitFor(t, "org-a", audit.ActionMemberRemoved)
@@ -247,7 +247,7 @@ func TestInvitationServiceWritesAccessAuditEvents(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create third invitation: %v", err)
 	}
-	if err := h.inviteSvc.CancelInvitation(ctx, "org-a", cancelInv.ID, "user-super", "super@acme.io"); err != nil {
+	if err := h.inviteSvc.CancelInvitation(ctx, cancelInv.ID); err != nil {
 		t.Fatalf("cancel invitation: %v", err)
 	}
 	revoked := h.waitFor(t, "org-a", audit.ActionInvitationRevoked)

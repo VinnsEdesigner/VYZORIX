@@ -1,6 +1,7 @@
 package search
 
 import (
+	"strings"
 	"context"
 	"database/sql"
 	"path/filepath"

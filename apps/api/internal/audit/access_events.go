@@ -3,27 +3,32 @@ package audit
 import "context"
 
 const (
-	ActionMemberRoleChanged           Action = "member_role_changed"
-	ActionMemberSuspended             Action = "member_suspended"
-	ActionMemberReinstated            Action = "member_reinstated"
-	ActionMemberRemoved               Action = "member_removed"
-	ActionMemberOwnershipTransferred  Action = "member_ownership_transferred"
-	ActionInvitationCreated           Action = "invitation_created"
-	ActionInvitationRevoked           Action = "invitation_revoked"
-	ActionInvitationAccepted          Action = "invitation_accepted"
-	ActionInvitationRejected          Action = "invitation_rejected"
+	ActionMemberInvited                   Action = "member_invited"
+	ActionMemberJoined                    Action = "member_joined"
+	ActionMemberRoleChanged               Action = "member_role_changed"
+	ActionMemberSuspended                 Action = "member_suspended"
+	ActionMemberReinstated                Action = "member_reinstated"
+	ActionMemberRemoved                   Action = "member_removed"
+	ActionMemberOwnershipTransferred      Action = "member_ownership_transferred"
+	ActionInvitationCreated               Action = "invitation_created"
+	ActionInvitationRevoked               Action = "invitation_revoked"
+	ActionInvitationAccepted              Action = "invitation_accepted"
+	ActionInvitationRejected              Action = "invitation_rejected"
+	ActionOrgPolicyChanged                Action = "org_policy_changed"
+	ActionOrgPreferenceChanged            Action = "org_preference_changed"
+	ActionOrgPreferenceEnforcementChanged Action = "org_preference_enforcement_changed"
 )
 
 var accessActions = []Action{
-	ActionInvitationAccepted,
-	ActionInvitationCreated,
-	ActionInvitationRejected,
-	ActionInvitationRevoked,
-	ActionMemberOwnershipTransferred,
-	ActionMemberReinstated,
+	ActionMemberInvited,
+	ActionMemberJoined,
 	ActionMemberRemoved,
+	ActionMemberReinstated,
 	ActionMemberRoleChanged,
 	ActionMemberSuspended,
+	ActionOrgPolicyChanged,
+	ActionOrgPreferenceChanged,
+	ActionOrgPreferenceEnforcementChanged,
 }
 
 // AccessActions returns the access-audit event names, sorted.

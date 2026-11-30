@@ -91,7 +91,7 @@ func auditHandlerTestServer(t *testing.T) (*Server, *audit.Repository) {
 
 	if _, err := db.Exec(`
 		CREATE TABLE audit_logs (
-			id TEXT PRIMARY KEY, org_id TEXT, user_id TEXT, action TEXT NOT NULL,
+			id TEXT PRIMARY KEY, org_id TEXT, user_id TEXT, action TEXT NOT NULL, details TEXT,
 			resource_type TEXT, resource_id TEXT, ip_address TEXT, user_agent TEXT,
 			metadata TEXT, result TEXT NOT NULL, created_at INTEGER NOT NULL,
 			trace_id TEXT, risk_tier TEXT, actor_type TEXT, actor_email TEXT,
