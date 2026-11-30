@@ -161,7 +161,7 @@ func TestAccessAuditHandlerFiltersActionAndSearch(t *testing.T) {
 	logAccessEntry(t, repo, audit.Entry{OrgID: "org-a", ActorEmail: "nina@acme.io", Action: audit.ActionMemberInvited})
 
 	ctx, recorder := permissionTestContext(t, http.MethodGet,
-		"/v1/organizations/org-a/audit?action=invitation_created&q=nina", "org-a", "org-a")
+		"/v1/organizations/org-a/audit?action=member_invited&q=nina", "org-a", "org-a")
 	server.accessAuditHandler(ctx)
 
 	if recorder.Code != http.StatusOK {

@@ -31,7 +31,10 @@ func newAccessAuditHarness(t *testing.T) *accessAuditHarness {
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}
-	t.Cleanup(func() { _ = db.Close() })
+	// One connection: an in-memory DB is per-connection, and the async audit writer
+	// runs on a separate goroutine, so all writers/readers must share the same conn.
+	db.SetMaxOpenConns(1)
+		t.Cleanup(func() { _ = db.Close() })
 
 	if _, err := db.Exec(`
 		CREATE TABLE users (
@@ -247,7 +250,7 @@ func TestInvitationServiceWritesAccessAuditEvents(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create third invitation: %v", err)
 	}
-	if err := h.inviteSvc.CancelInvitation(ctx, cancelInv.ID); err != nil {
+	if err := h.inviteSvc.CancelInvitation(ctx, "org-a", cancelInv.ID, "user-super", "super@acme.io"); err != nil {
 		t.Fatalf("cancel invitation: %v", err)
 	}
 	revoked := h.waitFor(t, "org-a", audit.ActionInvitationRevoked)

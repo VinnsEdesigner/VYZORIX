@@ -2,6 +2,7 @@ package permission
 
 import (
 	"context"
+	"time"
 )
 
 // Evaluator resolves a user's effective scoped permissions within an
@@ -17,7 +18,13 @@ type Evaluator struct {
 // action sets into base actions.
 func UnionScopes(role string, custom []*ResourcePermission) ScopedPermissions {
 	scopes := DefaultScopesForRole(role)
+	now := time.Now().UnixMilli()
 	for _, g := range custom {
+		// A lapsed elevation never grants authority, even if it is still in the
+		// slice (a stale cache or a hand-built set must not outlive the deadline).
+		if g.ExpiresAt != 0 && g.ExpiresAt <= now {
+			continue
+		}
 		for _, a := range g.Actions {
 			scopes = append(scopes, ScopedPermission{Action: a, Scope: g.Scope})
 		}

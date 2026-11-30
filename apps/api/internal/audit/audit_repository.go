@@ -266,6 +266,10 @@ func (r *Repository) List(ctx context.Context, q Query) ([]Entry, error) {
 		FROM audit_logs WHERE 1=1
 	`
 	args := []any{}
+	if q.InstanceOnly {
+		query += "  AND (org_id IS NULL OR org_id = '') AND action = 'admin_action'"
+	}
+
 
 	if q.UserID != "" {
 		query += " AND user_id = ?"
@@ -395,6 +399,10 @@ func (r *Repository) List(ctx context.Context, q Query) ([]Entry, error) {
 func (r *Repository) Count(ctx context.Context, q Query) (int, error) {
 	query := `SELECT COUNT(*) FROM audit_logs WHERE 1=1`
 	args := []any{}
+	if q.InstanceOnly {
+		query += "  AND (org_id IS NULL OR org_id = '') AND action = 'admin_action'"
+	}
+
 
 	if q.UserID != "" {
 		query += " AND user_id = ?"
@@ -430,6 +438,14 @@ func (r *Repository) Count(ctx context.Context, q Query) (int, error) {
 		query += " AND created_at <= ?"
 
 		args = append(args, q.EndTime.UnixMilli())
+	}
+
+	if q.Search != "" {
+		like := "%" + escapeLike(q.Search) + "%"
+		query += " AND (action LIKE ? ESCAPE '\\' OR resource_type LIKE ? ESCAPE '\\'" +
+			" OR resource_id LIKE ? ESCAPE '\\' OR trace_id LIKE ? ESCAPE '\\'" +
+			" OR actor_email LIKE ? ESCAPE '\\')"
+		args = append(args, like, like, like, like, like)
 	}
 
 	var count int
@@ -505,6 +521,10 @@ func (r *Repository) Facets(ctx context.Context, q Query) (*Facets, error) {
 func (r *Repository) facetColumn(ctx context.Context, q Query, column string) ([]FacetCount, error) {
 	query := "SELECT " + column + ", COUNT(*) FROM audit_logs WHERE 1=1"
 	args := []any{}
+	if q.InstanceOnly {
+		query += "  AND (org_id IS NULL OR org_id = '') AND action = 'admin_action'"
+	}
+
 
 	if q.UserID != "" {
 		query += " AND user_id = ?"
@@ -612,6 +632,10 @@ const defaultVolumeSeries = VolumeByResult
 func volumeWhere(q Query) (string, []any) {
 	where := " WHERE 1=1"
 	args := []any{}
+	if q.InstanceOnly {
+		where += "  AND (org_id IS NULL OR org_id = '') AND action = 'admin_action'"
+	}
+
 
 	if q.UserID != "" {
 		where += " AND user_id = ?"

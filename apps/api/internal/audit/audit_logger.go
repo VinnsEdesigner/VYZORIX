@@ -203,7 +203,13 @@ func sanitizeEntry(entry *Entry) *Entry {
 	out := *entry
 	r := redaction.DefaultRedactor
 
-	out.Metadata = r.RedactMapKey(entry.Metadata)
+	if IsAccessAction(string(entry.Action)) {
+		// Access metadata is structured identity (target_email/role/status), what an
+		// access review reads; keep it verbatim. Other audit metadata is free text.
+		out.Metadata = entry.Metadata
+	} else {
+		out.Metadata = r.RedactMapKey(entry.Metadata)
+	}
 	out.OldValue = r.Redact(entry.OldValue)
 	out.NewValue = r.Redact(entry.NewValue)
 	out.UserAgent = r.Redact(entry.UserAgent)

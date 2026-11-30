@@ -40,9 +40,22 @@ func AccessActions() []string {
 	return out
 }
 
-// IsAccessAction reports whether action belongs to the access audit.
+var invitationAccessActions = []Action{
+	ActionInvitationCreated,
+	ActionInvitationAccepted,
+	ActionInvitationRejected,
+	ActionInvitationRevoked,
+}
+
+// IsAccessAction reports whether action belongs to the access audit (the vocabulary
+// list, plus invitation lifecycle which is access-identifying for redaction purposes).
 func IsAccessAction(action string) bool {
 	for _, known := range accessActions {
+		if string(known) == action {
+			return true
+		}
+	}
+	for _, known := range invitationAccessActions {
 		if string(known) == action {
 			return true
 		}

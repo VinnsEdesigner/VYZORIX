@@ -1,10 +1,10 @@
 package organization
 
 import (
-	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/audit"
 	"context"
 	"errors"
 	"fmt"
+	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/audit"
 	"log/slog"
 	"strings"
 	"sync"
@@ -93,7 +93,7 @@ type InvitationService struct {
 	policy         InvitationPolicySource
 	baseURL        string
 	emailWg        sync.WaitGroup
-	auditLogger *audit.Logger
+	auditLogger    *audit.Logger
 }
 
 // SetPolicySource wires the organisation policy reader. Optional: when unset the
@@ -136,6 +136,11 @@ func NewInvitationService(
 	}
 }
 
+// SetAuditLogger wires access-change auditing. Nil disables it.
+func (s *InvitationService) SetAuditLogger(logger *audit.Logger) {
+	s.auditLogger = logger
+}
+
 // Shutdown waits for all pending email goroutines to complete.
 func (s *InvitationService) Shutdown(ctx context.Context) error {
 	done := make(chan struct{})
@@ -175,6 +180,7 @@ func (s *InvitationService) CreateInvitation(ctx context.Context, orgID, inviter
 	s.sendInvitationEmailAsync(inv, email, member.UserName, org.Name)
 	s.logInvitationCreated(orgID, email, role, inviterID)
 	s.metrics.InvitationSent()
+	s.writeInvitationEvent(ctx, orgID, inviterID, member.UserEmail, audit.ActionInvitationCreated, inv, "", invitationStatusJSON(inv.Status))
 
 	return inv, nil
 }
@@ -381,8 +387,22 @@ func (s *InvitationService) GetInvitationByID(ctx context.Context, invitationID 
 }
 
 // CancelInvitation cancels/deletes an invitation.
-func (s *InvitationService) CancelInvitation(ctx context.Context, invitationID string) error {
-	return s.invitationRepo.Delete(ctx, invitationID)
+func (s *InvitationService) CancelInvitation(ctx context.Context, orgID, invitationID, actorID, actorEmail string) error {
+	inv, err := s.invitationRepo.FindByID(ctx, invitationID)
+	if err != nil {
+		return err
+	}
+	if inv.OrganizationID != orgID {
+		return ErrInvitationNotFound
+	}
+
+	if err := s.invitationRepo.Delete(ctx, invitationID); err != nil {
+		return err
+	}
+
+	s.writeInvitationEvent(ctx, orgID, actorID, actorEmail, audit.ActionInvitationRevoked, inv,
+		invitationStatusJSON(organization.InvitationStatusPending), invitationStatusJSON("revoked"))
+	return nil
 }
 
 // AcceptInvitation accepts an invitation (for authenticated users).
@@ -390,6 +410,7 @@ func (s *InvitationService) CancelInvitation(ctx context.Context, invitationID s
 //nolint:gocyclo // tx callback with validation, capacity check, member creation, session update
 func (s *InvitationService) AcceptInvitation(ctx context.Context, token, userID, userEmail, notes string) (*organization.OrganizationMember, error) {
 	var resultMember *organization.OrganizationMember
+	var acceptedInvitation *organization.Invitation
 	err := s.txManager.WithTx(ctx, func(txCtx context.Context) error {
 		inv, err := s.invitationRepo.FindByToken(txCtx, token)
 		if err != nil {
@@ -494,6 +515,7 @@ func (s *InvitationService) AcceptInvitation(ctx context.Context, token, userID,
 
 			// Store member reference for return value.
 			resultMember = member
+			acceptedInvitation = inv
 		}
 
 		// Accepting an invite activates the org on all of the user's sessions.
@@ -551,6 +573,12 @@ func (s *InvitationService) AcceptInvitation(ctx context.Context, token, userID,
 
 	if err == nil {
 		s.metrics.InvitationAccepted()
+		if acceptedInvitation != nil {
+			s.writeInvitationEvent(ctx, acceptedInvitation.OrganizationID, userID, userEmail,
+				audit.ActionInvitationAccepted, acceptedInvitation,
+				invitationStatusJSON(organization.InvitationStatusPending),
+				invitationStatusJSON(acceptedInvitation.Status))
+		}
 	}
 	return resultMember, err
 }
@@ -588,7 +616,8 @@ func (s *InvitationService) sendAcceptedNotification(inv *organization.Invitatio
 
 // RejectInvitation rejects an invitation.
 func (s *InvitationService) RejectInvitation(ctx context.Context, token, userID, userEmail, notes string) error {
-	return s.txManager.WithTx(ctx, func(txCtx context.Context) error {
+	var rejectedInvitation *organization.Invitation
+	err := s.txManager.WithTx(ctx, func(txCtx context.Context) error {
 		inv, err := s.invitationRepo.FindByToken(txCtx, token)
 		if err != nil {
 			if errors.Is(err, organization.ErrInvitationNotFound) {
@@ -655,8 +684,17 @@ func (s *InvitationService) RejectInvitation(ctx context.Context, token, userID,
 			}()
 		}
 
+		rejectedInvitation = inv
 		return nil
 	})
+
+	if err == nil && rejectedInvitation != nil {
+		s.writeInvitationEvent(ctx, rejectedInvitation.OrganizationID, userID, userEmail,
+			audit.ActionInvitationRejected, rejectedInvitation,
+			invitationStatusJSON(organization.InvitationStatusPending),
+			invitationStatusJSON(rejectedInvitation.Status))
+	}
+	return err
 }
 
 // ListInvitationsByOrganization lists all invitations for an organization.
@@ -785,5 +823,27 @@ func (s *InvitationService) ExpireStaleInvitations(ctx context.Context) (int64, 
 	return expired, nil
 }
 
-// SetAuditLogger wires the access-audit logger (optional).
-func (s *InvitationService) SetAuditLogger(a *audit.Logger) { s.auditLogger = a }
+
+func (s *InvitationService) writeInvitationEvent(
+	ctx context.Context,
+	orgID, actorID, actorEmail string,
+	action audit.Action,
+	invitation *organization.Invitation,
+	oldValue, newValue string,
+) {
+	writeAccessEvent(ctx, s.auditLogger, audit.AccessEvent{
+		OrgID:        orgID,
+		ActorID:      actorID,
+		ActorEmail:   actorEmail,
+		Action:       action,
+		ResourceType: "invitation",
+		ResourceID:   invitation.ID,
+		Result:       audit.ResultSuccess,
+		OldValue:     oldValue,
+		NewValue:     newValue,
+		Metadata: map[string]string{
+			"email": string(invitation.Email),
+			"role":  string(invitation.Role),
+		},
+	})
+}

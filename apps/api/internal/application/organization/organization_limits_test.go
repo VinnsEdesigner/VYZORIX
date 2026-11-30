@@ -16,7 +16,11 @@ import (
 func limitsService(t *testing.T) (*OrganizationService, *storage.OrganizationStorage, *storage.MemberStorage) {
 	t.Helper()
 
-	db, err := storage.Open(storage.DefaultConfig(filepath.Join(t.TempDir(), "org-limits.db")))
+	cfg := storage.DefaultConfig(filepath.Join(t.TempDir(), "org-limits.db"))
+// These tests use synthetic user IDs; FK enforcement would reject the owner
+// membership, so turn it off for the caps check (it is on in production).
+cfg.ForeignKeys = false
+db, err := storage.Open(cfg)
 	if err != nil {
 		t.Fatalf("open storage: %v", err)
 	}

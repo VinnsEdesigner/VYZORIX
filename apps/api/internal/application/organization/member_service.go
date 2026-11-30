@@ -263,6 +263,8 @@ func (s *MemberService) RemoveMember(ctx context.Context, orgID, memberID, actor
 		}
 	}
 
+	previousStatus := member.Lifecycle
+
 	// Soft delete the membership.
 	if err := s.memberRepo.SoftDelete(ctx, memberID); err != nil {
 		return err
@@ -293,11 +295,18 @@ func (s *MemberService) RemoveMember(ctx context.Context, orgID, memberID, actor
 		}
 	}
 
-	s.logger.Info("member removed from organization",
-		"org_id", orgID,
-		"member_id", memberID,
-		"actor_id", actorUserID,
-	)
+	writeAccessEvent(ctx, s.auditLogger, audit.AccessEvent{
+		OrgID:        orgID,
+		ActorID:      actorUserID,
+		ActorEmail:   actorMember.UserEmail,
+		Action:       audit.ActionMemberRemoved,
+		ResourceType: "member",
+		ResourceID:   memberID,
+		Result:       audit.ResultSuccess,
+		OldValue:     statusJSON(previousStatus),
+		NewValue:     statusJSON(organization.MemberLifecycleRemoved),
+		Metadata:     memberAuditMetadata(member),
+	})
 
 	s.notifyAccessChange(ctx, orgID, member, actorUserID, "removed", reason, string(member.Role), "")
 
@@ -345,17 +354,24 @@ func (s *MemberService) UpdateMemberRole(ctx context.Context, orgID, memberID, a
 	}
 
 	// Update the role.
+	previousRole := member.Role
 	member.Role = newRole
 	if err := s.memberRepo.Update(ctx, member); err != nil {
 		return nil, err
 	}
 
-	s.logger.Info("member role updated",
-		"org_id", orgID,
-		"member_id", memberID,
-		"new_role", newRole,
-		"actor_id", actorUserID,
-	)
+	writeAccessEvent(ctx, s.auditLogger, audit.AccessEvent{
+		OrgID:        orgID,
+		ActorID:      actorUserID,
+		ActorEmail:   actorMember.UserEmail,
+		Action:       audit.ActionMemberRoleChanged,
+		ResourceType: "member",
+		ResourceID:   memberID,
+		Result:       audit.ResultSuccess,
+		OldValue:     roleJSON(previousRole),
+		NewValue:     roleJSON(newRole),
+		Metadata:     memberAuditMetadata(member),
+	})
 
 	return member, nil
 }
@@ -648,6 +664,8 @@ func (s *MemberService) SuspendMember(ctx context.Context, orgID, memberID, acto
 		return errors.New("member is already suspended")
 	}
 
+	previousStatus := member.Lifecycle
+
 	// Use domain method to suspend.
 	if err := member.Suspend(); err != nil {
 		return err
@@ -657,11 +675,18 @@ func (s *MemberService) SuspendMember(ctx context.Context, orgID, memberID, acto
 		return err
 	}
 
-	s.logger.Info("member suspended",
-		"org_id", orgID,
-		"member_id", memberID,
-		"actor_id", actorUserID,
-	)
+	writeAccessEvent(ctx, s.auditLogger, audit.AccessEvent{
+		OrgID:        orgID,
+		ActorID:      actorUserID,
+		ActorEmail:   actorMember.UserEmail,
+		Action:       audit.ActionMemberSuspended,
+		ResourceType: "member",
+		ResourceID:   memberID,
+		Result:       audit.ResultSuccess,
+		OldValue:     statusJSON(previousStatus),
+		NewValue:     statusJSON(organization.MemberLifecycleSuspended),
+		Metadata:     memberAuditMetadata(member),
+	})
 
 	// Tell the person, on every channel they enabled. A suspension whose reason the
 	// member cannot see is indistinguishable from a bug, so the reason travels with it.
@@ -710,6 +735,8 @@ func (s *MemberService) ReinstateMember(ctx context.Context, orgID, memberID, ac
 		return errors.New("member is not suspended")
 	}
 
+	previousStatus := member.Lifecycle
+
 	// Use domain method to reinstate.
 	if err := member.Reinstate(); err != nil {
 		return err
@@ -719,11 +746,18 @@ func (s *MemberService) ReinstateMember(ctx context.Context, orgID, memberID, ac
 		return err
 	}
 
-	s.logger.Info("member reinstated",
-		"org_id", orgID,
-		"member_id", memberID,
-		"actor_id", actorUserID,
-	)
+	writeAccessEvent(ctx, s.auditLogger, audit.AccessEvent{
+		OrgID:        orgID,
+		ActorID:      actorUserID,
+		ActorEmail:   actorMember.UserEmail,
+		Action:       audit.ActionMemberReinstated,
+		ResourceType: "member",
+		ResourceID:   memberID,
+		Result:       audit.ResultSuccess,
+		OldValue:     statusJSON(previousStatus),
+		NewValue:     statusJSON(organization.MemberLifecycleActive),
+		Metadata:     memberAuditMetadata(member),
+	})
 
 	s.notifyAccessChange(ctx, orgID, member, actorUserID, "reinstated", reason, string(member.Role), string(member.Role))
 

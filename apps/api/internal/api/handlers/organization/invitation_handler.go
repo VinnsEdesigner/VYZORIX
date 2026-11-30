@@ -590,7 +590,7 @@ func (h *InvitationHandler) Delete(c *gin.Context) {
 		return
 	}
 
-	if err := h.invitationService.CancelInvitation(c.Request.Context(), invitationID); err != nil {
+	if err := h.invitationService.CancelInvitation(c.Request.Context(), inv.OrganizationID, invitationID, user.ID, user.Email); err != nil {
 		h.presenter.InternalError(c, "failed to delete invitation")
 		return
 	}

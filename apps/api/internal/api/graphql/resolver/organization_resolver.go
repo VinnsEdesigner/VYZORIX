@@ -843,7 +843,7 @@ func (r *Resolver) CancelInvitation(p graphql.ResolveParams) (interface{}, error
 		return nil, r.Presenter.ForbiddenError("insufficient permissions to cancel invitation")
 	}
 
-	err = r.InvitationService.CancelInvitation(ctx, id)
+	err = r.InvitationService.CancelInvitation(ctx, inv.OrganizationID, id, op.ID, op.Email)
 	if err != nil {
 		return nil, r.Presenter.InternalError("failed to cancel invitation")
 	}

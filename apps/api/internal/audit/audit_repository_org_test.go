@@ -49,7 +49,7 @@ func auditTestDB(t *testing.T) *sql.DB {
 func logAuditEntry(t *testing.T, repo *Repository, entry Entry) {
 	t.Helper()
 	if entry.ID == "" {
-		entry.ID = "entry-" + entry.OrgID + "-" + entry.Action.String()
+		entry.ID = "entry-" + entry.OrgID + "-" + entry.Action.String() + "-" + time.Now().Format("150405.000000000")
 	}
 	if entry.CreatedAt.IsZero() {
 		entry.CreatedAt = time.Now()

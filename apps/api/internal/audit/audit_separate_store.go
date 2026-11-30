@@ -89,6 +89,10 @@ func createAuditSchema(db *sql.DB) error {
 		return err
 	}
 
+	// A legacy audit_logs created before org-scoped auditing lacks org_id; add it
+	// (ignore the duplicate-column error when it already exists).
+	_, _ = db.ExecContext(context.Background(), `ALTER TABLE audit_logs ADD COLUMN org_id TEXT`)
+
 	return nil
 }
 
@@ -105,13 +109,14 @@ func (r *SeparateDBRepository) Log(ctx context.Context, entry *Entry) error {
 	}
 
 	query := `
-		INSERT INTO audit_logs (id, user_id, action, resource_type, resource_id, ip_address, user_agent, result, metadata, created_at, trace_id, risk_tier, actor_type, actor_email, old_value, new_value)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		INSERT INTO audit_logs (id, user_id, org_id, action, resource_type, resource_id, ip_address, user_agent, result, metadata, created_at, trace_id, risk_tier, actor_type, actor_email, old_value, new_value)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 
 	_, err := r.db.ExecContext(ctx, query,
 		entry.ID,
 		entry.UserID,
+		entry.OrgID,
 		string(entry.Action),
 		entry.ResourceType,
 		entry.ResourceID,
