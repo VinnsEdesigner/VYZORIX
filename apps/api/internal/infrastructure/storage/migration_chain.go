@@ -3,7 +3,6 @@ package storage
 import (
 	"database/sql"
 
-	mig "github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/storage/migrations"
 )
 
 // Migration is one ordered step. Tests apply a prefix of the chain, so the
@@ -19,7 +18,7 @@ type Migration struct {
 var migrations = migrationChain()
 
 func migrationChain() []Migration {
-	steps := mig.Steps()
+	steps := Steps()
 
 	out := make([]Migration, 0, len(steps))
 	for _, s := range steps {
@@ -30,5 +29,5 @@ func migrationChain() []Migration {
 }
 
 func runMigrations(db *sql.DB) error {
-	return mig.Run(db)
+	return Run(db)
 }
