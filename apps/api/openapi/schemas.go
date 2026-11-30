@@ -2041,3 +2041,15 @@ type AccessAuditListResult struct {
 	Limit      int                `json:"limit"`
 	TotalPages int                `json:"total_pages"`
 }
+
+// GrantablePermission is one permission a user is allowed to grant in an org.
+type GrantablePermission struct {
+	Action    string `json:"action"`
+	Scope     string `json:"scope"`
+	Source    string `json:"source"`
+	ExpiresAt *int64 `json:"expires_at,omitempty"`
+}
+
+type GrantablePermissionListResult struct {
+	Permissions []GrantablePermission `json:"permissions"`
+}

@@ -9,8 +9,10 @@ import type {
   Elevation,
   ElevationListResult,
   GetOrganizationsIdElevationsParams,
+  GetOrganizationsIdGrantableParams,
   GetOrganizationsIdMembersParams,
   GrantElevationRequest,
+  GrantablePermissionListResult,
   MemberActionRequest,
   MessageResult,
   OrganizationMember,
@@ -65,6 +67,20 @@ const deleteOrganizationsIdElevationsElevationId = (
  options?: SecondParameter<typeof customAxios<SuccessResult>>,) => {
       return customAxios<SuccessResult>(
       {url: `/organizations/${id}/elevations/${elevationId}`, method: 'DELETE'
+    },
+      options);
+    }
+  /**
+ * Returns the (action, scope, source) set a member may grant to others.
+ * @summary List permissions a user can grant
+ */
+const getOrganizationsIdGrantable = (
+    id: string,
+    params?: GetOrganizationsIdGrantableParams,
+ options?: SecondParameter<typeof customAxios<GrantablePermissionListResult>>,) => {
+      return customAxios<GrantablePermissionListResult>(
+      {url: `/organizations/${id}/grantable`, method: 'GET',
+        params
     },
       options);
     }
@@ -181,10 +197,11 @@ const postOrganizationsIdMembersMemberIdTransfer = (
     },
       options);
     }
-  return {getOrganizationsIdElevations,postOrganizationsIdElevations,deleteOrganizationsIdElevationsElevationId,postOrganizationsIdLeave,getOrganizationsIdMembers,getOrganizationsIdMembersMemberId,deleteOrganizationsIdMembersMemberId,postOrganizationsIdMembersMemberIdReinstate,patchOrganizationsIdMembersMemberIdRole,postOrganizationsIdMembersMemberIdSuspend,postOrganizationsIdMembersMemberIdTransfer}};
+  return {getOrganizationsIdElevations,postOrganizationsIdElevations,deleteOrganizationsIdElevationsElevationId,getOrganizationsIdGrantable,postOrganizationsIdLeave,getOrganizationsIdMembers,getOrganizationsIdMembersMemberId,deleteOrganizationsIdMembersMemberId,postOrganizationsIdMembersMemberIdReinstate,patchOrganizationsIdMembersMemberIdRole,postOrganizationsIdMembersMemberIdSuspend,postOrganizationsIdMembersMemberIdTransfer}};
 export type GetOrganizationsIdElevationsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMembers>['getOrganizationsIdElevations']>>>
 export type PostOrganizationsIdElevationsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMembers>['postOrganizationsIdElevations']>>>
 export type DeleteOrganizationsIdElevationsElevationIdResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMembers>['deleteOrganizationsIdElevationsElevationId']>>>
+export type GetOrganizationsIdGrantableResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMembers>['getOrganizationsIdGrantable']>>>
 export type PostOrganizationsIdLeaveResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMembers>['postOrganizationsIdLeave']>>>
 export type GetOrganizationsIdMembersResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMembers>['getOrganizationsIdMembers']>>>
 export type GetOrganizationsIdMembersMemberIdResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMembers>['getOrganizationsIdMembersMemberId']>>>

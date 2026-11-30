@@ -1466,6 +1466,17 @@ export interface GrantInstanceRoleRequest {
   user_id?: string;
 }
 
+export interface GrantablePermission {
+  action?: string;
+  expires_at?: number;
+  scope?: string;
+  source?: string;
+}
+
+export interface GrantablePermissionListResult {
+  permissions?: GrantablePermission[];
+}
+
 export interface InboxAckRequest {
   action?: string;
   notes?: string;
@@ -3097,6 +3108,13 @@ q?: string;
 export type GetOrganizationsIdElevationsParams = {
 /**
  * filter to one user
+ */
+user_id?: string;
+};
+
+export type GetOrganizationsIdGrantableParams = {
+/**
+ * user id (defaults to the caller)
  */
 user_id?: string;
 };

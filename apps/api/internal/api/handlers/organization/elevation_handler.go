@@ -2,6 +2,7 @@ package organization
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/adapters/response"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/middleware"
@@ -200,4 +201,49 @@ func elevationJSON(e *permission.Elevation) openapi.Elevation {
 	}
 
 	return out
+}
+
+// Grantable handles GET /v1/organizations/:id/grantable.
+// @Summary      List permissions a user can grant
+// @Description  Returns the (action, scope, source) set a member may grant to others.
+// @Tags         members
+// @Produce      json
+// @Param        id       path   string  true   "organization ID"
+// @Param        user_id  query  string  false  "user id (defaults to the caller)"
+// @Success      200  {object}  openapi.GrantablePermissionListResult  "grantable permissions"
+// @Failure      400  {object}  openapi.ErrorResponse  "bad request"
+// @Failure      401  {object}  openapi.ErrorResponse  "not authenticated"
+// @Router       /organizations/{id}/grantable [get]
+func (h *ElevationHandler) Grantable(c *gin.Context) {
+	orgID := c.Param("id")
+	userID := strings.TrimSpace(c.Query("user_id"))
+	if userID == "" {
+		if user := middleware.GetUserFromContext(c); user != nil {
+			userID = user.ID
+		}
+	}
+	if orgID == "" || userID == "" {
+		h.presenter.BadRequest(c, "organization id and user id are required")
+
+		return
+	}
+
+	perms, err := h.service.Grantable(c.Request.Context(), orgID, userID)
+	if err != nil {
+		h.writeElevationError(c, err)
+
+		return
+	}
+
+	out := make([]openapi.GrantablePermission, 0, len(perms))
+	for _, p := range perms {
+		item := openapi.GrantablePermission{Action: p.Action, Scope: p.Scope, Source: p.Source}
+		if p.ExpiresAt != 0 {
+			expires := p.ExpiresAt
+			item.ExpiresAt = &expires
+		}
+		out = append(out, item)
+	}
+
+	h.presenter.OK(c, openapi.GrantablePermissionListResult{Permissions: out})
 }

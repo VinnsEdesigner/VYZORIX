@@ -2315,6 +2315,24 @@ definitions:
       user_id:
         type: string
     type: object
+  openapi.GrantablePermission:
+    properties:
+      action:
+        type: string
+      expires_at:
+        type: integer
+      scope:
+        type: string
+      source:
+        type: string
+    type: object
+  openapi.GrantablePermissionListResult:
+    properties:
+      permissions:
+        items:
+          $ref: '#/definitions/openapi.GrantablePermission'
+        type: array
+    type: object
   openapi.InboxAckRequest:
     properties:
       action:
@@ -11550,6 +11568,37 @@ paths:
           schema:
             $ref: '#/definitions/openapi.ErrorResponse'
       summary: Revoke a time-boxed permission
+      tags:
+      - members
+  /organizations/{id}/grantable:
+    get:
+      description: Returns the (action, scope, source) set a member may grant to others.
+      parameters:
+      - description: organization ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: user id (defaults to the caller)
+        in: query
+        name: user_id
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: grantable permissions
+          schema:
+            $ref: '#/definitions/openapi.GrantablePermissionListResult'
+        "400":
+          description: bad request
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+        "401":
+          description: not authenticated
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+      summary: List permissions a user can grant
       tags:
       - members
   /organizations/{id}/invitations:

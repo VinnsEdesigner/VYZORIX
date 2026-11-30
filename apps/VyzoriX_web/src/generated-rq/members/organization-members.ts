@@ -32,8 +32,10 @@ import type {
   ElevationListResult,
   ErrorResponse,
   GetOrganizationsIdElevationsParams,
+  GetOrganizationsIdGrantableParams,
   GetOrganizationsIdMembersParams,
   GrantElevationRequest,
+  GrantablePermissionListResult,
   MemberActionRequest,
   MessageResult,
   OrganizationMember,
@@ -343,7 +345,132 @@ export const useDeleteOrganizationsIdElevationsElevationId = <TError = ErrorResp
       > => {
       return useMutation(getDeleteOrganizationsIdElevationsElevationIdMutationOptions(options), queryClient);
     }
-    export const getPostOrganizationsIdLeaveUrl = (id: string,) => {
+    export const getGetOrganizationsIdGrantableUrl = (id: string,
+    params?: GetOrganizationsIdGrantableParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/organizations/${id}/grantable?${stringifiedParams}` : `/organizations/${id}/grantable`
+}
+
+/**
+ * Returns the (action, scope, source) set a member may grant to others.
+ * @summary List permissions a user can grant
+ */
+export const getOrganizationsIdGrantable = async (id: string,
+    params?: GetOrganizationsIdGrantableParams, options?: Parameters<typeof customAxios>[1]): Promise<GrantablePermissionListResult> => {
+
+  return customAxios<GrantablePermissionListResult>(getGetOrganizationsIdGrantableUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOrganizationsIdGrantableQueryKey = (id: string,
+    params?: GetOrganizationsIdGrantableParams,) =>
+    organizationScopedQueryKey({ id,params }, { url: `/organizations/${id}/grantable` });
+
+
+export const useGetOrganizationsIdGrantableQueryOptions = <TData = Awaited<ReturnType<typeof getOrganizationsIdGrantable>>, TError = ErrorResponse>(id: string,
+    params?: GetOrganizationsIdGrantableParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrganizationsIdGrantable>>, TError, TData>>, request?: SecondParameter<typeof customAxios>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  organizationScopedQueryKey({ id,params }, { url: `/organizations/${id}/grantable`, queryOptions });
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOrganizationsIdGrantable>>> = ({ signal }) => getOrganizationsIdGrantable(id,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOrganizationsIdGrantable>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetOrganizationsIdGrantableQueryResult = NonNullable<Awaited<ReturnType<typeof getOrganizationsIdGrantable>>>
+export type GetOrganizationsIdGrantableQueryError = ErrorResponse
+
+
+export function useGetOrganizationsIdGrantable<TData = Awaited<ReturnType<typeof getOrganizationsIdGrantable>>, TError = ErrorResponse>(
+ id: string,
+    params: undefined |  GetOrganizationsIdGrantableParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrganizationsIdGrantable>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOrganizationsIdGrantable>>,
+          TError,
+          Awaited<ReturnType<typeof getOrganizationsIdGrantable>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetOrganizationsIdGrantable<TData = Awaited<ReturnType<typeof getOrganizationsIdGrantable>>, TError = ErrorResponse>(
+ id: string,
+    params?: GetOrganizationsIdGrantableParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrganizationsIdGrantable>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOrganizationsIdGrantable>>,
+          TError,
+          Awaited<ReturnType<typeof getOrganizationsIdGrantable>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetOrganizationsIdGrantable<TData = Awaited<ReturnType<typeof getOrganizationsIdGrantable>>, TError = ErrorResponse>(
+ id: string,
+    params?: GetOrganizationsIdGrantableParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrganizationsIdGrantable>>, TError, TData>>, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List permissions a user can grant
+ */
+
+export function useGetOrganizationsIdGrantable<TData = Awaited<ReturnType<typeof getOrganizationsIdGrantable>>, TError = ErrorResponse>(
+ id: string,
+    params?: GetOrganizationsIdGrantableParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrganizationsIdGrantable>>, TError, TData>>, request?: SecondParameter<typeof customAxios>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = useGetOrganizationsIdGrantableQueryOptions(id,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+/**
+ * @summary List permissions a user can grant
+ */
+export const invalidateGetOrganizationsIdGrantable = async (
+ queryClient: QueryClient, id: string,
+    params?: GetOrganizationsIdGrantableParams, options?: InvalidateOptions
+  ): Promise<QueryClient> => {
+
+  await queryClient.invalidateQueries({ queryKey: organizationScopedQueryKey({ id,params }, { url: `/organizations/${id}/grantable` }) }, options);
+
+  return queryClient;
+}
+
+
+
+
+export const getPostOrganizationsIdLeaveUrl = (id: string,) => {
 
 
 

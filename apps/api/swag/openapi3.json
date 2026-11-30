@@ -13529,6 +13529,67 @@
         }
       }
     },
+    "/organizations/{id}/grantable": {
+      "get": {
+        "summary": "List permissions a user can grant",
+        "description": "Returns the (action, scope, source) set a member may grant to others.",
+        "tags": [
+          "members"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "organization ID"
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "user id (defaults to the caller)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "grantable permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrantablePermissionListResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organizations/{id}/invitations": {
       "get": {
         "summary": "List organization invitations",
@@ -23203,6 +23264,34 @@
           },
           "user_id": {
             "type": "string"
+          }
+        }
+      },
+      "GrantablePermission": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "integer"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        }
+      },
+      "GrantablePermissionListResult": {
+        "type": "object",
+        "properties": {
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GrantablePermission"
+            }
           }
         }
       },

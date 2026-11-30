@@ -1081,6 +1081,7 @@ func (s *Server) setupOrganizationRoutes(r *gin.RouterGroup) {
 		// strictly higher role and that the actor already holds the action.
 		if s.elevationHandler != nil {
 			orgScoped.GET("/:id/elevations", s.requireScope(permission.ActionMembersRead, permission.WildcardScope(permission.ScopeOrg)), s.elevationHandler.List)
+			orgScoped.GET("/:id/grantable", s.requireScope(permission.ActionMembersRead, permission.WildcardScope(permission.ScopeOrg)), s.elevationHandler.Grantable)
 			orgScoped.POST("/:id/elevations", s.requireScope(permission.ActionMembersWrite, permission.WildcardScope(permission.ScopeOrg)), s.elevationHandler.Grant)
 			orgScoped.DELETE("/:id/elevations/:elevationId", s.requireScope(permission.ActionMembersWrite, permission.WildcardScope(permission.ScopeOrg)), s.elevationHandler.Revoke)
 		}

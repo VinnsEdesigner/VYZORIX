@@ -10921,6 +10921,53 @@ const docTemplate = `{
                 }
             }
         },
+        "/organizations/{id}/grantable": {
+            "get": {
+                "description": "Returns the (action, scope, source) set a member may grant to others.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "members"
+                ],
+                "summary": "List permissions a user can grant",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "organization ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "user id (defaults to the caller)",
+                        "name": "user_id",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "grantable permissions",
+                        "schema": {
+                            "$ref": "#/definitions/openapi.GrantablePermissionListResult"
+                        }
+                    },
+                    "400": {
+                        "description": "bad request",
+                        "schema": {
+                            "$ref": "#/definitions/openapi.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "not authenticated",
+                        "schema": {
+                            "$ref": "#/definitions/openapi.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/organizations/{id}/invitations": {
             "get": {
                 "description": "Returns invitations for an organization, optionally filtered by status",
@@ -19285,6 +19332,34 @@ const docTemplate = `{
                 },
                 "user_id": {
                     "type": "string"
+                }
+            }
+        },
+        "openapi.GrantablePermission": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "integer"
+                },
+                "scope": {
+                    "type": "string"
+                },
+                "source": {
+                    "type": "string"
+                }
+            }
+        },
+        "openapi.GrantablePermissionListResult": {
+            "type": "object",
+            "properties": {
+                "permissions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/openapi.GrantablePermission"
+                    }
                 }
             }
         },

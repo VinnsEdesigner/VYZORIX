@@ -1,41 +1,74 @@
 import { useState } from 'react';
-import { Button, Field, Input, Modal } from '@vyzorix/ui';
+import { css } from '@emotion/css';
+import { Button, Combobox, Field, Input, Modal } from '@vyzorix/ui';
 import { useInviteMember } from '@/hooks/organization';
+import { useVyzorTranslation } from '@/hooks/i18n';
+import { notifyError, notifySuccess } from '@/stores/toast-store';
 
 export interface InviteMemberModalProps {
   organizationId: string;
   onDismiss: () => void;
 }
 
-// Invite a new member by email + role. The server enforces the org's domain and
-// membership caps; this dialog only collects the request.
+const ROLE_OPTIONS = [
+  { value: 'operator', label: 'Operator' },
+  { value: 'viewer', label: 'Viewer' },
+  { value: 'admin', label: 'Administrator' },
+];
+
 export function InviteMemberModal({ organizationId, onDismiss }: InviteMemberModalProps) {
   const invite = useInviteMember();
+  const { t } = useVyzorTranslation();
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState('viewer');
+  const [role, setRole] = useState('operator');
 
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const close = () => {
+    setEmail('');
+    setRole('operator');
+    onDismiss();
+  };
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
     invite.mutate(
-      { data: { organization_id: organizationId, email, role } as never },
-      { onSuccess: onDismiss },
+      { data: { organizationId, email, role } },
+      {
+        onSuccess: () => {
+          notifySuccess(t('permissions.invite.sent', { defaultValue: 'Invitation sent' }), email);
+          close();
+        },
+        onError: () => notifyError(t('permissions.invite.failed', { defaultValue: 'Could not send invitation' }), email),
+      },
     );
   };
 
   return (
-    <Modal title="Invite member" isOpen onDismiss={onDismiss} hideCloseButton>
-      <form onSubmit={submit}>
-        <Field label="Email">
-          <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+    <Modal title={t('permissions.invite.title', { defaultValue: 'Invite member' })} isOpen onDismiss={close} hideCloseButton>
+      <form onSubmit={submit} className={formStyle}>
+        <Field label={t('permissions.invite.email', { defaultValue: 'Email' })} required description={t('permissions.invite.emailHint', { defaultValue: 'They join this organisation only after accepting.' })}>
+          <Input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required autoFocus />
         </Field>
-        <Field label="Role">
-          <Input value={role} onChange={(e) => setRole(e.target.value)} />
+        <Field label={t('permissions.invite.role', { defaultValue: 'Role' })}>
+          <Combobox
+            aria-label={t('permissions.invite.role', { defaultValue: 'Role' })}
+            value={role}
+            options={ROLE_OPTIONS}
+            onChange={(next) => setRole(next ?? 'operator')}
+            isClearable={false}
+          />
         </Field>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
-          <Button type="button" variant="secondary" onClick={onDismiss}>Cancel</Button>
-          <Button type="submit" variant="primary" loading={invite.isPending} disabled={!email}>Invite</Button>
+        <div className={formActionsStyle}>
+          <Button type="button" variant="secondary" onClick={close}>
+            {t('cancel', { defaultValue: 'Cancel' })}
+          </Button>
+          <Button type="submit" variant="primary" loading={invite.isPending}>
+            {t('permissions.invite.submit', { defaultValue: 'Send invitation' })}
+          </Button>
         </div>
       </form>
     </Modal>
   );
 }
+
+const formStyle = css({ display: 'flex', flexDirection: 'column', gap: 16 });
+const formActionsStyle = css({ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 });
