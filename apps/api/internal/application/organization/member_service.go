@@ -1,9 +1,9 @@
 package organization
 
 import (
-	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/audit"
 	"context"
 	"errors"
+	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/audit"
 	"log/slog"
 
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/auth"
@@ -25,7 +25,7 @@ type MemberService struct {
 	logger     *slog.Logger
 	// notifier tells a member that their access changed. Optional: a deployment with
 	// notifications unconfigured still works, it just stays silent.
-	notifier MemberNotifier
+	notifier    MemberNotifier
 	auditLogger *audit.Logger
 }
 
@@ -106,8 +106,9 @@ func (s *MemberService) AddMember(ctx context.Context, orgID, userID string, rol
 		return nil, organization.ErrCannotInviteSuperAdmin
 	}
 
-	// Check if already a member.
-	existing, err := s.memberRepo.FindByUserAndOrg(ctx, userID, orgID)
+	// Check if already a member. Including removed rows: an archived membership is
+	// what a re-invitation reactivates, and FindByUserAndOrg filters to active.
+	existing, err := s.memberRepo.FindIncludingRemoved(ctx, userID, orgID)
 	if err != nil && !errors.Is(err, organization.ErrMemberNotFound) {
 		return nil, err
 	}

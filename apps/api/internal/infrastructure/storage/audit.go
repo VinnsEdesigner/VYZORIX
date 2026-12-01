@@ -3,7 +3,10 @@
 
 package storage
 
-import "database/sql"
+import (
+	"context"
+	"database/sql"
+)
 
 func migrate_audit_audit_logs(tx *sql.Tx) error {
 	if _, err := tx.Exec(`CREATE TABLE IF NOT EXISTS audit_logs (
@@ -59,5 +62,23 @@ var groupAudit = Group{
 	Steps: []Step{
 		{ID: "schema_create_audit_logs", Seq: 200, Apply: migrate_audit_audit_logs},
 		{ID: "schema_create_registration_logs", Seq: 200, Apply: migrate_audit_registration_logs},
+		{ID: "audit_log_message_backfill", Apply: migrateAuditLogMessage},
 	},
+}
+
+// migrateAuditLogMessage adds the human-readable sentence an audit entry carries and
+// backfills it from the older `details` column that used to hold the same text. The
+// action stays the machine identifier; message is what a person reads.
+func migrateAuditLogMessage(tx *sql.Tx) error {
+	ctx := context.Background()
+
+	if _, err := tx.ExecContext(ctx, `ALTER TABLE audit_logs ADD COLUMN message TEXT`); err != nil {
+		if !isDuplicateColumnErr(err) {
+			return err
+		}
+	}
+
+	_, err := tx.ExecContext(ctx, `UPDATE audit_logs SET message = details WHERE message IS NULL AND details IS NOT NULL`)
+
+	return err
 }

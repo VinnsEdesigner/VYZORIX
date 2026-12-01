@@ -18,6 +18,10 @@ type MemberRepository interface {
 	// FindByUserAndOrg finds a membership by user ID and organization ID.
 	FindByUserAndOrg(ctx context.Context, userID, orgID string) (*OrganizationMember, error)
 
+	// FindIncludingRemoved finds a membership whatever its lifecycle state, so a
+	// re-invitation can reactivate the archived row FindByUserAndOrg cannot see.
+	FindIncludingRemoved(ctx context.Context, userID, orgID string) (*OrganizationMember, error)
+
 	// FindByUserAndOrgID finds a membership by UserID and OrganizationID value objects.
 	FindByUserAndOrgID(ctx context.Context, userID UserID, orgID OrganizationID) (*OrganizationMember, error)
 

@@ -86,7 +86,7 @@ func newAccessAuditHarness(t *testing.T) *accessAuditHarness {
 			resource_type TEXT, resource_id TEXT, ip_address TEXT, user_agent TEXT,
 			metadata TEXT, result TEXT NOT NULL, created_at INTEGER NOT NULL,
 			trace_id TEXT, risk_tier TEXT, actor_type TEXT, actor_email TEXT,
-			old_value TEXT, new_value TEXT
+			old_value TEXT, new_value TEXT, message TEXT
 		);`); err != nil {
 		t.Fatalf("create schema: %v", err)
 	}

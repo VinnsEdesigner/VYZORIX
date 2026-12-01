@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useCapabilities } from '@/hooks/_shared/use-capabilities';
 import { css, cx } from '@emotion/css';
 import {
   Button,
@@ -30,9 +29,11 @@ import {
   useUpdateServiceAccountTokenRoles,
   useServiceAccounts,
   useUpdateServiceAccount,
+  useRenameServiceAccountToken,
 } from '@/hooks/service-accounts';
 import { notifyError, notifySuccess } from '@/stores/toast-store';
 import { isDuplicateResource, serverErrorInfo } from '@/lib/error/server-error';
+import { useCapabilities } from '@/hooks/_shared';
 import { RolePicker, type FixedRoleScope } from './role-picker';
 import { formatDate, formatDateTime } from '@/ui/pages/profile/profile-page';
 import { serviceAccountAvatar } from '@/lib/avatar';
@@ -90,6 +91,9 @@ export function AdminServiceAccountDetailPage({ accountId, onBack }: AdminServic
 
 function InformationSection({ account }: { account: ServiceAccount }) {
   const styles = useStyles2(getStyles);
+  const capabilities = useCapabilities();
+  // Viewers and operators may read this section; only service_accounts.write may change it.
+  const canWrite = capabilities.can('service_accounts.write');
   const update = useUpdateServiceAccount();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(account.name ?? '');
@@ -183,9 +187,11 @@ function InformationSection({ account }: { account: ServiceAccount }) {
                   </Button>
                 </div>
               ) : (
-                <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
-                  Edit
-                </Button>
+                canWrite ? (
+                  <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
+                    Edit
+                  </Button>
+                ) : null
               )}
             </td>
           </tr>
@@ -195,14 +201,16 @@ function InformationSection({ account }: { account: ServiceAccount }) {
               <StatusBadge label={account.enabled ? 'Enabled' : 'Disabled'} />
             </td>
             <td className={styles.actionCell}>
-              <Button
-                size="sm"
-                variant="secondary"
-                loading={update.isPending}
-                onClick={() => (account.enabled ? setConfirmDisable(true) : applyEnabled(true, ''))}
-              >
-                {account.enabled ? 'Disable' : 'Enable'}
-              </Button>
+              {canWrite ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  loading={update.isPending}
+                  onClick={() => (account.enabled ? setConfirmDisable(true) : applyEnabled(true, ''))}
+                >
+                  {account.enabled ? 'Disable' : 'Enable'}
+                </Button>
+              ) : null}
             </td>
           </tr>
           <tr>
@@ -305,11 +313,12 @@ function TokensSection({ account }: { account: ServiceAccount }) {
   const table = useStyles2(filterTableStyles);
   const capabilities = useCapabilities();
   const canWrite = capabilities.can('service_accounts.write');
-  const tokens = useServiceAccountTokens(account.id);
+  const tokens = useServiceAccountTokens(account.id, canWrite);
   const revoke = useRevokeServiceAccountToken();
   const rotate = useRotateServiceAccountToken();
   const removeToken = useDeleteServiceAccountToken();
   const [editingRoles, setEditingRoles] = useState<ServiceAccountToken | null>(null);
+  const [renamingToken, setRenamingToken] = useState<ServiceAccountToken | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [issuedSecret, setIssuedSecret] = useState('');
 
@@ -325,8 +334,7 @@ function TokensSection({ account }: { account: ServiceAccount }) {
           <h3 className={styles.pageHeading}>Tokens</h3>
         </div>
         <p className={styles.hint}>
-          Token management needs the service account management permission. You can see this account, but not
-          its tokens.
+          You can see this account, but not its tokens.
         </p>
       </div>
     );
@@ -336,9 +344,11 @@ function TokensSection({ account }: { account: ServiceAccount }) {
     <div>
       <div className={styles.sectionHead}>
         <h3 className={styles.pageHeading}>Tokens</h3>
-        <Button variant="primary" onClick={() => setCreateOpen(true)} disabled={!account.enabled}>
-          Add service account token
-        </Button>
+        {canWrite ? (
+          <Button variant="primary" onClick={() => setCreateOpen(true)} disabled={!account.enabled}>
+            Add service account token
+          </Button>
+        ) : null}
       </div>
 
       {!account.enabled ? (
@@ -366,6 +376,7 @@ function TokensSection({ account }: { account: ServiceAccount }) {
                 accountName={account.name ?? ''}
                 busy={revoke.isPending || rotate.isPending || removeToken.isPending}
                 onEditRoles={() => setEditingRoles(token)}
+                onRename={() => setRenamingToken(token)}
                 onDelete={() =>
                   removeToken.mutate(
                     { id: account.id ?? '', token: token.id ?? '', params: { purge: true } },
@@ -425,6 +436,18 @@ function TokensSection({ account }: { account: ServiceAccount }) {
 
       <SecretModal secret={issuedSecret} onDismiss={() => setIssuedSecret('')} />
 
+      {renamingToken ? (
+        <RenameTokenModal
+          token={renamingToken}
+          accountId={account.id ?? ''}
+          onDismiss={() => setRenamingToken(null)}
+          onSaved={() => {
+            setRenamingToken(null);
+            void tokens.refetch();
+          }}
+        />
+      ) : null}
+
       {editingRoles ? (
         <EditTokenRolesModal
           token={editingRoles}
@@ -449,6 +472,72 @@ function describeRoles(token: ServiceAccountToken): string {
   }
   if (parts.length === 0) return (token.scopes ?? []).join(', ') || '—';
   return parts.filter(Boolean).join(', ');
+}
+
+function RenameTokenModal({
+  token,
+  accountId,
+  onDismiss,
+  onSaved,
+}: {
+  token: ServiceAccountToken;
+  accountId: string;
+  onDismiss: () => void;
+  onSaved: () => void;
+}) {
+  const rename = useRenameServiceAccountToken();
+  const [name, setName] = useState(token.name ?? '');
+  const trimmed = name.trim();
+  const unchanged = trimmed === (token.name ?? '').trim();
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!trimmed || unchanged) return;
+
+    rename.mutate(
+      { id: accountId, tokenId: token.id ?? '', name: trimmed },
+      {
+        onSuccess: () => {
+          notifySuccess('Token renamed', trimmed);
+          onSaved();
+        },
+        onError: (error) => notifyError('Could not rename token', serverErrorInfo(error).message || undefined),
+      },
+    );
+  };
+
+  return (
+    <Modal title="Rename token" isOpen onDismiss={onDismiss} hideCloseButton>
+      <form onSubmit={submit} className={formStyle}>
+        <Field
+          label="Token name"
+          required
+          description="How the token is identified in this list and in the audit log. It does not change the key."
+        >
+          <Input
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            maxLength={64}
+            autoFocus
+            required
+          />
+        </Field>
+        <div className={formActionsStyle}>
+          <Button type="button" variant="secondary" onClick={onDismiss}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="primary"
+            loading={rename.isPending}
+            disabled={!trimmed || unchanged}
+          >
+            Rename
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
 }
 
 function EditTokenRolesModal({
@@ -519,6 +608,7 @@ function TokenRow({
   onRotate,
   onDelete,
   onEditRoles,
+  onRename,
 }: {
   token: ServiceAccountToken;
   accountName: string;
@@ -527,6 +617,7 @@ function TokenRow({
   onRotate: () => void;
   onDelete: () => void;
   onEditRoles: () => void;
+  onRename: () => void;
 }) {
   const table = useStyles2(filterTableStyles);
   const styles = useStyles2(getStyles);
@@ -599,6 +690,10 @@ function TokenRow({
         </dl>
 
         <div className={styles.tokenMenu}>
+          <button type="button" className={styles.tokenMenuItem} disabled={busy} onClick={act(onRename)}>
+            <Icon name="pencil" size="lg" />
+            Rename
+          </button>
           <button type="button" className={styles.tokenMenuItem} onClick={act(onEditRoles)}>
             <Icon name="settings" size="lg" />
             Edit roles
@@ -797,9 +892,15 @@ function SecretModal({ secret, onDismiss }: { secret: string; onDismiss: () => v
 
 function DeleteSection({ account, onDeleted }: { account: ServiceAccount; onDeleted: () => void }) {
   const styles = useStyles2(getStyles);
+  const capabilities = useCapabilities();
   const remove = useDeleteServiceAccount();
   const [confirm, setConfirm] = useState(false);
   const tokenCount = account.token_count ?? 0;
+
+  // Deleting is a management action; a reader has no business seeing the button.
+  if (!capabilities.can('service_accounts.write')) {
+    return null;
+  }
 
   return (
     <div>

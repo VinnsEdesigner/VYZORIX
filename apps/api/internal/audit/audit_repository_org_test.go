@@ -38,7 +38,8 @@ func auditTestDB(t *testing.T) *sql.DB {
 			actor_type TEXT,
 			actor_email TEXT,
 			old_value TEXT,
-			new_value TEXT
+			new_value TEXT,
+			message TEXT
 		)`)
 	if err != nil {
 		t.Fatalf("create audit_logs: %v", err)

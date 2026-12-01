@@ -64,7 +64,8 @@ func createAuditSchema(db *sql.DB) error {
 			actor_type    TEXT,
 			actor_email   TEXT,
 			old_value     TEXT,
-			new_value     TEXT
+			new_value     TEXT,
+			message       TEXT
 		)
 	`)
 	if err != nil {
@@ -93,6 +94,12 @@ func createAuditSchema(db *sql.DB) error {
 	// (ignore the duplicate-column error when it already exists).
 	_, _ = db.ExecContext(context.Background(), `ALTER TABLE audit_logs ADD COLUMN org_id TEXT`)
 
+	// A legacy audit_logs created before the message column existed lacks it; add it
+	// (ignore the duplicate-column error when it already exists) and backfill from the
+	// older `details` column so pre-existing rows keep their sentence.
+	_, _ = db.ExecContext(context.Background(), `ALTER TABLE audit_logs ADD COLUMN message TEXT`)
+	_, _ = db.ExecContext(context.Background(), `UPDATE audit_logs SET message = details WHERE message IS NULL AND details IS NOT NULL`)
+
 	return nil
 }
 
@@ -109,8 +116,8 @@ func (r *SeparateDBRepository) Log(ctx context.Context, entry *Entry) error {
 	}
 
 	query := `
-		INSERT INTO audit_logs (id, user_id, org_id, action, resource_type, resource_id, ip_address, user_agent, result, metadata, created_at, trace_id, risk_tier, actor_type, actor_email, old_value, new_value)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		INSERT INTO audit_logs (id, user_id, org_id, action, resource_type, resource_id, ip_address, user_agent, result, metadata, created_at, trace_id, risk_tier, actor_type, actor_email, old_value, new_value, message)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 
 	_, err := r.db.ExecContext(ctx, query,
@@ -131,6 +138,7 @@ func (r *SeparateDBRepository) Log(ctx context.Context, entry *Entry) error {
 		entry.ActorEmail,
 		entry.OldValue,
 		entry.NewValue,
+		entry.Message,
 	)
 
 	return err

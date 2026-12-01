@@ -197,7 +197,7 @@ func (r *Repository) Log(ctx context.Context, entry *Entry) error {
 	}
 
 	query := `
-		INSERT INTO audit_logs (id, user_id, org_id, action, details, resource_type, resource_id, ip_address, user_agent, metadata, result, created_at, trace_id, risk_tier, actor_type, actor_email, old_value, new_value)
+		                INSERT INTO audit_logs (id, user_id, org_id, action, message, resource_type, resource_id, ip_address, user_agent, metadata, result, created_at, trace_id, risk_tier, actor_type, actor_email, old_value, new_value)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 
@@ -263,7 +263,7 @@ func (r *Repository) List(ctx context.Context, q Query) ([]Entry, error) {
 	}
 
 	query := `
-		SELECT id, user_id, org_id, action, details, resource_type, resource_id, ip_address, user_agent, metadata, result, created_at, trace_id, risk_tier, actor_type, actor_email, old_value, new_value
+		                SELECT id, user_id, org_id, action, message, resource_type, resource_id, ip_address, user_agent, metadata, result, created_at, trace_id, risk_tier, actor_type, actor_email, old_value, new_value
 		FROM audit_logs WHERE 1=1
 	`
 	args := []any{}
