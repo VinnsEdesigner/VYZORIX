@@ -70,30 +70,29 @@ beforeEach(() => {
 });
 
 describe('OrgPicker row actions', () => {
-  it('opens the row menu outside the combobox, so it is not clipped', async () => {
+  it('shows the row action in the menu footer, outside the scrolling list', async () => {
     seedOrganizations();
     await renderPicker();
 
-    // Open the picker menu.
-    fireEvent.click(screen.getByRole('combobox', { name: /organisation|organization/i }));
+    fireEvent.click(await screen.findByTestId('org-picker'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions for Perms Org' }));
 
-    const trigger = await screen.findByRole('button', { name: 'Actions for Perms Org' });
-    fireEvent.click(trigger);
-
-    // The menu lives in a portal at the document root, not inside the option row:
-    // the combobox menu is position:fixed with overflow:hidden and would clip it.
-    const item = await screen.findByRole('menuitem', { name: /Leave this organisation/i });
-    expect(item).toBeInTheDocument();
-    expect(trigger.closest('[role="listbox"]')).not.toContainElement(item);
+    // The action is rendered in the combobox footer, not as a popover nested in a
+    // row: the menu is a modal sheet here, so a nested popover would render behind
+    // it and take the sheet down. The footer only exists while the menu is open, so
+    // finding the button *and* the options proves the sheet survived the click.
+    const action = await screen.findByRole('button', { name: /Leave Perms Org/i });
+    expect(action).toBeInTheDocument();
+    expect(screen.getAllByRole('option').length).toBeGreaterThanOrEqual(2);
   });
 
   it('asks for confirmation before leaving', async () => {
     seedOrganizations();
     await renderPicker();
 
-    fireEvent.click(screen.getByRole('combobox', { name: /organisation|organization/i }));
+    fireEvent.click(await screen.findByTestId('org-picker'));
     fireEvent.click(await screen.findByRole('button', { name: 'Actions for Perms Org' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Leave this organisation/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Leave Perms Org/i }));
 
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText(/Leave this organisation/i)).toBeInTheDocument();
@@ -108,7 +107,7 @@ describe('OrgPicker row actions', () => {
     );
     await renderPicker();
 
-    fireEvent.click(screen.getByRole('combobox', { name: /organisation|organization/i }));
+    fireEvent.click(await screen.findByTestId('org-picker'));
 
     const trigger = await screen.findByRole('button', { name: 'Actions for Only Org' });
     expect(trigger).toBeDisabled();

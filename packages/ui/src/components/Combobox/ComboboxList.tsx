@@ -98,9 +98,24 @@ export function ComboboxList<T extends string | number>({
     return <div className={styles.message}>{noOptionsMessage}</div>;
   }
 
+  const virtualItems = virtualizer.getVirtualItems();
+  // The virtualizer yields no rows until the scroll container has a measurable
+  // box (first paint, or jsdom where getBoundingClientRect is all zeros). Render
+  // the options directly in that case instead of an empty menu.
+  const rows =
+    virtualItems.length > 0
+      ? virtualItems.map((row) => ({ index: row.index, key: row.key, start: row.start, virtual: true }))
+      : options.map((_, index) => ({ index, key: index, start: 0, virtual: false }));
+
   return (
-    <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
-      {virtualizer.getVirtualItems().map((row) => {
+    <div
+      style={
+        virtualItems.length > 0
+          ? { height: virtualizer.getTotalSize(), position: 'relative' }
+          : undefined
+      }
+    >
+      {rows.map((row) => {
         const option = options[row.index];
         if (!option) return null;
 
@@ -111,13 +126,17 @@ export function ComboboxList<T extends string | number>({
         return (
           <div
             key={row.key}
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              width: '100%',
-              transform: `translateY(${row.start}px)`,
-            }}
+            style={
+              row.virtual
+                ? {
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    width: '100%',
+                    transform: `translateY(${row.start}px)`,
+                  }
+                : undefined
+            }
           >
             {startingNewGroup && option.group ? (
               <div className={styles.groupHeader} role="presentation">
@@ -142,6 +161,7 @@ export function ComboboxList<T extends string | number>({
                   <span className={styles.optionDescription}>{option.description}</span>
                 ) : null}
               </span>
+              {option.trailing ? <span style={{ marginLeft: 'auto' }}>{option.trailing}</span> : null}
               {isSelected ? <Icon name="check" size="sm" /> : null}
             </div>
           </div>

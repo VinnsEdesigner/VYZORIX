@@ -26,7 +26,7 @@ beforeEach(() => {
 function rawLoginTokensMfaRequired() {
   return HttpResponse.json({
     requires_mfa: true,
-    challenge_token: 'user-1',
+    user_id: 'user-1', mfa_challenge_token: 'challenge-1',
     email: 'test@vyzorix.com',
     name: 'Test User',
     mfa_enabled: true,

@@ -4,6 +4,7 @@ import { Button, Field, Input, TextArea, useStyles2, type VyzorixTheme } from '@
 import { useNavigate } from '@tanstack/react-router';
 import { Page } from '@/ui/components/layout';
 import { useCreateOrganization, useOrganizations } from '@/hooks/organization';
+import { useSelectOrganization } from '@/hooks/auth';
 import { useVyzorTranslation } from '@/hooks/i18n';
 import { useAuthStore } from '@/stores';
 import { notifyError, notifySuccess } from '@/stores/toast-store';
@@ -16,7 +17,7 @@ export function CreateOrganizationPage() {
   const create = useCreateOrganization();
   const { data } = useOrganizations();
   const userId = useAuthStore((s) => s.user?.id);
-  const setOrganization = useAuthStore((s) => s.setOrganization);
+  const selectOrganization = useSelectOrganization();
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -39,15 +40,20 @@ export function CreateOrganizationPage() {
       { data: { name: name.trim(), description: description.trim(), role: 'super_admin' } },
       {
         onSuccess: (org) => {
-          if (org?.id) {
-            // Switch into the organisation we just made: creating it and then
-            // staying on another tenant's data would be confusing.
-            setOrganization(org.id);
-          }
           notifySuccess(
             t('organizations.create.created', { defaultValue: 'Organisation created' }),
             org?.name ?? name.trim(),
           );
+          if (org?.id) {
+            // Switch into the organisation we just made: creating it and then
+            // staying on another tenant's data would be confusing. The session
+            // has to move first — the header alone is rejected by the server.
+            selectOrganization.mutate(
+              { data: { organization_id: org.id } },
+              { onSettled: () => void navigate({ to: '/' }) },
+            );
+            return;
+          }
           void navigate({ to: '/' });
         },
         onError: (error) => {

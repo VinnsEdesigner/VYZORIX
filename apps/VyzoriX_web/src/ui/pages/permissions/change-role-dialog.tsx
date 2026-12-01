@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { css } from '@emotion/css';
 import { Button, Combobox, Field, Modal } from '@vyzorix/ui';
-import { assignableRoles, roleLabelKey } from '@vyzorix/api-client';
+import { assignableRoles, roleLabelKey } from '@/hooks/permissions';
 import { useUpdateMemberRole } from '@/hooks/organization';
 import { useInvalidateOrgAccess } from '@/hooks/permissions';
 import { useVyzorTranslation } from '@/hooks/i18n';

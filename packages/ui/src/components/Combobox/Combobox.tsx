@@ -230,6 +230,7 @@ export function Combobox<T extends string | number>({
                 density="sheet"
               />
             </div>
+            {footer ? <div className={styles.footer}>{footer}</div> : null}
           </div>
         </OverlaySheet>
       ) : (
