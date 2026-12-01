@@ -320,6 +320,14 @@ func (s *AuthService) LoginWithDevice(ctx context.Context, req *dto.LoginRequest
 	if op.MFARequired || op.HasMFA() {
 		resp := s.buildLoginResponse(op, "")
 		resp.MFAEnabled = true
+
+		// The second factor is bound to this password step: without the challenge
+		// token the client has nothing to send to /auth/mfa/verify, so the browser
+		// login could never complete once MFA was enrolled.
+		if err := s.attachMFAChallenge(ctx, op.ID, resp); err != nil {
+			return nil, nil, err
+		}
+
 		return resp, nil, application.ErrMFARequired
 	}
 

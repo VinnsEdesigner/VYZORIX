@@ -171,27 +171,11 @@ func (h *AllHandlers) RegisterRoutes(rg *gin.RouterGroup, cookieAuth *middleware
 	authenticated.Use(cookieAuth.Middleware())
 	authenticated.Use(middleware.NoCache())
 	{
-		authenticated.GET("/me", h.Me.Handle)
-		authenticated.PATCH("/me", h.Settings.UpdateName)
-		authenticated.GET("/me/profile-summary", h.Profile.Summary)
-		authenticated.POST("/me/avatar", h.Profile.UploadAvatar)
-		authenticated.GET("/me/settings", h.Settings.GetSettings)
-		authenticated.PATCH("/me/settings", h.Settings.UpdateSettings)
-		authenticated.GET("/me/thresholds", h.Settings.GetThresholds)
-		authenticated.PATCH("/me/thresholds", h.Settings.UpdateThresholds)
-		authenticated.GET("/me/notifications", h.Settings.GetNotifications)
-		authenticated.PATCH("/me/notifications", h.Settings.UpdateNotifications)
-		authenticated.POST("/me/notifications/webhook/test", h.Settings.TestWebhook)
-		authenticated.POST("/me/notifications/webhook/rotate", h.Settings.RotateWebhookSecret)
-		authenticated.GET("/me/notifications/slack/connect", h.OAuth.SlackConnect)
+			// Only browser-session flows live here. The /me account surface is registered
+		// once, in Server.setupAccountRoutes; duplicating it here panics at boot with
+		// "handlers are already registered for path /v1/auth/me".
+	authenticated.GET("/me/notifications/slack/connect", h.OAuth.SlackConnect)
 		authenticated.GET("/me/notifications/slack/channels", h.OAuth.SlackChannels)
-		authenticated.GET("/me/notifications/history", h.NotificationHistory.List)
-		authenticated.GET("/me/notifications/devices", h.NotificationHistory.ListDeviceEvents)
-		authenticated.POST("/me/notifications/history/read", h.NotificationHistory.MarkRead)
-		authenticated.GET("/me/notifications/push/public-key", h.Push.PublicKey)
-		authenticated.POST("/me/notifications/push/subscribe", h.Push.Subscribe)
-		authenticated.POST("/me/notifications/push/test", h.Push.Test)
-		authenticated.POST("/me/notifications/push/unsubscribe", h.Push.Unsubscribe)
 		authenticated.POST("/logout", h.Logout.Handle)
 		authenticated.GET("/lockout/status", h.Lockout.GetLockoutStatus)
 
