@@ -328,7 +328,11 @@ export function ProfilePage() {
                   {t('profile.passwordMfaHint')}
                 </div>
               </div>
-              <Button variant="secondary" fill="outline" disabled title={t('profile.comingSoon')}>
+              <Button
+                variant="secondary"
+                fill="outline"
+                onClick={() => void navigate({ to: '/profile', search: { tab: 'security' } })}
+              >
                 {t('profile.manage')}
               </Button>
             </div>

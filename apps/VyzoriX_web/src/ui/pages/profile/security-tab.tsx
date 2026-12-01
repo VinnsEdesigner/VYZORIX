@@ -15,6 +15,7 @@ import { describeUserAgent } from '@/lib/session/describe-user-agent';
 import { notifyError, notifySuccess } from '@/stores/toast-store';
 import { useVyzorTranslation } from '@/hooks/i18n';
 import { formatDateTime } from './profile-page';
+import { TwoFactorSection } from './two-factor-section';
 
 const IDLE_TIMEOUT_KEYS: { value: string; labelKey: string }[] = [
   { value: '15', labelKey: 'security.after15m' },
@@ -71,6 +72,8 @@ export function SecurityTab() {
 
   return (
     <div className={styles.tab}>
+      <TwoFactorSection />
+
       <SessionList />
 
       <Group title={t('security.sessions')}>

@@ -220,9 +220,9 @@ describe('ProfilePage', () => {
     expect(await screen.findByRole('button', { name: 'Change profile picture' })).toBeInTheDocument();
   });
 
-  it('keeps the security control unlinked (disabled)', async () => {
+  it('links the security control to the security tab', async () => {
     await renderProfile();
-    expect(screen.getByRole('button', { name: 'Manage' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Manage' })).toBeEnabled();
   });
 
   it('gates Choose an avatar behind Edit profile', async () => {

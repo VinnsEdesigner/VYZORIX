@@ -5,6 +5,9 @@ import { ThemeContext, getThemeById } from '@vyzorix/ui';
 import { SecurityTab } from '@/ui/pages/profile/security-tab';
 import { usePreferencesStore, PREFERENCE_DEFAULTS } from '@/stores/preferences-store';
 import { createTestQueryClient } from '../helpers/render-hook';
+import { setupIntegrationTest } from '../helpers/integration-test-setup';
+
+setupIntegrationTest();
 
 function renderTab() {
   render(
