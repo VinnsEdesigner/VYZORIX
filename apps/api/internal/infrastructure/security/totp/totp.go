@@ -4,6 +4,7 @@ package totp
 import (
 	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/sha512"
 	"encoding/base32"
 	"encoding/binary"
@@ -164,34 +165,43 @@ func GenerateBackupCodes(count int) ([]string, error) {
 	return codes, nil
 }
 
-// ValidateBackupCode checks if a backup code is valid and returns its index.
-func ValidateBackupCode(stored []string, code string) int {
-	hashed := hashBackupCode(code)
+// NormalizeBackupCode canonicalises a backup code for hashing and comparison.
+// Users paste codes with spaces or without hyphens, so the stored hash must not
+// depend on that formatting.
+func NormalizeBackupCode(code string) string {
+	code = strings.ToUpper(strings.TrimSpace(code))
+	code = strings.ReplaceAll(code, "-", "")
+	return strings.ReplaceAll(code, " ", "")
+}
 
+// HashBackupCode returns the SHA-256 hex digest of the canonical code.
+func HashBackupCode(code string) string {
+	sum := sha256.Sum256([]byte(NormalizeBackupCode(code)))
+	return hex.EncodeToString(sum[:])
+}
+
+// HashBackupCodes hashes every code in the slice.
+func HashBackupCodes(codes []string) []string {
+	out := make([]string, len(codes))
+	for i, code := range codes {
+		out[i] = HashBackupCode(code)
+	}
+	return out
+}
+
+// ValidateBackupCode checks if a backup code is valid and returns its index.
+// Stored values created before hashing was introduced are plaintext; the raw
+// comparison keeps those usable until the next regeneration.
+func ValidateBackupCode(stored []string, code string) int {
+	hashed := HashBackupCode(code)
 	for i, storedCode := range stored {
-		if hmac.Equal([]byte(storedCode), []byte(hashed)) {
+		if hmac.Equal([]byte(storedCode), []byte(hashed)) ||
+			hmac.Equal([]byte(storedCode), []byte(code)) {
 			return i
 		}
 	}
 
 	return -1
-}
-
-// hashBackupCode is the one-way form a backup code is stored in.
-func hashBackupCode(aCode string) string {
-	sum := sha512.Sum512([]byte(aCode))
-
-	return hex.EncodeToString(sum[:])
-}
-
-// HashBackupCodes hashes every backup code before it is persisted.
-func HashBackupCodes(codes []string) []string {
-	out := make([]string, 0, len(codes))
-	for _, code := range codes {
-		out = append(out, hashBackupCode(code))
-	}
-
-	return out
 }
 
 // RemoveBackupCode removes a used backup code from the list.

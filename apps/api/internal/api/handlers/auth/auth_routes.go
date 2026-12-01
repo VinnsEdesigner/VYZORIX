@@ -2,6 +2,8 @@ package auth
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 
@@ -250,7 +252,6 @@ func (h *AllHandlers) RegisterRoutes(rg *gin.RouterGroup, cookieAuth *middleware
 		mfa.GET("/status", h.MFA.GetMFAStatus)
 		mfa.POST("/enroll", h.MFA.EnrollMFA)
 		mfa.POST("/verify-setup", h.MFA.VerifySetupMFA)
-		mfa.POST("/enable", h.MFA.EnableMFA)
 		mfa.POST("/disable", h.MFA.DisableMFA)
 		mfa.POST("/verify-backup", h.MFA.VerifyBackupCode)
 		mfa.POST("/regenerate-backup-codes", h.MFA.RegenerateBackupCodes)
@@ -276,12 +277,22 @@ func mfaRateLimitMiddleware() gin.HandlerFunc {
 			c.Request.Body = io.NopCloser(bytes.NewBuffer(bodyBytes))
 
 			var req struct {
-				UserID string `json:"user_id"`
+				ChallengeToken string `json:"challenge_token"`
+				UserID         string `json:"user_id"`
 			}
-			if err := json.Unmarshal(bodyBytes, &req); err == nil && req.UserID != "" {
-				return "mfa_verify:" + req.UserID
+			if err := json.Unmarshal(bodyBytes, &req); err == nil {
+				// The challenge token is the only stable identity in the
+				// pre-session MFA verify body; hash it so the limiter key is
+				// not the raw bearer value.
+				if req.ChallengeToken != "" {
+					sum := sha256.Sum256([]byte(req.ChallengeToken))
+					return "mfa_verify:" + hex.EncodeToString(sum[:])
+				}
+				if req.UserID != "" {
+					return "mfa_verify:" + req.UserID
+				}
 			}
-			// Fallback to IP if user_id not available.
+			// Fallback to IP if neither is available.
 			return "mfa_verify:ip:" + c.ClientIP()
 		},
 	})
