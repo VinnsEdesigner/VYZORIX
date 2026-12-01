@@ -18,20 +18,21 @@ import (
 
 // MiddlewareConfig contains all dependencies needed by middleware factory.
 type MiddlewareConfig struct {
-	APIKeyService    *keys.APIKeyService
-	UserRepo         user.Repository
-	SessionManager   *infraauth.SessionManager
-	AuthService      *auth.AuthService
-	ClientService    *client.Service
-	Log              *slog.Logger
-	AuditLogger      *audit.Logger
-	PublicDir        string
-	JWTSecret        string
-	AllowedOrigins   []string
-	AuthRateLimitMin int
-	RateLimitPerMin  int
-	HMACWindow       time.Duration
-	EnforceHMAC      bool
+	APIKeyService      *keys.APIKeyService
+	UserRepo           user.Repository
+	SessionManager     *infraauth.SessionManager
+	AuthService        *auth.AuthService
+	ClientService      *client.Service
+	Log                *slog.Logger
+	AuditLogger        *audit.Logger
+	PublicDir          string
+	JWTSecret          string
+	AllowedOrigins     []string
+	AuthRateLimitMin   int
+	RateLimitPerMin    int
+	TenantRateLimitMin int
+	HMACWindow         time.Duration
+	EnforceHMAC        bool
 }
 
 // MiddlewareSet contains all middleware instances.
@@ -49,6 +50,7 @@ type MiddlewareSet struct {
 	EncryptKeyFn        func(clientID string) ([]byte, bool)
 	RateLimiter         *middleware.RateLimiter
 	AuthLimiter         *middleware.RateLimiter
+	TenantLimiter       *middleware.RateLimiter
 	TenantAPIKeyAuth    *middleware.TenantAPIKeyAuth
 	APIKeyRateLimiter   *middleware.InMemoryRateLimiter
 }
@@ -88,7 +90,10 @@ func WireMiddleware(cfg MiddlewareConfig) *MiddlewareSet {
 
 	// Initialize rate limiters.
 	ms.RateLimiter = middleware.NewRateLimiter(cfg.RateLimitPerMin, time.Minute)
+	// AuthLimiter guards the credential endpoints only; authenticated tenant routes
+	// get their own bucket so a busy SPA cannot exhaust the login budget (or vice versa).
 	ms.AuthLimiter = middleware.NewRateLimiter(cfg.AuthRateLimitMin, time.Minute)
+	ms.TenantLimiter = middleware.NewRateLimiter(cfg.TenantRateLimitMin, time.Minute)
 
 	// Wire API key middleware if service is available.
 	if cfg.APIKeyService != nil && cfg.AuditLogger != nil {

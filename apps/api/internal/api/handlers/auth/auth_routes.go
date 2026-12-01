@@ -108,10 +108,16 @@ func NewAllHandlers(deps *Dependencies) *AllHandlers {
 }
 
 // RegisterRoutes registers all auth routes under the given router group.
-func (h *AllHandlers) RegisterRoutes(rg *gin.RouterGroup, cookieAuth *middleware.CookieAuth) {
+func (h *AllHandlers) RegisterRoutes(rg *gin.RouterGroup, cookieAuth *middleware.CookieAuth, credentialLimiter gin.HandlerFunc) {
 	// Public auth endpoints with NoCache and POST-only restriction.
 	publicAuth := rg.Group("")
 	publicAuth.Use(middleware.NoCache())
+	// The brute-force budget covers credential endpoints only. Authenticated reads
+	// under /v1/auth (me, sessions, mfa status, settings) are normal browser traffic
+	// and must not consume — or be starved by — the login budget.
+	if credentialLimiter != nil {
+		publicAuth.Use(credentialLimiter)
+	}
 	{
 		// Login with validation (browser clients - sets session cookie).
 		publicAuth.POST("/login", middleware.POST(),
@@ -171,10 +177,10 @@ func (h *AllHandlers) RegisterRoutes(rg *gin.RouterGroup, cookieAuth *middleware
 	authenticated.Use(cookieAuth.Middleware())
 	authenticated.Use(middleware.NoCache())
 	{
-			// Only browser-session flows live here. The /me account surface is registered
+		// Only browser-session flows live here. The /me account surface is registered
 		// once, in Server.setupAccountRoutes; duplicating it here panics at boot with
 		// "handlers are already registered for path /v1/auth/me".
-	authenticated.GET("/me/notifications/slack/connect", h.OAuth.SlackConnect)
+		authenticated.GET("/me/notifications/slack/connect", h.OAuth.SlackConnect)
 		authenticated.GET("/me/notifications/slack/channels", h.OAuth.SlackChannels)
 		authenticated.POST("/logout", h.Logout.Handle)
 		authenticated.GET("/lockout/status", h.Lockout.GetLockoutStatus)

@@ -122,14 +122,15 @@ func WireServer(deps ServerDependencies) *ServerResult {
 		AuditLogger: deps.AuditLogger,
 		// Passed so the API-key middleware can load the caller's real account. Without it a
 		// guard reads an empty InstanceRole and an API key can never reach an instance route.
-		UserRepo:         deps.UserRepo,
-		AllowedOrigins:   deps.Config.AllowedOrigins,
-		EnforceHMAC:      deps.Config.EnforceHMAC,
-		HMACWindow:       deps.Config.HMACWindow,
-		PublicDir:        deps.Config.PublicDir,
-		JWTSecret:        deps.Config.JWTSecret,
-		RateLimitPerMin:  deps.Config.RateLimitPerMin,
-		AuthRateLimitMin: deps.Config.AuthRateLimitMin,
+		UserRepo:           deps.UserRepo,
+		AllowedOrigins:     deps.Config.AllowedOrigins,
+		EnforceHMAC:        deps.Config.EnforceHMAC,
+		HMACWindow:         deps.Config.HMACWindow,
+		PublicDir:          deps.Config.PublicDir,
+		JWTSecret:          deps.Config.JWTSecret,
+		RateLimitPerMin:    deps.Config.RateLimitPerMin,
+		AuthRateLimitMin:   deps.Config.AuthRateLimitMin,
+		TenantRateLimitMin: deps.Config.TenantRateLimitMin,
 	}
 	result.MiddlewareSet = WireMiddleware(mwCfg)
 

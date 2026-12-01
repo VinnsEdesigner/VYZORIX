@@ -150,6 +150,7 @@ type Server struct {
 	sessionManager             *infraauth.SessionManager
 	rateLimiter                *middleware.RateLimiter
 	authLimiter                *middleware.RateLimiter
+	tenantLimiter              *middleware.RateLimiter
 	cookieAuth                 *middleware.CookieAuth
 	signatureVerifier          *middleware.SignatureVerifier
 	lockout                    *middleware.Lockout
@@ -869,6 +870,7 @@ func NewServerWithDeps(cfg *ServerConfigWithDeps) *Server {
 		mwFactory:                cfg.Middleware.Factory,
 		rateLimiter:              cfg.Middleware.RateLimiter,
 		authLimiter:              cfg.Middleware.AuthLimiter,
+		tenantLimiter:            cfg.Middleware.TenantLimiter,
 		config:                   cfg.Config,
 		log:                      cfg.Log,
 		cookieAuth:               cfg.Middleware.CookieAuth,

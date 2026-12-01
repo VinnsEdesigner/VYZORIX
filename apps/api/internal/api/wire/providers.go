@@ -858,8 +858,9 @@ func ProvideMiddlewareSet(
 	hmacVerifier *cryptohmac.Verifier,
 	rateLimiter *middleware.RateLimiter,
 ) *MiddlewareSet {
-	// Create a separate rate limiter for auth with different limits.
+	// Create separate rate limiters: credential endpoints, and authenticated tenant traffic.
 	authLimiter := middleware.NewRateLimiter(5, time.Minute)
+	tenantLimiter := middleware.NewRateLimiter(600, time.Minute)
 	return &MiddlewareSet{
 		Factory:        factory,
 		CookieAuth:     cookieAuth,
@@ -868,6 +869,7 @@ func ProvideMiddlewareSet(
 		HmacVerifier:   hmacVerifier,
 		RateLimiter:    rateLimiter,
 		AuthLimiter:    authLimiter,
+		TenantLimiter:  tenantLimiter,
 	}
 }
 

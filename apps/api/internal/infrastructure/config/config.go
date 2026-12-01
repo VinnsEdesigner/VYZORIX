@@ -133,6 +133,7 @@ type Config struct {
 	MaxAllOrigins                 int
 	RateLimitPerMin               int
 	AuthRateLimitMin              int
+	TenantRateLimitMin            int
 	MonthlyKeyLimit               int
 	SessionMaxAge                 int
 	DeviceDeletionIntervalMinutes int
@@ -161,7 +162,7 @@ type Config struct {
 	// keeps a stored URL from reaching the deployment's own network, so it is refused
 	// outright when NODE_ENV is production.
 	AllowPrivateWebhooks bool
-	MetricsEnabled                bool
+	MetricsEnabled       bool
 }
 
 // DiagnosticsConfig holds configuration for the diagnostics API.
@@ -364,6 +365,9 @@ func Load() (Config, error) {
 		SlackConfig:            LoadSlackConfig(),
 		RateLimitPerMin:        getenvInt("RATE_LIMIT_REQUESTS", 100),
 		AuthRateLimitMin:       getenvInt("AUTH_RATE_LIMIT_REQUESTS", 60),
+		// Authenticated tenant routes are a browser's normal traffic, not a login
+		// attempt, so they get their own budget well above the auth one.
+		TenantRateLimitMin: getenvInt("TENANT_RATE_LIMIT_REQUESTS", 600),
 	}
 
 	c.APIKeys = loadAPIKeys()

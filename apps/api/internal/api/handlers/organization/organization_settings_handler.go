@@ -358,6 +358,15 @@ func (h *SettingsHandler) UpdateSettings(c *gin.Context) {
 		return
 	}
 
+	// Capture the current values first: the update mutates the row in place, and this
+	// endpoint is what the organisation Preferences tab saves through. Without this the
+	// change reached the database but never appeared in the organisation activity log
+	// (only the /preferences option endpoint recorded org_preference_changed).
+	var before organization.OrganizationSettings
+	if current, err := h.settingsService.GetOrCreateSettings(c.Request.Context(), orgID); err == nil && current != nil {
+		before = *current
+	}
+
 	settings, err := h.settingsService.UpdateSettings(c.Request.Context(), orgID, &req)
 	if err != nil {
 		if errors.Is(err, organization.ErrSettingsNotFound) {
@@ -380,7 +389,48 @@ func (h *SettingsHandler) UpdateSettings(c *gin.Context) {
 		return
 	}
 
+	for _, change := range settingsPreferenceChanges(&before, settings) {
+		h.presenter.AdminAction(c, user.ID, "org_preference_changed", "organization", orgID, map[string]string{
+			"key":       change.Key,
+			"old_value": change.Old,
+			"new_value": change.New,
+		})
+	}
+
 	h.presenter.OK(c, settings)
+}
+
+// preferenceChange is one organisation preference that the settings endpoint
+// changed. Keys match the names the preferences API and the activity log use.
+type preferenceChange struct {
+	Key string
+	Old string
+	New string
+}
+
+// settingsPreferenceChanges reports the presentation preferences that differ
+// between two settings snapshots. Only real changes are reported, so saving the
+// form without touching a field does not fill the activity log.
+func settingsPreferenceChanges(before, after *organization.OrganizationSettings) []preferenceChange {
+	if before == nil || after == nil {
+		return nil
+	}
+
+	candidates := []preferenceChange{
+		{Key: "theme", Old: before.Theme, New: after.Theme},
+		{Key: "timezone", Old: before.Timezone, New: after.Timezone},
+		{Key: "date_format", Old: before.DateFormat, New: after.DateFormat},
+		{Key: "week_start", Old: before.WeekStart, New: after.WeekStart},
+	}
+
+	changes := make([]preferenceChange, 0, len(candidates))
+	for _, candidate := range candidates {
+		if candidate.Old != candidate.New {
+			changes = append(changes, candidate)
+		}
+	}
+
+	return changes
 }
 
 // GetThresholds handles GET /v1/organizations/:id/settings/thresholds.

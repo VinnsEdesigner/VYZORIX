@@ -137,7 +137,7 @@ func (s *Server) RegisterGraphQL(
 
 	// Create the GraphQL middleware group with the same chain as tenant routes.
 	gqlGroup := s.engine.Group("/:org")
-	gqlGroup.Use(s.authLimiter.Middleware())
+	gqlGroup.Use(s.tenantLimiter.Middleware())
 	gqlGroup.Use(s.cookieAuth.Middleware())
 	if s.revocationList != nil {
 		gqlGroup.Use(middleware.AuthRevocationMiddleware(s.revocationList))

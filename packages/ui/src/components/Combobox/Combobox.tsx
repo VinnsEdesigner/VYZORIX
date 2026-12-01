@@ -219,7 +219,14 @@ export function Combobox<T extends string | number>({
           testId={dataTestId ? `${dataTestId}-sheet` : undefined}
         >
           <div {...menuProps} ref={menuRef} className={styles.sheetList}>
-            <div ref={sheetScrollRef} className={styles.menuScroll}>
+            <div
+              ref={sheetScrollRef}
+              className={styles.menuScroll}
+              // The sheet body scrolls too, but the virtualizer measures THIS element:
+              // without a bounded height it renders the wrong window and the list
+              // cannot be scrolled. 60dvh keeps the footer and the grab handle visible.
+              style={{ maxHeight: 'min(60dvh, 520px)' }}
+            >
               <ComboboxList
                 options={items}
                 highlightedIndex={highlightedIndex}

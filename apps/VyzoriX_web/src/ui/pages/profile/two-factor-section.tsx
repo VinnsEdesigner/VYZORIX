@@ -45,7 +45,10 @@ export function TwoFactorSection() {
   const styles = useStyles2(getStyles);
   const { t } = useVyzorTranslation();
 
-  const status = useGetAuthMfaStatus();
+  // Cheap read, but it is mounted with the Security tab: do not refetch on every
+  // window focus. The auth endpoints share a small budget and the state only
+  // changes through this section's own mutations, which refetch explicitly.
+  const status = useGetAuthMfaStatus({ query: { staleTime: 60_000, refetchOnWindowFocus: false } });
   const enroll = usePostAuthMfaEnroll();
   const verifySetup = usePostAuthMfaVerifySetup();
   const disable = usePostAuthMfaDisable();

@@ -185,7 +185,6 @@ func (s *Server) setupPublicRoutes() {
 
 func (s *Server) setupAuthRoutes(public *gin.RouterGroup) {
 	authGroup := public.Group("/v1/auth")
-	authGroup.Use(s.authLimiter.Middleware())
 
 	// Public CSRF token endpoint - must be before CSRF middleware.
 	// This generates a CSRF token for public endpoints (login, register).
@@ -216,7 +215,7 @@ func (s *Server) setupAuthRoutes(public *gin.RouterGroup) {
 	if s.turnstileVerifier != nil && s.turnstileVerifier.Config.Enabled {
 		authGroup.Use(s.mwFactory.Turnstile())
 	}
-	s.authHandlers.RegisterRoutes(authGroup, s.cookieAuth)
+	s.authHandlers.RegisterRoutes(authGroup, s.cookieAuth, s.authLimiter.Middleware())
 }
 
 func (s *Server) setupDevicePublicRoutes(public *gin.RouterGroup) {
@@ -248,7 +247,9 @@ func (s *Server) setupAuthenticatedRoutes() {
 	// TENANT routes: Session OR API Key + Scope.
 	// These are routes that users access with their session or API keys.
 	tenantGroup := r.Group("")
-	tenantGroup.Use(s.authLimiter.Middleware())
+	// Authenticated traffic is a browser's normal request stream, not a login attempt:
+	// it gets its own bucket so a busy page load cannot exhaust the auth budget.
+	tenantGroup.Use(s.tenantLimiter.Middleware())
 	tenantGroup.Use(s.cookieAuth.Middleware())
 	if s.revocationList != nil {
 		tenantGroup.Use(middleware.AuthRevocationMiddleware(s.revocationList))
