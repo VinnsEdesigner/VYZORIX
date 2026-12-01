@@ -1,8 +1,9 @@
-import { EmptyState } from '@vyzorix/ui';
+
 import { useCurrentOrganizationId } from '@/hooks/_shared';
 import { useVyzorTranslation } from '@/hooks/i18n';
 import { Page } from '@/ui/components/layout';
 import { CapabilityGate } from '@/ui/components/shared/capability-gate';
+import { EmptySurface } from '@/ui/components/shared/surface-state';
 import { MembersTab } from './members-tab';
 
 export type PermissionsTab = 'members';
@@ -23,7 +24,11 @@ export function PermissionsPage({ tab }: { tab: PermissionsTab }) {
       })}
     >
       {!organizationId ? (
-        <EmptyState icon="shield" message={t('permissions.selectOrg', { defaultValue: 'Select an organisation to manage permissions.' })} />
+        <EmptySurface
+          illustration="access"
+          title={t('permissions.selectOrg.title', { defaultValue: 'Select an organisation' })}
+          detail={t('permissions.selectOrg', { defaultValue: 'Select an organisation to manage permissions.' })}
+        />
       ) : (
         <CapabilityGate anyOf={['members.read']}>
           {tab === 'members' ? <MembersTab organizationId={organizationId} /> : null}

@@ -22,6 +22,7 @@ import {
 } from '@/hooks/organization';
 import { notifyError, notifySuccess } from '@/stores/toast-store';
 import { describeError } from '@/lib/error';
+import { PolicyLoadError, UnknownSettingSurface } from './policy-surfaces';
 
 function getStyles(theme: VyzorixTheme) {
   return {
@@ -88,9 +89,9 @@ export function RetentionDetailPage({ settingKey }: RetentionDetailPageProps) {
     policy.logRetentionDays,
   ]);
 
-  if (!entry) return <Alert title="Unknown retention setting" severity="error" />;
+  if (!entry) return <UnknownSettingSurface subject="retention setting" />;
   if (policy.isLoading) return <LoadingPlaceholder text="Loading the retention policy…" />;
-  if (policy.isError) return <Alert title="Could not load the retention policy" severity="error" />;
+  if (policy.isError) return <PolicyLoadError subject="retention policy" onRetry={() => void policy.refetch()} />;
 
   const floor = settingKey === 'audit_retention_days' ? AUDIT_RETENTION_FLOOR_DAYS : 1;
   const parsed = Number(days);
@@ -118,7 +119,7 @@ export function RetentionDetailPage({ settingKey }: RetentionDetailPageProps) {
 
           {readOnly ? (
             <InfoBox title="Read only">
-              You can see this setting, but changing it requires the settings.write permission.
+              You can only see this setting.
             </InfoBox>
           ) : null}
 
@@ -169,16 +170,18 @@ export function RetentionDetailPage({ settingKey }: RetentionDetailPageProps) {
             Changing this applies to every member of this organisation. Deletion is permanent.
           </span>
 
-          <div className={styles.actions}>
-            <Button
-              variant="primary"
-              disabled={readOnly || isSaving || invalid}
-              loading={isSaving}
-              onClick={() => setConfirming(true)}
-            >
-              Save
-            </Button>
-          </div>
+          {readOnly ? null : (
+            <div className={styles.actions}>
+              <Button
+                variant="primary"
+                disabled={isSaving || invalid}
+                loading={isSaving}
+                onClick={() => setConfirming(true)}
+              >
+                Save
+              </Button>
+            </div>
+          )}
         </div>
       </section>
 

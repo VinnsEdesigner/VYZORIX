@@ -152,7 +152,7 @@ func liveOnly(perms []*permission.ResourcePermission) []*permission.ResourcePerm
 // ResourcePermissions. Only rows that are neither revoked nor expired are returned.
 func (r *GrantRepository) listLiveElevations(ctx context.Context, userID, orgID string) ([]*permission.ResourcePermission, error) {
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT id, org_id, user_id, action, scope, granted_at, expires_at
+		SELECT id, org_id, user_id, action, scope, granted_at, expires_at, delegable
 		FROM permission_elevations
 		WHERE org_id = ? AND user_id = ? AND revoked_at IS NULL AND expires_at > ?
 	`, orgID, userID, time.Now().UnixMilli())
@@ -166,8 +166,9 @@ func (r *GrantRepository) listLiveElevations(ctx context.Context, userID, orgID 
 		var (
 			id, org, user, action, scope string
 			grantedAt, expiresAt         int64
+			delegable                    int
 		)
-		if err := rows.Scan(&id, &org, &user, &action, &scope, &grantedAt, &expiresAt); err != nil {
+		if err := rows.Scan(&id, &org, &user, &action, &scope, &grantedAt, &expiresAt, &delegable); err != nil {
 			return nil, err
 		}
 		out = append(out, &permission.ResourcePermission{
@@ -180,6 +181,7 @@ func (r *GrantRepository) listLiveElevations(ctx context.Context, userID, orgID 
 			CreatedAt:   grantedAt,
 			UpdatedAt:   grantedAt,
 			ExpiresAt:   expiresAt,
+			Delegable:   delegable != 0,
 		})
 	}
 
@@ -189,9 +191,9 @@ func (r *GrantRepository) listLiveElevations(ctx context.Context, userID, orgID 
 // CreateElevation persists a time-boxed grant and drops the target's cached effective set.
 func (r *GrantRepository) CreateElevation(ctx context.Context, e *permission.Elevation) error {
 	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO permission_elevations (id, org_id, user_id, action, scope, granted_by, granted_at, expires_at, reason)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-	`, e.ID, e.OrgID, e.UserID, string(e.Action), e.Scope, e.GrantedBy, e.GrantedAt, e.ExpiresAt, e.Reason)
+		INSERT INTO permission_elevations (id, org_id, user_id, action, scope, granted_by, granted_at, expires_at, reason, delegable)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	`, e.ID, e.OrgID, e.UserID, string(e.Action), e.Scope, e.GrantedBy, e.GrantedAt, e.ExpiresAt, e.Reason, boolInt(e.Delegable))
 	if err != nil {
 		return err
 	}
@@ -203,15 +205,16 @@ func (r *GrantRepository) CreateElevation(ctx context.Context, e *permission.Ele
 // GetElevation returns one elevation, or permission.ErrElevationNotFound.
 func (r *GrantRepository) GetElevation(ctx context.Context, id string) (*permission.Elevation, error) {
 	var (
-		e                   permission.Elevation
-		action              string
-		reason, revokedBy   sql.NullString
-		revokedAt           sql.NullInt64
+		e                 permission.Elevation
+		action            string
+		reason, revokedBy sql.NullString
+		revokedAt         sql.NullInt64
+		delegable         int
 	)
 	err := r.db.QueryRowContext(ctx, `
-		SELECT id, org_id, user_id, action, scope, granted_by, granted_at, expires_at, reason, revoked_at, revoked_by
+		SELECT id, org_id, user_id, action, scope, granted_by, granted_at, expires_at, reason, revoked_at, revoked_by, delegable
 		FROM permission_elevations WHERE id = ?
-	`, id).Scan(&e.ID, &e.OrgID, &e.UserID, &action, &e.Scope, &e.GrantedBy, &e.GrantedAt, &e.ExpiresAt, &reason, &revokedAt, &revokedBy)
+	`, id).Scan(&e.ID, &e.OrgID, &e.UserID, &action, &e.Scope, &e.GrantedBy, &e.GrantedAt, &e.ExpiresAt, &reason, &revokedAt, &revokedBy, &delegable)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, permission.ErrElevationNotFound
 	}
@@ -222,6 +225,7 @@ func (r *GrantRepository) GetElevation(ctx context.Context, id string) (*permiss
 	e.Reason = reason.String
 	e.RevokedAt = revokedAt.Int64
 	e.RevokedBy = revokedBy.String
+	e.Delegable = delegable != 0
 
 	return &e, nil
 }
@@ -229,7 +233,7 @@ func (r *GrantRepository) GetElevation(ctx context.Context, id string) (*permiss
 // ListElevations returns the org's elevations, optionally filtered to one user, newest first.
 func (r *GrantRepository) ListElevations(ctx context.Context, orgID, userID string) ([]*permission.Elevation, error) {
 	query := `
-		SELECT id, org_id, user_id, action, scope, granted_by, granted_at, expires_at, reason, revoked_at, revoked_by
+		SELECT id, org_id, user_id, action, scope, granted_by, granted_at, expires_at, reason, revoked_at, revoked_by, delegable
 		FROM permission_elevations WHERE org_id = ?`
 	args := []any{orgID}
 	if userID != "" {
@@ -251,14 +255,16 @@ func (r *GrantRepository) ListElevations(ctx context.Context, orgID, userID stri
 			action            string
 			reason, revokedBy sql.NullString
 			revokedAt         sql.NullInt64
+			delegable         int
 		)
-		if err := rows.Scan(&e.ID, &e.OrgID, &e.UserID, &action, &e.Scope, &e.GrantedBy, &e.GrantedAt, &e.ExpiresAt, &reason, &revokedAt, &revokedBy); err != nil {
+		if err := rows.Scan(&e.ID, &e.OrgID, &e.UserID, &action, &e.Scope, &e.GrantedBy, &e.GrantedAt, &e.ExpiresAt, &reason, &revokedAt, &revokedBy, &delegable); err != nil {
 			return nil, err
 		}
 		e.Action = permission.Action(action)
 		e.Reason = reason.String
 		e.RevokedAt = revokedAt.Int64
 		e.RevokedBy = revokedBy.String
+		e.Delegable = delegable != 0
 		out = append(out, &e)
 	}
 
@@ -344,4 +350,13 @@ func (r *GrantRepository) invalidateAfterMutation(p *permission.ResourcePermissi
 		return
 	}
 	r.cache.InvalidateAll()
+}
+
+// boolInt renders a flag for SQLite's integer booleans.
+func boolInt(value bool) int {
+	if value {
+		return 1
+	}
+
+	return 0
 }

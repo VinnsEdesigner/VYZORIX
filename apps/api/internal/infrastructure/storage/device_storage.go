@@ -293,6 +293,20 @@ func (r *DeviceRepository) FindByIMEIAndOrganization(ctx context.Context, imei, 
 	return scanDevice(r.queryRow(ctx, query, imei, orgID))
 }
 
+// DeviceExists reports whether a device with this IMEI belongs to the organisation. It
+// exists so a grant on devices:<imei> can be checked without loading the whole device.
+func (r *DeviceRepository) DeviceExists(ctx context.Context, imei, orgID string) (bool, error) {
+	_, err := r.FindByIMEIAndOrganization(ctx, imei, orgID)
+	if err == nil {
+		return true, nil
+	}
+	if errors.Is(err, device.ErrNotFound) {
+		return false, nil
+	}
+
+	return false, err
+}
+
 // FindByIDAndOrganization retrieves a device by ID within an organization.
 // Returns ErrNotFound if device doesn't exist OR doesn't belong to the organization.
 func (r *DeviceRepository) FindByIDAndOrganization(ctx context.Context, id, orgID string) (*device.Device, error) {

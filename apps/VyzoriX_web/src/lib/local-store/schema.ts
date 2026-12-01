@@ -1,4 +1,4 @@
-const DEFAULT_SCHEMA_VERSION = 3;
+const DEFAULT_SCHEMA_VERSION = 4;
 
 function readSchemaVersion(): number {
   const raw = import.meta.env.VITE_LOCAL_STORE_SCHEMA_VERSION;
@@ -117,6 +117,47 @@ export const TABLES: TableDefinition[] = [
     name: 'org_policy',
     pk: 'organization_id',
     columns: ['organization_id', 'fetched_at'],
+  },
+  {
+    name: 'permission_catalog',
+    pk: 'organization_id',
+    columns: ['organization_id', 'fetched_at'],
+  },
+  {
+    name: 'permission_actions',
+    pk: 'key',
+    columns: ['key', 'organization_id', 'action', 'scope', 'access', 'fetched_at'],
+    indexes: ['organization_id'],
+  },
+  {
+    name: 'permission_roles',
+    pk: 'key',
+    columns: ['key', 'organization_id', 'role', 'rank', 'fetched_at'],
+    indexes: ['organization_id'],
+  },
+  {
+    name: 'permission_role_defaults',
+    pk: 'key',
+    columns: ['key', 'organization_id', 'role', 'action', 'scope', 'fetched_at'],
+    indexes: ['organization_id'],
+  },
+  {
+    name: 'permission_action_sets',
+    pk: 'key',
+    columns: ['key', 'organization_id', 'set_action', 'fetched_at'],
+    indexes: ['organization_id'],
+  },
+  {
+    name: 'permission_members',
+    pk: 'key',
+    columns: ['key', 'organization_id', 'user_id', 'role', 'status', 'fetched_at'],
+    indexes: ['organization_id'],
+  },
+  {
+    name: 'permission_elevations',
+    pk: 'id',
+    columns: ['id', 'organization_id', 'user_id', 'action', 'scope', 'expires_at', 'revoked_at', 'delegable', 'fetched_at'],
+    indexes: ['organization_id', 'user_id'],
   },
 ];
 

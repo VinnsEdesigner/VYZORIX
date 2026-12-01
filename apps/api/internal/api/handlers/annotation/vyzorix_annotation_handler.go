@@ -11,6 +11,7 @@ import (
 
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/middleware"
 	appannotation "github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/annotation"
+	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/audit"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/annotation"
 	apperrors "github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/errors"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/openapi"
@@ -30,11 +31,13 @@ var (
 // Handler processes annotation CRUD requests.
 type Handler struct {
 	service *appannotation.Service
+	audit   *audit.Logger
 }
 
 // NewHandler creates a new annotation Handler.
-func NewHandler(service *appannotation.Service) *Handler {
-	return &Handler{service: service}
+// NewHandler creates a new annotation Handler. auditLogger may be nil.
+func NewHandler(service *appannotation.Service, auditLogger *audit.Logger) *Handler {
+	return &Handler{service: service, audit: auditLogger}
 }
 
 // Service returns the underlying application service (GraphQL wiring).
@@ -161,6 +164,8 @@ func (h *Handler) Create(c *gin.Context) {
 		h.writeServiceError(c, err)
 		return
 	}
+	h.audit.Record(c.Request.Context(), audit.ActionAnnotationCreated, "annotation", a.ID,
+		"Created annotation "+a.ID, nil)
 	c.JSON(http.StatusCreated, annotationJSON(a))
 }
 
@@ -211,6 +216,8 @@ func (h *Handler) Update(c *gin.Context) {
 		h.writeServiceError(c, err)
 		return
 	}
+	h.audit.Record(c.Request.Context(), audit.ActionAnnotationUpdated, "annotation", a.ID,
+		"Updated annotation "+a.ID, nil)
 	c.JSON(http.StatusOK, annotationJSON(a))
 }
 
@@ -232,6 +239,8 @@ func (h *Handler) Delete(c *gin.Context) {
 		h.writeServiceError(c, err)
 		return
 	}
+	h.audit.Record(c.Request.Context(), audit.ActionAnnotationDeleted, "annotation", c.Param("id"),
+		"Deleted annotation "+c.Param("id"), nil)
 	c.JSON(http.StatusOK, openapi.DeletedResult{Deleted: true})
 }
 

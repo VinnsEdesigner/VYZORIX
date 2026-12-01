@@ -1,4 +1,5 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { customAxios } from '@vyzorix/api-client/generated';
 import {
   getGetMePreferencesQueryKey,
   useGetMePreferences,
@@ -6,7 +7,6 @@ import {
 } from '@/generated-rq/settings/user-settings';
 import {
   getGetOrganizationsIdSettingsQueryKey,
-  useGetOrganizationsIdSettings,
   usePatchOrganizationsIdSettings,
 } from '@/generated-rq/organizations/organization-management';
 import { useCurrentOrganizationId } from '@/hooks/_shared/use-current-context';
@@ -107,14 +107,36 @@ export function useUpdateUserPreferences() {
   };
 }
 
+interface OrganizationPreferencesResult {
+  preferences?: Record<string, unknown>;
+  enforced?: string[];
+}
+
+/**
+ * The organisation's inheritable preference defaults.
+ *
+ * Read from `/organizations/:id/preferences`, not `/organizations/:id/settings`:
+ * the settings document is the admin view, so a viewer or operator got a 403 and
+ * the tab showed "Could not load the organisation defaults" instead of the values
+ * they are entitled to inherit. The preferences endpoint is member-readable and
+ * also reports which keys the organisation enforces.
+ */
 export function useOrgPreferences() {
   const organizationId = useCurrentOrganizationId();
-  const query = useGetOrganizationsIdSettings(organizationId ?? '', {
-    query: { enabled: Boolean(organizationId) },
+  const query = useQuery({
+    queryKey: ['org-preferences', organizationId],
+    enabled: Boolean(organizationId),
+    retry: false,
+    queryFn: async () =>
+      customAxios<OrganizationPreferencesResult>({
+        url: `/organizations/${encodeURIComponent(organizationId ?? '')}/preferences`,
+        method: 'GET',
+      }),
   });
 
   return {
-    preferences: readPreferences(query.data as Record<string, unknown> | undefined),
+    preferences: readPreferences(query.data?.preferences),
+    enforced: query.data?.enforced ?? [],
     isLoading: !organizationId || query.isLoading,
     isError: query.isError,
     refetch: query.refetch,

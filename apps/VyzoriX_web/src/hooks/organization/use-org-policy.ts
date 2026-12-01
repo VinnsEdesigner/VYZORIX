@@ -150,6 +150,7 @@ export function useOrgPolicy() {
     schedules: readSchedules(policy),
     isLoading: !organizationId || query.isLoading,
     isError: query.isError,
+    refetch: query.refetch,
   };
 }
 
@@ -238,7 +239,7 @@ function readInt(source: Record<string, unknown>, key: string, fallback: number)
 }
 
 export function useMembershipPolicy() {
-  const { policy, organizationId, isLoading, isError } = useOrgPolicy();
+  const { policy, organizationId, isLoading, isError, refetch } = useOrgPolicy();
 
   return {
     organizationId,
@@ -248,6 +249,7 @@ export function useMembershipPolicy() {
     autoSuspendAfter: readInt(policy, 'auto_suspend_after', 5),
     isLoading,
     isError,
+    refetch,
   };
 }
 
@@ -312,7 +314,7 @@ export function retentionByKey(key: string) {
 export const AUDIT_RETENTION_FLOOR_DAYS = 7;
 
 export function useRetentionPolicy() {
-  const { policy, isLoading, isError } = useOrgPolicy();
+  const { policy, isLoading, isError, refetch } = useOrgPolicy();
 
   return {
     telemetryRetentionDays: readInt(policy, 'telemetry_retention_days', 0),
@@ -320,6 +322,7 @@ export function useRetentionPolicy() {
     logRetentionDays: readInt(policy, 'log_retention_days', 0),
     isLoading,
     isError,
+    refetch,
   };
 }
 
@@ -348,7 +351,7 @@ export const SEVERITY_FLOOR_OPTIONS = [
 export type SeverityFloor = (typeof SEVERITY_FLOOR_OPTIONS)[number]['value'];
 
 export function useNotificationPolicy() {
-  const { policy, isLoading, isError } = useOrgPolicy();
+  const { policy, isLoading, isError, refetch } = useOrgPolicy();
 
   const raw = policy['notify_severity_floor'];
 
@@ -356,6 +359,7 @@ export function useNotificationPolicy() {
     severityFloor: (raw === 'warning' || raw === 'critical' ? raw : 'info') as SeverityFloor,
     isLoading,
     isError,
+    refetch,
   };
 }
 

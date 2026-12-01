@@ -24,6 +24,7 @@ import {
 } from '@/hooks/organization';
 import { notifyError, notifySuccess } from '@/stores/toast-store';
 import { describeError } from '@/lib/error';
+import { PolicyLoadError, UnknownSettingSurface } from './policy-surfaces';
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -131,7 +132,7 @@ export interface CapabilityDetailPageProps {
 export function CapabilityDetailPage({ action }: CapabilityDetailPageProps) {
   const styles = useStyles2(getStyles);
   const capability = capabilityByAction(action);
-  const { disabledCapabilities, schedules, isLoading, isError } = useOrgPolicy();
+  const { disabledCapabilities, schedules, isLoading, isError, refetch } = useOrgPolicy();
   const { saveCapability, isSaving } = useUpdateOrgCapabilities();
   const { can, isLoading: capsLoading } = useCapabilities();
   // The schedule is read in the time zone the person actually works in, which the
@@ -167,11 +168,11 @@ export function CapabilityDetailPage({ action }: CapabilityDetailPageProps) {
   }, [isLoading, JSON.stringify(current)]);
 
   if (!capability) {
-    return <Alert title="Unknown capability" severity="error" />;
+    return <UnknownSettingSurface subject="capability" />;
   }
 
   if (isLoading) return <LoadingPlaceholder text="Loading the capability…" />;
-  if (isError) return <Alert title="Could not load the organisation policy" severity="error" />;
+  if (isError) return <PolicyLoadError subject="organisation policy" onRetry={() => void refetch()} />;
 
   const windowed = (): ScheduleWindow | null => {
     const startMinute = parseTime(start);
@@ -229,8 +230,7 @@ export function CapabilityDetailPage({ action }: CapabilityDetailPageProps) {
 
           {readOnly ? (
             <InfoBox title="Read only">
-              You can see this capability’s schedule, but changing it requires the settings.write
-              permission.
+              You can only see this capability’s schedule.
             </InfoBox>
           ) : null}
 
@@ -306,16 +306,18 @@ export function CapabilityDetailPage({ action }: CapabilityDetailPageProps) {
             </>
           ) : null}
 
-          <div className={styles.actions}>
-            <Button
-              variant="primary"
-              disabled={readOnly || isSaving || invalidWindow}
-              loading={isSaving}
-              onClick={() => setConfirming(true)}
-            >
-              Save
-            </Button>
-          </div>
+          {readOnly ? null : (
+            <div className={styles.actions}>
+              <Button
+                variant="primary"
+                disabled={isSaving || invalidWindow}
+                loading={isSaving}
+                onClick={() => setConfirming(true)}
+              >
+                Save
+              </Button>
+            </div>
+          )}
         </div>
       </section>
 

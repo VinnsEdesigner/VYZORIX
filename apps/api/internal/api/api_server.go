@@ -509,7 +509,7 @@ func (s *Server) wireFeatureHandlers(cfg *ServerConfig, presenter *response.Pres
 
 	annotationRepo := storage.NewAnnotationRepository(cfg.DB.DB())
 	annotationService := appannotation.NewService(annotationRepo)
-	s.AnnotationHandler = annotationhandlers.NewHandler(annotationService)
+	s.AnnotationHandler = annotationhandlers.NewHandler(annotationService, cfg.AuditLogger)
 	// Note: the alert evaluator is built later in this function, so the annotator
 	// is attached there (not here) - otherwise it would be attached to nil.
 	if cfg.UpdatesService != nil && cfg.UpdatesService.GetPushService() != nil {
@@ -527,7 +527,7 @@ func (s *Server) wireFeatureHandlers(cfg *ServerConfig, presenter *response.Pres
 	if cfg.DeviceSettingsService != nil {
 		cfg.DeviceSettingsService.SetVersionService(configVersionSvc)
 	}
-	s.configVersionHandler = cvhandlers.NewHandler(configVersionSvc, cfg.OrgSettingsService)
+	s.configVersionHandler = cvhandlers.NewHandler(configVersionSvc, cfg.OrgSettingsService, cfg.AuditLogger)
 
 	alertRules := storage.NewAlertRuleRepository(cfg.DB.DB())
 	alertStates := storage.NewAlertStateRepository(cfg.DB.DB())

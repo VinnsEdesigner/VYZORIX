@@ -21,6 +21,7 @@ import {
 } from '@/hooks/organization';
 import { notifyError, notifySuccess } from '@/stores/toast-store';
 import { describeError } from '@/lib/error';
+import { PolicyLoadError, UnknownSettingSurface } from './policy-surfaces';
 
 function getStyles(theme: VyzorixTheme) {
   return {
@@ -78,10 +79,10 @@ export function MembershipDetailPage({ settingKey }: MembershipDetailPageProps) 
     policy.autoSuspendAfter,
   ]);
 
-  if (!entry) return <Alert title="Unknown membership setting" severity="error" />;
+  if (!entry) return <UnknownSettingSurface subject="membership setting" />;
   if (policy.isLoading) return <LoadingPlaceholder text="Loading the membership policy…" />;
   if (policy.isError)
-    return <Alert title="Could not load the membership policy" severity="error" />;
+    return <PolicyLoadError subject="membership policy" onRetry={() => void policy.refetch()} />;
 
   const parseCount = (raw: string, min: number, max: number): number | null => {
     const n = Number(raw);
@@ -138,7 +139,7 @@ export function MembershipDetailPage({ settingKey }: MembershipDetailPageProps) 
 
           {readOnly ? (
             <InfoBox title="Read only">
-              You can see this setting, but changing it requires the settings.write permission.
+              You can only see this setting.
             </InfoBox>
           ) : null}
 
@@ -209,16 +210,18 @@ export function MembershipDetailPage({ settingKey }: MembershipDetailPageProps) 
             Changing this applies to every member of this organisation, whatever their role.
           </span>
 
-          <div className={styles.actions}>
-            <Button
-              variant="primary"
-              disabled={readOnly || isSaving || invalid}
-              loading={isSaving}
-              onClick={() => setConfirming(true)}
-            >
-              Save
-            </Button>
-          </div>
+          {readOnly ? null : (
+            <div className={styles.actions}>
+              <Button
+                variant="primary"
+                disabled={isSaving || invalid}
+                loading={isSaving}
+                onClick={() => setConfirming(true)}
+              >
+                Save
+              </Button>
+            </div>
+          )}
         </div>
       </section>
 

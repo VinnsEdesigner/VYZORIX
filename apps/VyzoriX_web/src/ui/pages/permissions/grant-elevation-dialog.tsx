@@ -1,13 +1,26 @@
 import { useMemo, useState } from 'react';
 import { css } from '@emotion/css';
-import { Button, Combobox, Field, Input, Modal, Text } from '@vyzorix/ui';
+import {
+  Button,
+  Checkbox,
+  Combobox,
+  Field,
+  Input,
+  LoadingPlaceholder,
+  Modal,
+  Text,
+  useStyles2,
+  type VyzorixTheme,
+} from '@vyzorix/ui';
 import { useCurrentUser } from '@/hooks/_shared';
 import { useCapabilities } from '@/hooks/_shared/use-capabilities';
+import { useDevices } from '@/hooks/device';
 import { useVyzorTranslation } from '@/hooks/i18n';
 import {
   actionLabelKey,
   canManageRole,
   isSelf,
+  useGrantablePermissions,
   useGrantElevation,
   type OrganizationMember,
 } from '@/hooks/permissions';
@@ -22,12 +35,6 @@ const TTL_OPTIONS = [
   { value: '1440', label: '24 hours' },
 ];
 
-interface GrantableAction {
-  action: string;
-  scope: string;
-  label: string;
-}
-
 export interface GrantElevationDialogProps {
   organizationId: string;
   members: OrganizationMember[];
@@ -41,10 +48,13 @@ export function GrantElevationDialog({
   initialUserId,
   onDismiss,
 }: GrantElevationDialogProps) {
+  const styles = useStyles2(getStyles);
   const { t } = useVyzorTranslation();
   const capabilities = useCapabilities();
   const currentUser = useCurrentUser();
   const { grant, isPending, error, reset } = useGrantElevation(organizationId);
+  const grantable = useGrantablePermissions(organizationId, currentUser.id);
+  const devicesQuery = useDevices({ limit: 100 });
 
   const manageable = useMemo(
     () =>
@@ -57,61 +67,93 @@ export function GrantElevationDialog({
     [members, capabilities.myRole, currentUser.id],
   );
 
-  // Only actions the actor actually holds, on an org or device scope. The server
-  // re-checks this; the list keeps the dialog from offering a grant it would refuse.
-  const grantable = useMemo<GrantableAction[]>(() => {
-    const byAction = new Map<string, string>();
-    for (const grantString of capabilities.grants) {
-      const separator = grantString.indexOf(':');
-      if (separator < 0) continue;
-      const action = grantString.slice(0, separator);
-      const scope = grantString.slice(separator + 1);
-      if (!scope.startsWith('devices:') && !scope.startsWith('org:')) continue;
-      if (!byAction.has(action)) byAction.set(action, scope);
-    }
+  const options = useMemo(
+    () =>
+      grantable.permissions.map((permission) => ({
+        value: `${permission.action}|${permission.scope}`,
+        label: `${t(actionLabelKey(permission.action), { defaultValue: permission.action })} · ${permission.scope}`,
+        action: permission.action,
+        scope: permission.scope,
+        source: permission.source,
+      })),
+    [grantable.permissions, t],
+  );
 
-    return [...byAction.entries()]
-      .map(([action, scope]) => ({
-        action,
-        scope,
-        label: t(actionLabelKey(action), { defaultValue: action }),
-      }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-  }, [capabilities.grants, t]);
+  const [selection, setSelection] = useState('');
+  const [scope, setScope] = useState('');
+  const [ttl, setTtl] = useState('30');
+  const [reason, setReason] = useState('');
+  const [delegable, setDelegable] = useState(false);
+
+  const selected = options.find((option) => option.value === selection) ?? options[0];
+  const scopeFamily = selected?.scope.split(':')[0] ?? '';
+  const deviceScope = scopeFamily === 'devices' && selected?.source !== 'delegation';
+  const effectiveScope = deviceScope
+    ? scope.startsWith('devices:')
+      ? scope
+      : 'devices:*'
+    : (selected?.scope ?? '');
+  const canDelegate = capabilities.myRole === 'super_admin' && selected?.source !== 'delegation';
+
+  const deviceOptions = [
+    { value: 'devices:*', label: t('permissions.elevations.allDevices', { defaultValue: 'All devices' }) },
+    ...(devicesQuery.data?.devices ?? [])
+      .filter((device) => Boolean(device.imei))
+      .map((device) => ({
+        value: `devices:${device.imei}`,
+        label: device.device_name ? `${device.device_name} (${device.imei})` : (device.imei ?? ''),
+      })),
+  ];
+
+  const scopeHint =
+    selected?.source === 'delegation'
+      ? t('permissions.elevations.scopeDelegated', { defaultValue: 'Delegated grants keep the same scope.' })
+      : scopeFamily === 'org'
+        ? t('permissions.elevations.scopeOrg', { defaultValue: 'Applies to the whole organisation.' })
+        : scopeFamily === 'devices'
+          ? t('permissions.elevations.scopeDevices', { defaultValue: 'All devices, or one device.' })
+          : t('permissions.elevations.scopeFamily', {
+              defaultValue: 'Applies to all {{family}} in the organisation.',
+              family: scopeFamily,
+            });
 
   const initialMember = manageable.some((member) => member.user_id === initialUserId)
     ? initialUserId
     : manageable[0]?.user_id;
   const [userId, setUserId] = useState(initialMember ?? '');
-  const [action, setAction] = useState(grantable[0]?.action ?? '');
-  const selectedAction = grantable.find((candidate) => candidate.action === action);
-  const [scope, setScope] = useState(selectedAction?.scope ?? '');
-  const [ttl, setTtl] = useState('30');
-  const [reason, setReason] = useState('');
 
   const chooseAction = (next: string | null) => {
     const value = next ?? '';
-    setAction(value);
-    setScope(grantable.find((candidate) => candidate.action === value)?.scope ?? '');
+    setSelection(value);
+    setScope(options.find((option) => option.value === value)?.scope ?? '');
   };
 
-  const scopeLocked = selectedAction?.scope.startsWith('org:') ?? false;
   const member = manageable.find((candidate) => candidate.user_id === userId);
   const memberLabel = member ? member.user_name || member.user_email || member.user_id : '';
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!userId || !action || !scope) return;
+    console.log('SUBMIT', JSON.stringify({ userId, selected: selected?.value, effectiveScope, manageable: manageable.length, options: options.length }));
+    if (!userId || !selected) return;
 
     try {
-      await grant({ userId, action, scope, ttlMinutes: Number(ttl), reason });
-      notifySuccess(t('permissions.elevations.granted', { defaultValue: 'Temporary access granted' }), memberLabel);
-      onDismiss();
+      await grant({
+        userId,
+        action: selected.action,
+        scope: effectiveScope,
+        ttlMinutes: Number(ttl),
+        reason,
+        delegable: canDelegate && delegable,
+      });
     } catch {
-      // the mutation error is rendered inline
+      return;
     }
+
+    notifySuccess(t('permissions.elevations.granted', { defaultValue: 'Temporary access granted' }), memberLabel);
+    onDismiss();
   };
 
+  console.log('DIALOG', JSON.stringify({ userId, manageable: manageable.length, options: options.length, selected: selected?.value, disabled: manageable.length === 0 || options.length === 0 || !selected || !userId }));
   return (
     <Modal
       title={t('permissions.elevations.dialog.title', { defaultValue: 'Grant temporary access' })}
@@ -119,11 +161,19 @@ export function GrantElevationDialog({
       onDismiss={onDismiss}
       hideCloseButton
     >
-      <form onSubmit={submit} className={formStyle}>
-        {manageable.length === 0 ? (
+      <form onSubmit={submit} className={styles.form}>
+        {grantable.isLoading ? (
+          <LoadingPlaceholder text={t('permissions.grantable.loading', { defaultValue: 'Loading permissions…' })} />
+        ) : manageable.length === 0 ? (
           <Text color="secondary">
             {t('permissions.elevations.dialog.noMembers', {
               defaultValue: 'You have no members you can grant access to.',
+            })}
+          </Text>
+        ) : options.length === 0 ? (
+          <Text color="secondary">
+            {t('permissions.elevations.dialog.noPermissions', {
+              defaultValue: 'You have no permissions you can grant.',
             })}
           </Text>
         ) : (
@@ -143,24 +193,32 @@ export function GrantElevationDialog({
             <Field
               label={t('permissions.elevations.action', { defaultValue: 'Permission' })}
               description={t('permissions.elevations.actionHint', {
-                defaultValue: 'You can only lend a permission you hold.',
+                defaultValue: 'You can only lend a permission you hold or one that was delegated to you.',
               })}
             >
               <Combobox
                 aria-label={t('permissions.elevations.action', { defaultValue: 'Permission' })}
-                value={action}
-                options={grantable.map((candidate) => ({ value: candidate.action, label: candidate.label }))}
+                value={selected?.value ?? ''}
+                options={options.map((option) => ({ value: option.value, label: option.label }))}
                 onChange={chooseAction}
                 isClearable={false}
               />
             </Field>
             <Field
               label={t('permissions.elevations.scope', { defaultValue: 'Scope' })}
-              description={t('permissions.elevations.scopeHint', {
-                defaultValue: 'Use devices:* for every device, or devices:<imei> for one.',
-              })}
+              description={scopeHint}
             >
-              <Input value={scope} onChange={(event) => setScope(event.target.value)} disabled={scopeLocked} />
+              {deviceScope ? (
+                <Combobox
+                  aria-label={t('permissions.elevations.scope', { defaultValue: 'Scope' })}
+                  value={effectiveScope}
+                  options={deviceOptions}
+                  onChange={(next) => setScope(next ?? 'devices:*')}
+                  isClearable={false}
+                />
+              ) : (
+                <div className={styles.scopeValue}>{selected?.scope ?? '—'}</div>
+              )}
             </Field>
             <Field label={t('permissions.elevations.duration', { defaultValue: 'Duration' })}>
               <Combobox
@@ -180,10 +238,19 @@ export function GrantElevationDialog({
                 })}
               />
             </Field>
+            {canDelegate ? (
+              <Checkbox
+                checked={delegable}
+                onChange={(event) => setDelegable(event.target.checked)}
+                label={t('permissions.elevations.allowDelegation', {
+                  defaultValue: 'Allow this member to grant it to others',
+                })}
+              />
+            ) : null}
           </>
         )}
-        {error ? <p className={errorStyle}>{describeError(error)}</p> : null}
-        <div className={actionsStyle}>
+        {error ? <p className={styles.error}>{describeError(error)}</p> : null}
+        <div className={styles.actions}>
           <Button
             type="button"
             variant="secondary"
@@ -198,7 +265,7 @@ export function GrantElevationDialog({
             type="submit"
             variant="primary"
             loading={isPending}
-            disabled={manageable.length === 0 || grantable.length === 0 || !action || !scope}
+            disabled={manageable.length === 0 || options.length === 0 || !selected || !userId}
           >
             {t('permissions.elevations.dialog.submit', { defaultValue: 'Grant' })}
           </Button>
@@ -208,6 +275,19 @@ export function GrantElevationDialog({
   );
 }
 
-const formStyle = css({ display: 'flex', flexDirection: 'column', gap: 16 });
-const actionsStyle = css({ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 });
-const errorStyle = css({ margin: 0, fontSize: 13, color: '#f87171' });
+const getStyles = (theme: VyzorixTheme) => ({
+  form: css({ display: 'flex', flexDirection: 'column', gap: theme.spacing(2) }),
+  actions: css({ display: 'flex', justifyContent: 'flex-end', gap: theme.spacing(1), marginTop: theme.spacing(1) }),
+  error: css({ margin: 0, fontSize: theme.typography.sm.fontSize, color: theme.colors.error.text }),
+  scopeValue: css({
+    display: 'flex',
+    alignItems: 'center',
+    minHeight: 32,
+    padding: `0 ${theme.spacing(1.5)}`,
+    border: `1px solid ${theme.colors.border.weak}`,
+    borderRadius: theme.shape.radius.default,
+    color: theme.colors.text.secondary,
+    fontSize: theme.typography.sm.fontSize,
+    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+  }),
+});

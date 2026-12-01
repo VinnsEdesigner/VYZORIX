@@ -1,7 +1,6 @@
 import { css } from '@emotion/css';
 import { useEffect, useState } from 'react';
 import {
-  Alert,
   Button,
   ConfirmModal,
   Field,
@@ -22,6 +21,7 @@ import {
 } from '@/hooks/organization';
 import { notifyError, notifySuccess } from '@/stores/toast-store';
 import { describeError } from '@/lib/error';
+import { PolicyLoadError, UnknownSettingSurface } from './policy-surfaces';
 
 function getStyles(theme: VyzorixTheme) {
   return {
@@ -68,10 +68,10 @@ export function NotificationDetailPage({ settingKey }: NotificationDetailPagePro
     setFloor(policy.severityFloor);
   }, [policy.isLoading, policy.severityFloor]);
 
-  if (!entry) return <Alert title="Unknown notification setting" severity="error" />;
+  if (!entry) return <UnknownSettingSurface subject="notification setting" />;
   if (policy.isLoading) return <LoadingPlaceholder text="Loading the notification policy…" />;
   if (policy.isError)
-    return <Alert title="Could not load the notification policy" severity="error" />;
+    return <PolicyLoadError subject="notification policy" onRetry={() => void policy.refetch()} />;
 
   const save = async () => {
     try {
@@ -96,8 +96,7 @@ export function NotificationDetailPage({ settingKey }: NotificationDetailPagePro
 
           {readOnly ? (
             <InfoBox title="Read only">
-              You can see what this organisation delivers, but changing it requires the settings.write
-              permission.
+              You can only see what this organisation delivers.
             </InfoBox>
           ) : null}
 
@@ -130,16 +129,18 @@ export function NotificationDetailPage({ settingKey }: NotificationDetailPagePro
             suppresses; it never escalates.
           </span>
 
-          <div className={styles.actions}>
-            <Button
-              variant="primary"
-              disabled={readOnly || isSaving}
-              loading={isSaving}
-              onClick={() => setConfirming(true)}
-            >
-              Save
-            </Button>
-          </div>
+          {readOnly ? null : (
+            <div className={styles.actions}>
+              <Button
+                variant="primary"
+                disabled={isSaving}
+                loading={isSaving}
+                onClick={() => setConfirming(true)}
+              >
+                Save
+              </Button>
+            </div>
+          )}
         </div>
       </section>
 

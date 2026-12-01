@@ -9,6 +9,9 @@ import { itemToString, type ComboboxOption } from './types';
 
 const OVERSCAN = 4;
 
+// Lists up to this size are rendered directly instead of virtualised.
+const VIRTUALIZE_ABOVE = 500;
+
 export const ROW_METRICS = {
   popover: { row: 36, withDescription: 52, gap: 0 },
   sheet: {
@@ -98,19 +101,21 @@ export function ComboboxList<T extends string | number>({
     return <div className={styles.message}>{noOptionsMessage}</div>;
   }
 
-  const virtualItems = virtualizer.getVirtualItems();
-  // The virtualizer yields no rows until the scroll container has a measurable
-  // box (first paint, or jsdom where getBoundingClientRect is all zeros). Render
-  // the options directly in that case instead of an empty menu.
-  const rows =
-    virtualItems.length > 0
-      ? virtualItems.map((row) => ({ index: row.index, key: row.key, start: row.start, virtual: true }))
-      : options.map((_, index) => ({ index, key: index, start: 0, virtual: false }));
+  // Virtualise only genuinely large lists. Below the threshold the rows are rendered
+  // directly: a few hundred options is trivial for React, and the virtualizer's
+  // measurement inside an overlay is fragile — the timezone list (400+ entries) used
+  // to render a fixed window of ten rows and never advance while scrolling.
+  const virtualize = options.length > VIRTUALIZE_ABOVE;
+  const virtualItems = virtualize ? virtualizer.getVirtualItems() : [];
+  const useVirtualRows = virtualize && virtualItems.length > 0;
+  const rows = useVirtualRows
+    ? virtualItems.map((row) => ({ index: row.index, key: row.key, start: row.start, virtual: true }))
+    : options.map((_, index) => ({ index, key: index, start: 0, virtual: false }));
 
   return (
     <div
       style={
-        virtualItems.length > 0
+        useVirtualRows
           ? { height: virtualizer.getTotalSize(), position: 'relative' }
           : undefined
       }

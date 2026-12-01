@@ -69,6 +69,7 @@ type memberScan struct {
 	suspendedAt sql.NullInt64
 	lastLoginAt sql.NullInt64
 	joinedAtMs  int64
+	mfaEnabled  int
 }
 
 func (s *memberScan) targets() []any {
@@ -86,6 +87,7 @@ func (s *memberScan) targets() []any {
 		&s.userEmail,
 		&s.avatarURL,
 		&s.lastLoginAt,
+		&s.mfaEnabled,
 	}
 }
 
@@ -111,6 +113,7 @@ func (s *memberScan) result() *organization.OrganizationMember {
 	m.UserName = s.userName.String
 	m.UserEmail = s.userEmail.String
 	m.AvatarURL = s.avatarURL.String
+	m.MFAEnabled = s.mfaEnabled != 0
 
 	return m
 }
@@ -135,7 +138,7 @@ func (s *MemberStorage) FindByID(ctx context.Context, id string) (*organization.
 		SELECT om.id, om.organization_id, om.user_id, om.role, om.invited_by, om.joined_at, om.removed_at, om.status,
 			   om.suspended_at,
 			   COALESCE(op.name, '') as user_name, COALESCE(op.email, '') as user_email,
-			   COALESCE(op.avatar_url, '') as avatar_url, op.last_login_at
+			   COALESCE(op.avatar_url, '') as avatar_url, op.last_login_at, COALESCE(op.mfa_enabled, 0) as mfa_enabled
 		FROM organization_members om
 		LEFT JOIN users op ON om.user_id = op.id
 		WHERE om.id = ?`
@@ -154,10 +157,32 @@ func (s *MemberStorage) FindByUserAndOrg(ctx context.Context, userID, orgID stri
 		SELECT om.id, om.organization_id, om.user_id, om.role, om.invited_by, om.joined_at, om.removed_at, om.status,
 			   om.suspended_at,
 			   COALESCE(op.name, '') as user_name, COALESCE(op.email, '') as user_email,
-			   COALESCE(op.avatar_url, '') as avatar_url, op.last_login_at
+			   COALESCE(op.avatar_url, '') as avatar_url, op.last_login_at, COALESCE(op.mfa_enabled, 0) as mfa_enabled
 		FROM organization_members om
 		LEFT JOIN users op ON om.user_id = op.id
 		WHERE om.user_id = ? AND om.organization_id = ? AND om.status = 'active'`
+
+	return scanMember(s.getQuerier(ctx).QueryRowContext(ctx, query, userID, orgID))
+}
+
+// FindIncludingRemoved returns the membership for a person in an organisation
+// whatever its lifecycle state.
+//
+// FindByUserAndOrg filters to active members, so it cannot see the archived row a
+// re-invitation has to reactivate. If history left more than one row (099's rebuild
+// dropped the unique constraint), an active row wins over a suspended one, which
+// wins over a removed one.
+func (s *MemberStorage) FindIncludingRemoved(ctx context.Context, userID, orgID string) (*organization.OrganizationMember, error) {
+	query := `
+		SELECT om.id, om.organization_id, om.user_id, om.role, om.invited_by, om.joined_at, om.removed_at, om.status,
+		       om.suspended_at,
+		       COALESCE(op.name, '') as user_name, COALESCE(op.email, '') as user_email,
+		       COALESCE(op.avatar_url, '') as avatar_url, op.last_login_at, COALESCE(op.mfa_enabled, 0) as mfa_enabled
+		FROM organization_members om
+		LEFT JOIN users op ON om.user_id = op.id
+		WHERE om.user_id = ? AND om.organization_id = ?
+		ORDER BY CASE om.status WHEN 'active' THEN 0 WHEN 'suspended' THEN 1 ELSE 2 END, om.joined_at DESC
+		LIMIT 1`
 
 	return scanMember(s.getQuerier(ctx).QueryRowContext(ctx, query, userID, orgID))
 }
@@ -168,7 +193,7 @@ func (s *MemberStorage) FindByOrganization(ctx context.Context, orgID string) ([
 		SELECT om.id, om.organization_id, om.user_id, om.role, om.invited_by, om.joined_at, om.removed_at, om.status,
 			   om.suspended_at,
 			   COALESCE(op.name, '') as user_name, COALESCE(op.email, '') as user_email,
-			   COALESCE(op.avatar_url, '') as avatar_url, op.last_login_at
+			   COALESCE(op.avatar_url, '') as avatar_url, op.last_login_at, COALESCE(op.mfa_enabled, 0) as mfa_enabled
 		FROM organization_members om
 		LEFT JOIN users op ON om.user_id = op.id
 		WHERE om.organization_id = ? AND om.status = 'active'
@@ -181,6 +206,37 @@ func (s *MemberStorage) FindByOrganization(ctx context.Context, orgID string) ([
 	defer func() { _ = rows.Close() }()
 
 	var members []*organization.OrganizationMember
+	for rows.Next() {
+		var sc memberScan
+		if err := rows.Scan(sc.targets()...); err != nil {
+			return nil, err
+		}
+		members = append(members, sc.result())
+	}
+
+	return members, rows.Err()
+}
+
+// FindAllByOrganization lists every member that has not been removed, including
+// suspended members.
+func (s *MemberStorage) FindAllByOrganization(ctx context.Context, orgID string) ([]*organization.OrganizationMember, error) {
+	query := `
+		SELECT om.id, om.organization_id, om.user_id, om.role, om.invited_by, om.joined_at, om.removed_at, om.status,
+			   om.suspended_at,
+			   COALESCE(op.name, '') as user_name, COALESCE(op.email, '') as user_email,
+			   COALESCE(op.avatar_url, '') as avatar_url, op.last_login_at, COALESCE(op.mfa_enabled, 0) as mfa_enabled
+		FROM organization_members om
+		LEFT JOIN users op ON om.user_id = op.id
+		WHERE om.organization_id = ? AND om.status != 'removed'
+		ORDER BY om.joined_at ASC`
+
+	rows, err := s.getQuerier(ctx).QueryContext(ctx, query, orgID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	members := make([]*organization.OrganizationMember, 0)
 	for rows.Next() {
 		var sc memberScan
 		if err := rows.Scan(sc.targets()...); err != nil {
@@ -210,7 +266,7 @@ func (s *MemberStorage) FindActiveByOrganizationPaginated(ctx context.Context, o
 		SELECT om.id, om.organization_id, om.user_id, om.role, om.invited_by, om.joined_at, om.removed_at, om.status,
 			   om.suspended_at,
 			   COALESCE(op.name, '') as user_name, COALESCE(op.email, '') as user_email,
-			   COALESCE(op.avatar_url, '') as avatar_url, op.last_login_at
+			   COALESCE(op.avatar_url, '') as avatar_url, op.last_login_at, COALESCE(op.mfa_enabled, 0) as mfa_enabled
 		FROM organization_members om
 		LEFT JOIN users op ON om.user_id = op.id
 		WHERE om.organization_id = ? AND om.status = 'active'
@@ -273,7 +329,7 @@ func (s *MemberStorage) SoftDelete(ctx context.Context, id string) error {
 	query := `
 		UPDATE organization_members
 		SET status = 'removed', removed_at = ?
-		WHERE id = ? AND status = 'active'`
+		WHERE id = ? AND status != 'removed'`
 
 	now := time.Now().UnixMilli()
 	result, err := s.getQuerier(ctx).ExecContext(ctx, query, now, id)
@@ -337,7 +393,7 @@ func (s *MemberStorage) ListByUser(ctx context.Context, userID string) ([]*organ
 		SELECT om.id, om.organization_id, om.user_id, om.role, om.invited_by, om.joined_at, om.removed_at, om.status,
 			   om.suspended_at,
 			   COALESCE(op.name, '') as user_name, COALESCE(op.email, '') as user_email,
-			   COALESCE(op.avatar_url, '') as avatar_url, op.last_login_at
+			   COALESCE(op.avatar_url, '') as avatar_url, op.last_login_at, COALESCE(op.mfa_enabled, 0) as mfa_enabled
 		FROM organization_members om
 		LEFT JOIN users op ON om.user_id = op.id
 		WHERE om.user_id = ? AND om.status = 'active'
@@ -379,7 +435,7 @@ func (s *MemberStorage) ListByUserPaginated(ctx context.Context, userID string, 
 		SELECT om.id, om.organization_id, om.user_id, om.role, om.invited_by, om.joined_at, om.removed_at, om.status,
 			   om.suspended_at,
 			   COALESCE(op.name, '') as user_name, COALESCE(op.email, '') as user_email,
-			   COALESCE(op.avatar_url, '') as avatar_url, op.last_login_at
+			   COALESCE(op.avatar_url, '') as avatar_url, op.last_login_at, COALESCE(op.mfa_enabled, 0) as mfa_enabled
 		FROM organization_members om
 		LEFT JOIN users op ON om.user_id = op.id
 		WHERE om.user_id = ? AND om.status = 'active'
@@ -499,39 +555,4 @@ func timePtrMillis(t *time.Time) interface{} {
 	}
 
 	return t.UnixMilli()
-}
-
-// FindAllByOrganization lists every membership that has not been removed — active
-// and suspended alike — with the member's account-level MFA state. FindByOrganization
-// stays active-only for callers that show a working roster.
-func (s *MemberStorage) FindAllByOrganization(ctx context.Context, orgID string) ([]*organization.OrganizationMember, error) {
-	query := `
-		SELECT om.id, om.organization_id, om.user_id, om.role, om.invited_by, om.joined_at, om.removed_at, om.status,
-		       om.suspended_at,
-		       COALESCE(op.name, ''), COALESCE(op.email, ''), COALESCE(op.avatar_url, ''), op.last_login_at,
-		       op.mfa_enabled
-		FROM organization_members om
-		LEFT JOIN users op ON om.user_id = op.id
-		WHERE om.organization_id = ? AND om.status <> 'removed'
-		ORDER BY om.joined_at ASC`
-
-	rows, err := s.getQuerier(ctx).QueryContext(ctx, query, orgID)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-
-	var members []*organization.OrganizationMember
-	for rows.Next() {
-		var sc memberScan
-		var mfaEnabled int
-		if err := rows.Scan(append(sc.targets(), &mfaEnabled)...); err != nil {
-			return nil, err
-		}
-		m := sc.result()
-		m.MFAEnabled = mfaEnabled != 0
-		members = append(members, m)
-	}
-
-	return members, rows.Err()
 }

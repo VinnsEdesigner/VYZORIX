@@ -1,6 +1,6 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { css } from '@emotion/css';
-import { Button, Card, LoadingPlaceholder, Text, useStyles2, type VyzorixTheme } from '@vyzorix/ui';
+import { Button, Card, ConfirmModal, LoadingPlaceholder, Text, useStyles2, type VyzorixTheme } from '@vyzorix/ui';
 import { useCurrentUser } from '@/hooks/_shared';
 import { useCapabilities } from '@/hooks/_shared/use-capabilities';
 import { useVyzorTranslation } from '@/hooks/i18n';
@@ -41,6 +41,7 @@ export function TemporaryAccessCard({ organizationId, members, onGrant }: Tempor
   const { t } = useVyzorTranslation();
   const { elevations, isLoading, isError, error, refetch } = useElevations(organizationId);
   const revoke = useRevokeElevation(organizationId);
+  const [revokeTarget, setRevokeTarget] = useState<ElevationView | null>(null);
 
   const memberById = useMemo(
     () => new Map(members.map((member) => [member.user_id, member])),
@@ -57,11 +58,14 @@ export function TemporaryAccessCard({ organizationId, members, onGrant }: Tempor
       notifySuccess(t('permissions.elevations.revokedToast', { defaultValue: 'Temporary access revoked' }), label);
     } catch {
       notifyError(t('permissions.elevations.revokeFailed', { defaultValue: 'Could not revoke access' }), label);
+    } finally {
+      setRevokeTarget(null);
     }
   };
 
   return (
-    <Card heading={t('permissions.elevations.title', { defaultValue: 'Temporary access' })}>
+    <>
+      <Card heading={t('permissions.elevations.title', { defaultValue: 'Temporary access' })}>
       <div className={styles.header}>
         <Text color="secondary" variant="sm">
           {t('permissions.elevations.subtitle', {
@@ -153,7 +157,7 @@ export function TemporaryAccessCard({ organizationId, members, onGrant }: Tempor
                           fill="text"
                           size="sm"
                           loading={revoke.isPending}
-                          onClick={() => void revokeOne(elevation)}
+                          onClick={() => setRevokeTarget(elevation)}
                         >
                           {t('permissions.elevations.revoke', { defaultValue: 'Revoke' })}
                         </Button>
@@ -166,7 +170,28 @@ export function TemporaryAccessCard({ organizationId, members, onGrant }: Tempor
           </table>
         </div>
       )}
-    </Card>
+      </Card>
+      <ConfirmModal
+        isOpen={Boolean(revokeTarget)}
+        title={t('permissions.elevations.revokeTitle', { defaultValue: 'Revoke temporary access?' })}
+        body={t('permissions.elevations.revokeBody', {
+          defaultValue: 'Remove {{permission}} from {{name}} now? They lose it immediately.',
+          permission: revokeTarget ? t(actionLabelKey(revokeTarget.action), { defaultValue: revokeTarget.action }) : '',
+          name: revokeTarget
+            ? memberById.get(revokeTarget.userId)?.user_name ||
+              memberById.get(revokeTarget.userId)?.user_email ||
+              revokeTarget.userId
+            : '',
+        })}
+        confirmText={t('permissions.elevations.revoke', { defaultValue: 'Revoke' })}
+        destructive
+        isConfirming={revoke.isPending}
+        onConfirm={() => {
+          if (revokeTarget) void revokeOne(revokeTarget);
+        }}
+        onDismiss={() => setRevokeTarget(null)}
+      />
+    </>
   );
 }
 

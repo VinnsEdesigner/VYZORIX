@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { css } from '@emotion/css';
-import { Button, Combobox, Field, Modal } from '@vyzorix/ui';
-import { assignableRoles, roleLabelKey } from '@/hooks/permissions';
+import { Button, Combobox, ConfirmModal, Field, Modal } from '@vyzorix/ui';
 import { useUpdateMemberRole } from '@/hooks/organization';
-import { useInvalidateOrgAccess } from '@/hooks/permissions';
+import { assignableRoles, roleLabelKey, useInvalidateOrgAccess } from '@/hooks/permissions';
 import { useVyzorTranslation } from '@/hooks/i18n';
 import { notifyError, notifySuccess } from '@/stores/toast-store';
 
@@ -29,56 +28,80 @@ export function ChangeRoleDialog({
   const invalidate = useInvalidateOrgAccess();
   const roles = assignableRoles(actorRole);
   const [role, setRole] = useState(roles.includes(currentRole) ? currentRole : (roles[roles.length - 1] ?? ''));
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
-    if (!role) return;
+    if (!role || role === currentRole) return;
+    setConfirmOpen(true);
+  };
+
+  const confirmChange = () => {
     updateRole.mutate(
       { id: organizationId, memberId, data: { role } },
       {
         onSuccess: () => {
           notifySuccess(t('permissions.roleUpdated', { defaultValue: 'Role updated' }), memberLabel);
           void invalidate();
+          setConfirmOpen(false);
           onDismiss();
         },
-        onError: () => notifyError(t('permissions.roleUpdateFailed', { defaultValue: 'Could not change role' }), memberLabel),
+        onError: () => {
+          notifyError(t('permissions.roleUpdateFailed', { defaultValue: 'Could not change role' }), memberLabel);
+          setConfirmOpen(false);
+        },
       },
     );
   };
 
+  const roleLabel = (value: string) => t(roleLabelKey(value), { defaultValue: value.replace('_', ' ') });
+
   return (
-    <Modal title={t('permissions.changeRole.title', { defaultValue: 'Change role' })} isOpen onDismiss={onDismiss} hideCloseButton>
-      <form onSubmit={submit} className={formStyle}>
-        <Field
-          label={t('permissions.changeRole.member', { defaultValue: 'Member' })}
-          description={t('permissions.changeRole.hint', {
-            defaultValue: 'The new role takes effect immediately.',
-          })}
-        >
-          <div className={memberStyle}>{memberLabel}</div>
-        </Field>
-        <Field label={t('permissions.changeRole.role', { defaultValue: 'New role' })}>
-          <Combobox
-            aria-label={t('permissions.changeRole.role', { defaultValue: 'New role' })}
-            value={role}
-            options={roles.map((value) => ({
-              value,
-              label: t(roleLabelKey(value), { defaultValue: value.replace('_', ' ') }),
-            }))}
-            onChange={(next) => setRole(next ?? '')}
-            isClearable={false}
-          />
-        </Field>
-        <div className={actionsStyle}>
-          <Button type="button" variant="secondary" onClick={onDismiss}>
-            {t('cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button type="submit" variant="primary" loading={updateRole.isPending} disabled={!role}>
-            {t('permissions.changeRole.submit', { defaultValue: 'Change role' })}
-          </Button>
-        </div>
-      </form>
-    </Modal>
+    <>
+      <Modal title={t('permissions.changeRole.title', { defaultValue: 'Change role' })} isOpen onDismiss={onDismiss} hideCloseButton>
+        <form onSubmit={submit} className={formStyle}>
+          <Field
+            label={t('permissions.changeRole.member', { defaultValue: 'Member' })}
+            description={t('permissions.changeRole.hint', {
+              defaultValue: 'The new role takes effect immediately.',
+            })}
+          >
+            <div className={memberStyle}>{memberLabel}</div>
+          </Field>
+          <Field label={t('permissions.changeRole.role', { defaultValue: 'New role' })}>
+            <Combobox
+              aria-label={t('permissions.changeRole.role', { defaultValue: 'New role' })}
+              value={role}
+              options={roles.map((value) => ({ value, label: roleLabel(value) }))}
+              onChange={(next) => setRole(next ?? '')}
+              isClearable={false}
+            />
+          </Field>
+          <div className={actionsStyle}>
+            <Button type="button" variant="secondary" onClick={onDismiss}>
+              {t('cancel', { defaultValue: 'Cancel' })}
+            </Button>
+            <Button type="submit" variant="primary" disabled={!role || role === currentRole}>
+              {t('permissions.changeRole.submit', { defaultValue: 'Change role' })}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+      <ConfirmModal
+        isOpen={confirmOpen}
+        title={t('permissions.changeRole.confirmTitle', { defaultValue: 'Change role?' })}
+        body={t('permissions.changeRole.confirmBody', {
+          defaultValue: 'Change {{member}} from {{from}} to {{to}}? This takes effect immediately.',
+          member: memberLabel,
+          from: roleLabel(currentRole),
+          to: roleLabel(role),
+        })}
+        confirmText={t('permissions.changeRole.submit', { defaultValue: 'Change role' })}
+        isConfirming={updateRole.isPending}
+        onConfirm={confirmChange}
+        onDismiss={() => setConfirmOpen(false)}
+      />
+    </>
   );
 }
 

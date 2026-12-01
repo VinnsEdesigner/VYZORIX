@@ -5,6 +5,7 @@ package configversion
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 
@@ -12,6 +13,7 @@ import (
 
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/middleware"
 	appconfig "github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/configversion"
+	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/audit"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/organization"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/configversion"
 	apperrors "github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/errors"
@@ -30,11 +32,13 @@ var (
 type Handler struct {
 	versionSvc  *appconfig.Service
 	settingsSvc *organization.OrganizationSettingsService
+	audit       *audit.Logger
 }
 
 // NewHandler creates a new config version Handler.
-func NewHandler(versionSvc *appconfig.Service, settingsSvc *organization.OrganizationSettingsService) *Handler {
-	return &Handler{versionSvc: versionSvc, settingsSvc: settingsSvc}
+// NewHandler creates a new config version Handler. auditLogger may be nil.
+func NewHandler(versionSvc *appconfig.Service, settingsSvc *organization.OrganizationSettingsService, auditLogger *audit.Logger) *Handler {
+	return &Handler{versionSvc: versionSvc, settingsSvc: settingsSvc, audit: auditLogger}
 }
 
 // Service returns the underlying versioning service (GraphQL wiring).
@@ -172,6 +176,9 @@ func (h *Handler) Restore(c *gin.Context) {
 		_ = c.Error(apperrors.NewServerError(apperrors.CodeInternalServerError, "failed to encode restored settings"))
 		return
 	}
+	h.audit.Record(c.Request.Context(), audit.ActionConfigVersionRestored, string(resourceType),
+		fmt.Sprintf("%s@%d", resourceType, version),
+		fmt.Sprintf("Restored %s to version %d", resourceType, version), nil)
 	c.JSON(http.StatusOK, openapi.ConfigVersionRestoreResult{
 		RestoredToVersion: int(version),
 		Settings:          settingsMap,

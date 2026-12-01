@@ -32,7 +32,7 @@ func newTestResourcePermissionDB(t *testing.T) *sql.DB {
 			id TEXT PRIMARY KEY, org_id TEXT NOT NULL, user_id TEXT NOT NULL,
 			action TEXT NOT NULL, scope TEXT NOT NULL, granted_by TEXT NOT NULL,
 			granted_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, reason TEXT,
-			revoked_at INTEGER, revoked_by TEXT)`,
+			revoked_at INTEGER, revoked_by TEXT, delegable INTEGER NOT NULL DEFAULT 0)`,
 	}
 	for _, q := range stmts {
 		if _, err := db.Exec(q); err != nil {

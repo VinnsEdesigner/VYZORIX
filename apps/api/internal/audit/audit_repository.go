@@ -56,6 +56,7 @@ const (
 	ActionServiceAccountDeleted      Action = "service_account_deleted"
 	ActionServiceAccountTokenCreated Action = "service_account_token_created"
 	ActionServiceAccountTokenRotated Action = "service_account_token_rotated"
+	ActionServiceAccountTokenRenamed Action = "service_account_token_renamed"
 	ActionServiceAccountTokenRevoked Action = "service_account_token_revoked"
 	// API key-specific audit actions.
 	ActionAPIKeyCreated Action = "api_key_created"
@@ -103,14 +104,14 @@ const (
 
 	// GitOps provisioning. A connection holds git credentials and a repository decides
 	// what a device runs, so creating, editing or deleting either is auditable.
-	ActionProvisioningConnectionCreated  Action = "provisioning_connection_created"
-	ActionProvisioningConnectionUpdated  Action = "provisioning_connection_updated"
-	ActionProvisioningConnectionDeleted  Action = "provisioning_connection_deleted"
-	ActionProvisioningRepositoryCreated  Action = "provisioning_repository_created"
-	ActionProvisioningRepositoryUpdated  Action = "provisioning_repository_updated"
-	ActionProvisioningRepositoryDeleted  Action = "provisioning_repository_deleted"
-	ActionProvisioningSyncStarted        Action = "provisioning_sync_started"
-	ActionProvisioningEventsDismissed    Action = "provisioning_events_dismissed"
+	ActionProvisioningConnectionCreated Action = "provisioning_connection_created"
+	ActionProvisioningConnectionUpdated Action = "provisioning_connection_updated"
+	ActionProvisioningConnectionDeleted Action = "provisioning_connection_deleted"
+	ActionProvisioningRepositoryCreated Action = "provisioning_repository_created"
+	ActionProvisioningRepositoryUpdated Action = "provisioning_repository_updated"
+	ActionProvisioningRepositoryDeleted Action = "provisioning_repository_deleted"
+	ActionProvisioningSyncStarted       Action = "provisioning_sync_started"
+	ActionProvisioningEventsDismissed   Action = "provisioning_events_dismissed"
 )
 
 // Result represents the outcome of an action.
@@ -270,7 +271,6 @@ func (r *Repository) List(ctx context.Context, q Query) ([]Entry, error) {
 		query += "  AND (org_id IS NULL OR org_id = '') AND action = 'admin_action'"
 	}
 
-
 	if q.UserID != "" {
 		query += " AND user_id = ?"
 
@@ -403,7 +403,6 @@ func (r *Repository) Count(ctx context.Context, q Query) (int, error) {
 		query += "  AND (org_id IS NULL OR org_id = '') AND action = 'admin_action'"
 	}
 
-
 	if q.UserID != "" {
 		query += " AND user_id = ?"
 
@@ -525,7 +524,6 @@ func (r *Repository) facetColumn(ctx context.Context, q Query, column string) ([
 		query += "  AND (org_id IS NULL OR org_id = '') AND action = 'admin_action'"
 	}
 
-
 	if q.UserID != "" {
 		query += " AND user_id = ?"
 		args = append(args, q.UserID)
@@ -635,7 +633,6 @@ func volumeWhere(q Query) (string, []any) {
 	if q.InstanceOnly {
 		where += "  AND (org_id IS NULL OR org_id = '') AND action = 'admin_action'"
 	}
-
 
 	if q.UserID != "" {
 		where += " AND user_id = ?"

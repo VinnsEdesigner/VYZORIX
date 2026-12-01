@@ -81,6 +81,9 @@ type roleGrant struct {
 }
 
 type updateTokenRolesRequest struct {
+	// Name renames the token. A body with only a name is a rename; the roles are
+	// left as they are, so a rename cannot silently drop a token's permissions.
+	Name      *string     `json:"name"`
 	BasicRole string      `json:"basic_role"`
 	Roles     []roleGrant `json:"roles"`
 }
@@ -338,6 +341,10 @@ func (h *Handler) CreateToken(c *gin.Context) {
 	if req.ServiceID == "" {
 		req.ServiceID = c.Param("id")
 	}
+	if err := assertGrantable(c, req.BasicRole, toFixedRoleGrants(req.Roles)); err != nil {
+		_ = c.Error(apperrors.NewServerError(apperrors.CodeAuthzInsufficientPermissions, err.Error()))
+		return
+	}
 	_, fullKey, err := h.service.CreateToken(c.Request.Context(), &svcapp.TokenInput{
 		ServiceID: req.ServiceID,
 		Name:      req.Name,
@@ -406,7 +413,18 @@ func (h *Handler) RevokeToken(c *gin.Context) {
 // @Failure      500  {object}  openapi.ErrorResponse  "internal error"
 // @Router       /service-accounts/roles [get]
 func (h *Handler) ListFixedRoles(c *gin.Context) {
+	// A member may only offer what they themselves hold: the picker must not
+	// present a role the token could never be created with.
+	evaluator := evaluatorFrom(c)
 	catalog := permission.FixedRoles()
+	orgRoles := permission.OrgRoles()
+	if evaluator != nil {
+		catalog = evaluator.GrantableFixedRoles()
+		orgRoles = evaluator.GrantableOrgRoles()
+	} else {
+		catalog = nil
+		orgRoles = nil
+	}
 	roles := make([]openapi.FixedRoleInfo, len(catalog))
 	for i, role := range catalog {
 		roles[i] = openapi.FixedRoleInfo{
@@ -417,7 +435,7 @@ func (h *Handler) ListFixedRoles(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, openapi.FixedRoleCatalogResult{
 		Roles:    roles,
-		OrgRoles: permission.OrgRoles(),
+		OrgRoles: orgRoles,
 		Scopes:   []string{string(permission.ScopeOrgFixed), string(permission.ScopeAllFixed)},
 	})
 }
@@ -443,6 +461,20 @@ func (h *Handler) UpdateTokenRoles(c *gin.Context) {
 	var req updateTokenRolesRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		_ = c.Error(apperrors.NewServerError(apperrors.CodeValidationFailed, "invalid request body"))
+		return
+	}
+	if req.Name != nil && req.BasicRole == "" && len(req.Roles) == 0 {
+		token, err := h.service.RenameToken(c.Request.Context(), orgID, c.Param("id"), c.Param("token_id"), *req.Name)
+		if err != nil {
+			h.writeServiceError(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, tokenJSON(token))
+		return
+	}
+
+	if err := assertGrantable(c, req.BasicRole, toFixedRoleGrants(req.Roles)); err != nil {
+		_ = c.Error(apperrors.NewServerError(apperrors.CodeAuthzInsufficientPermissions, err.Error()))
 		return
 	}
 	token, err := h.service.UpdateTokenRoles(
@@ -496,6 +528,50 @@ func (h *Handler) RotateToken(c *gin.Context) {
 		Secret: fullKey,
 	}
 	c.JSON(http.StatusCreated, response)
+}
+
+// evaluatorFrom returns the caller's permission evaluator, which the scope guard
+// stashed on the context. Nil when the request did not pass through it (a service
+// account acting on itself), in which case the caller may grant nothing.
+func evaluatorFrom(c *gin.Context) *permission.Evaluator {
+	value, ok := c.Get(middleware.ContextKeyPermissionEvaluator)
+	if !ok {
+		return nil
+	}
+	evaluator, _ := value.(*permission.Evaluator)
+
+	return evaluator
+}
+
+// assertGrantable refuses a token definition that hands out more than the caller
+// holds. The role picker hides those options, but the API has to enforce it: a
+// hand-crafted request would otherwise mint a token that escalates.
+func assertGrantable(c *gin.Context, basicRole string, roles []permission.FixedRoleGrant) error {
+	evaluator := evaluatorFrom(c)
+	if evaluator == nil {
+		return fmt.Errorf("permission context unavailable")
+	}
+
+	if basicRole != "" {
+		allowed := false
+		for _, candidate := range evaluator.GrantableOrgRoles() {
+			if candidate == basicRole {
+				allowed = true
+				break
+			}
+		}
+		if !allowed {
+			return fmt.Errorf("you cannot grant the %q role to a token", basicRole)
+		}
+	}
+
+	for _, grant := range roles {
+		if !evaluator.CanGrantFixedRole(grant.Role) {
+			return fmt.Errorf("you cannot grant %q to a token", grant.Role)
+		}
+	}
+
+	return nil
 }
 
 func (h *Handler) writeServiceError(c *gin.Context, err error) {

@@ -1,6 +1,7 @@
 export * from './use-elevations';
 export * from './use-grantable';
 export * from './use-permissions';
+export * from './use-permissions-local-sync';
 
 export {
   ACCESS_AUDIT_ACTIONS,

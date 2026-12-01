@@ -89,7 +89,7 @@ func (s *Service) audit(ctx context.Context, action audit.Action, serviceID, tok
 		Action:       action,
 		ResourceType: "service_account",
 		ResourceID:   serviceID,
-		ActorType:    "operator",
+		ActorType:    "user",
 	}
 	if tokenID != "" {
 		entry.Metadata = map[string]string{"token_id": tokenID}
@@ -354,6 +354,39 @@ func (s *Service) UpdateTokenRoles(ctx context.Context, orgID, serviceID, tokenI
 		return nil, err
 	}
 	s.audit(ctx, audit.ActionServiceAccountTokenRotated, serviceID, tokenID)
+	return token, nil
+}
+
+// RenameToken changes a token's display name. The name is unique per service
+// account (a unique index enforces it), so a duplicate surfaces as ErrTokenNameTaken
+// rather than a raw constraint error.
+func (s *Service) RenameToken(ctx context.Context, orgID, serviceID, tokenID, name string) (*serviceaccount.Token, error) {
+	if _, err := s.getScoped(ctx, orgID, serviceID); err != nil {
+		return nil, err
+	}
+	token, err := s.tokens.GetByID(ctx, tokenID)
+	if err != nil || token.ServiceID != serviceID {
+		return nil, ErrServiceAccountNotFound
+	}
+
+	if err := s.assertTokenNameFree(ctx, serviceID, name, tokenID); err != nil {
+		return nil, err
+	}
+
+	name = strings.TrimSpace(name)
+	if len(name) > 64 {
+		return nil, fmt.Errorf("%w: name exceeds 64 characters", ErrInvalidToken)
+	}
+	if name == token.Name {
+		return token, nil
+	}
+
+	token.Name = name
+	if err := s.tokens.Save(ctx, token); err != nil {
+		return nil, err
+	}
+	s.audit(ctx, audit.ActionServiceAccountTokenRenamed, serviceID, tokenID)
+
 	return token, nil
 }
 
