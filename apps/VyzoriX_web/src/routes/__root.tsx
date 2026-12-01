@@ -14,6 +14,7 @@ import { VyzorRouteError } from '@/ui/components/error/vyzor-route-error';
 import { VyzorConsentBanner } from '@/ui/components/analytics/vyzor-consent-banner';
 import { OfflineBanner } from '@/ui/components/connectivity/offline-banner';
 import { AppShell } from '@/ui/components/layout';
+import { OrganisationGate } from '@/ui/components/layout/organisation-gate';
 import { LoginPage } from '@/ui/pages/login/login-page';
 import { useAuthStore } from '@/stores';
 import { brandingSettings } from '@/lib/branding';
@@ -100,7 +101,9 @@ function Shell() {
 
   return (
     <AppShell>
-      <Outlet />
+      <OrganisationGate>
+        <Outlet />
+      </OrganisationGate>
     </AppShell>
   );
 }
