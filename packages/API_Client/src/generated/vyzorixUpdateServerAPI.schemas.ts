@@ -1671,21 +1671,15 @@ export interface MFADisableRequest {
   code?: string;
 }
 
-export interface MFAEnableRequest {
-  code?: string;
-  token?: string;
-}
-
-export interface MFAEnableResult {
-  backup_codes?: string[];
-  success?: boolean;
-}
-
 export interface MFAEnrollResult {
   enrollment_id?: string;
   expires_at?: number;
   secret?: string;
   uri?: string;
+}
+
+export interface MFARegenerateRequest {
+  code?: string;
 }
 
 export interface MFARegenerateResult {
@@ -1728,6 +1722,12 @@ export interface MFAVerifyResult {
 export interface MFAVerifySetupRequest {
   code?: string;
   enrollment_id?: string;
+}
+
+export interface MFAVerifySetupResult {
+  backup_codes?: string[];
+  enabled?: boolean;
+  enrolled_at?: number;
 }
 
 export interface MarkNotificationsReadResult {

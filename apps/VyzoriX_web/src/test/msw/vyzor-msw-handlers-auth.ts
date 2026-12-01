@@ -181,36 +181,54 @@ export function createAuthHandlers() {
     }),
 
     http.get(`${API_BASE}/mfa/status`, async () => {
-      return HttpResponse.json({ mfa_enabled: false, backup_codes: undefined });
+      return HttpResponse.json({
+        mfa_enabled: false,
+        method: 'totp',
+        backup_codes_remaining: 0,
+        required_by_org: false,
+        required_for_instance_admin: false,
+      });
     }),
 
     http.post(`${API_BASE}/mfa/enroll`, async () => {
-      return HttpResponse.json({ secret: 'JBSWY3DPEHPK3PXP', uri: 'otpauth://totp/VyzoriX:test@vyzorix.com?secret=JBSWY3DPEHPK3PXP&issuer=VyzoriX' });
+      return HttpResponse.json({
+        enrollment_id: 'enrollment-test-1',
+        secret: 'JBSWY3DPEHPK3PXP',
+        uri: 'otpauth://totp/VyzoriX:test@vyzorix.com?secret=JBSWY3DPEHPK3PXP&issuer=VyzoriX',
+        expires_at: Date.now() + 600_000,
+      });
     }),
 
     http.post(`${API_BASE}/mfa/verify-setup`, async ({ request }) => {
-      const body = (await request.json()) as { code?: string };
-      return HttpResponse.json({ verified: body.code === '123456' });
-    }),
-
-    http.post(`${API_BASE}/mfa/enable`, async ({ request }) => {
-      const body = (await request.json()) as { code?: string };
-      if (body.code !== '123456') {
-        return HttpResponse.json({ error: 'invalid code' }, { status: 400 });
+      const body = (await request.json()) as { enrollment_id?: string; code?: string };
+      if (!body.enrollment_id || body.code !== '123456') {
+        return HttpResponse.json({ error: 'invalid MFA code' }, { status: 401 });
       }
       return HttpResponse.json({
-        success: true,
-        backup_codes: ['bc-001', 'bc-002', 'bc-003', 'bc-004', 'bc-005'],
+        backup_codes: ['bc-001', 'bc-002', 'bc-003', 'bc-004', 'bc-005', 'bc-006', 'bc-007', 'bc-008'],
+        enrolled_at: Date.now(),
+        enabled: true,
       });
     }),
 
     http.post(`${API_BASE}/mfa/disable`, async ({ request }) => {
+      const body = (await request.json()) as { code?: string; backup_code?: string };
+      const ok = body.code === '123456' || body.backup_code === 'bc-001';
+      return HttpResponse.json({ success: ok }, { status: ok ? 200 : 401 });
+    }),
+
+    http.post(`${API_BASE}/mfa/regenerate-backup-codes`, async ({ request }) => {
       const body = (await request.json()) as { code?: string };
-      return HttpResponse.json({ success: body.code === '123456' });
+      if (body.code !== '123456') {
+        return HttpResponse.json({ error: 'invalid MFA code' }, { status: 401 });
+      }
+      return HttpResponse.json({
+        backup_codes: ['new-bc-001', 'new-bc-002', 'new-bc-003', 'new-bc-004', 'new-bc-005', 'new-bc-006', 'new-bc-007', 'new-bc-008'],
+      });
     }),
 
     http.post(`${API_BASE}/mfa/verify`, async ({ request }) => {
-      const body = (await request.json()) as { user_id?: string; code?: string };
+      const body = (await request.json()) as { challenge_token?: string; code?: string };
       if (body.code !== '123456') {
         return HttpResponse.json({ error: 'invalid code' }, { status: 400 });
       }
@@ -222,7 +240,7 @@ export function createAuthHandlers() {
         expires_at: Math.floor(Date.now() / 1000) + 3600,
         signing_key: 'mock-signing-key-mfa',
         user: {
-          id: body.user_id ?? 'user-test-1',
+          id: body.challenge_token ?? 'user-test-1',
           email: 'test@vyzorix.com',
           name: 'Test User',
           role: 'admin',

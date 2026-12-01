@@ -186,8 +186,6 @@ export type {
   MFABackupCodeRequest,
   MFABackupCodeResult,
   MFADisableRequest,
-  MFAEnableRequest,
-  MFAEnableResult,
   MFAEnrollResult,
   MFAUser,
   MFARegenerateResult,

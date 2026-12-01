@@ -41,6 +41,29 @@ export const APIKeyWithSecretSchema = z.object({
   updated_at: z.number().int().optional(),
   user_id: z.string().optional(),
 });
+export const AccessAuditEntrySchema = z.object({
+  action: z.string().optional(),
+  actor_email: z.string().optional(),
+  actor_id: z.string().optional(),
+  actor_type: z.string().optional(),
+  created_at: z.number().int().optional(),
+  id: z.string().optional(),
+  ip_address: z.string().optional(),
+  message: z.string().optional(),
+  metadata: z.record(z.string(), z.string()).optional(),
+  new_value: z.string().optional(),
+  old_value: z.string().optional(),
+  resource_id: z.string().optional(),
+  resource_type: z.string().optional(),
+  result: z.string().optional(),
+});
+export const AccessAuditListResultSchema = z.object({
+  entries: z.array(z.lazy(() => AccessAuditEntrySchema)).optional(),
+  limit: z.number().int().optional(),
+  page: z.number().int().optional(),
+  total: z.number().int().optional(),
+  total_pages: z.number().int().optional(),
+});
 export const ActionSchema = z.record(z.string(), z.unknown());
 export const AdminAPIKeySchema = z.object({
   created_at: z.number().int().optional(),
@@ -585,6 +608,23 @@ export const DownloadProgressRequestSchema = z.object({
 export const DownloadProgressResultSchema = z.object({
   recorded: z.boolean().optional(),
 });
+export const ElevationSchema = z.object({
+  action: z.string().optional(),
+  delegable: z.boolean().optional(),
+  expires_at: z.number().int().optional(),
+  granted_at: z.number().int().optional(),
+  granted_by: z.string().optional(),
+  id: z.string().optional(),
+  org_id: z.string().optional(),
+  reason: z.string().optional(),
+  revoked_at: z.number().int().optional(),
+  revoked_by: z.string().optional(),
+  scope: z.string().optional(),
+  user_id: z.string().optional(),
+});
+export const ElevationListResultSchema = z.object({
+  elevations: z.array(z.lazy(() => ElevationSchema)).optional(),
+});
 export const EmailNotificationsSchema = z.object({
   commandFailed: z.boolean().optional(),
   deviceOffline: z.boolean().optional(),
@@ -638,11 +678,28 @@ export const GlobalAPIKeyStatsResultSchema = z.object({
   total_requests: z.number().int().optional(),
   total_users: z.number().int().optional(),
 });
+export const GrantElevationRequestSchema = z.object({
+  action: z.string().optional(),
+  delegable: z.boolean().optional(),
+  reason: z.string().optional(),
+  scope: z.string().optional(),
+  ttl_minutes: z.number().int().optional(),
+  user_id: z.string().optional(),
+});
 export const GrantInstanceRoleRequestSchema = z.object({
   reason: z.string().optional(),
   role: z.string().optional(),
   ttl_minutes: z.number().int().optional(),
   user_id: z.string().optional(),
+});
+export const GrantablePermissionSchema = z.object({
+  action: z.string().optional(),
+  expires_at: z.number().int().optional(),
+  scope: z.string().optional(),
+  source: z.string().optional(),
+});
+export const GrantablePermissionListResultSchema = z.object({
+  permissions: z.array(z.lazy(() => GrantablePermissionSchema)).optional(),
 });
 export const InboxAckRequestSchema = z.object({
   action: z.string().optional(),
@@ -767,7 +824,10 @@ export const LoginResultSchema = z.object({
   last_organization_id: z.string().optional(),
   locked_until: z.number().int().optional(),
   message: z.string().optional(),
+  mfa_challenge_expires_at: z.number().int().optional(),
+  mfa_challenge_token: z.string().optional(),
   mfa_enabled: z.boolean().optional(),
+  mfa_enrollment_required: z.boolean().optional(),
   mfa_session: z.string().optional(),
   name: z.string().optional(),
   needs_organization: z.boolean().optional(),
@@ -787,7 +847,10 @@ export const LoginWithTokensResultSchema = z.object({
   last_organization_id: z.string().optional(),
   locked_until: z.number().int().optional(),
   message: z.string().optional(),
+  mfa_challenge_expires_at: z.number().int().optional(),
+  mfa_challenge_token: z.string().optional(),
   mfa_enabled: z.boolean().optional(),
+  mfa_enrollment_required: z.boolean().optional(),
   mfa_session: z.string().optional(),
   name: z.string().optional(),
   needs_organization: z.boolean().optional(),
@@ -810,25 +873,29 @@ export const MFABackupCodeResultSchema = z.object({
   valid: z.boolean().optional(),
 });
 export const MFADisableRequestSchema = z.object({
+  backup_code: z.string().optional(),
   code: z.string().optional(),
-});
-export const MFAEnableRequestSchema = z.object({
-  code: z.string().optional(),
-  token: z.string().optional(),
-});
-export const MFAEnableResultSchema = z.object({
-  backup_codes: z.array(z.string()).optional(),
-  success: z.boolean().optional(),
 });
 export const MFAEnrollResultSchema = z.object({
+  enrollment_id: z.string().optional(),
+  expires_at: z.number().int().optional(),
   secret: z.string().optional(),
   uri: z.string().optional(),
+});
+export const MFARegenerateRequestSchema = z.object({
+  code: z.string().optional(),
 });
 export const MFARegenerateResultSchema = z.object({
   backup_codes: z.array(z.string()).optional(),
 });
 export const MFAStatusResultSchema = z.object({
+  backup_codes_remaining: z.number().int().optional(),
+  enrolled_at: z.number().int().optional(),
+  last_verified_at: z.number().int().optional(),
+  method: z.string().optional(),
   mfa_enabled: z.boolean().optional(),
+  required_by_org: z.boolean().optional(),
+  required_for_instance_admin: z.boolean().optional(),
 });
 export const MFAUserSchema = z.object({
   email: z.string().optional(),
@@ -838,8 +905,8 @@ export const MFAUserSchema = z.object({
   role: z.string().optional(),
 });
 export const MFAVerifyRequestSchema = z.object({
+  challenge_token: z.string().optional(),
   code: z.string().optional(),
-  user_id: z.string().optional(),
 });
 export const MFAVerifyResultSchema = z.object({
   access_token: z.string().optional(),
@@ -852,7 +919,12 @@ export const MFAVerifyResultSchema = z.object({
 });
 export const MFAVerifySetupRequestSchema = z.object({
   code: z.string().optional(),
-  token: z.string().optional(),
+  enrollment_id: z.string().optional(),
+});
+export const MFAVerifySetupResultSchema = z.object({
+  backup_codes: z.array(z.string()).optional(),
+  enabled: z.boolean().optional(),
+  enrolled_at: z.number().int().optional(),
 });
 export const MarkNotificationsReadResultSchema = z.object({
   unread: z.number().int().optional(),
@@ -866,6 +938,7 @@ export const MeResultSchema = z.object({
   last_login_at: z.number().int().optional(),
   last_organization_id: z.string().optional(),
   mfa_enabled: z.boolean().optional(),
+  mfa_enrollment_required: z.boolean().optional(),
   name: z.string().optional(),
   needs_organization: z.boolean().optional(),
   organizations: z.array(z.lazy(() => OrganizationInfoSchema)).optional(),
@@ -982,6 +1055,7 @@ export const OrganizationMemberSchema = z.object({
   invited_by: z.string().optional(),
   joined_at: z.number().int().optional(),
   last_seen: z.number().int().optional(),
+  mfa_enabled: z.boolean().optional(),
   organization_id: z.string().optional(),
   removed_at: z.number().int().optional(),
   role: z.string().optional(),
@@ -1027,6 +1101,31 @@ export const PaginationSchema = z.object({
   page: z.number().int().optional(),
   total: z.number().int().optional(),
   total_pages: z.number().int().optional(),
+});
+export const PermissionActionInfoSchema = z.object({
+  access: z.string().optional(),
+  action: z.string().optional(),
+  scope: z.string().optional(),
+});
+export const PermissionActionSetInfoSchema = z.object({
+  action: z.string().optional(),
+  members: z.array(z.string()).optional(),
+  roles: z.array(z.string()).optional(),
+});
+export const PermissionCatalogResultSchema = z.object({
+  action_sets: z.array(z.lazy(() => PermissionActionSetInfoSchema)).optional(),
+  actions: z.array(z.lazy(() => PermissionActionInfoSchema)).optional(),
+  audit_actions: z.array(z.string()).optional(),
+  role_defaults: z.array(z.lazy(() => PermissionRoleDefaultsSchema)).optional(),
+  roles: z.array(z.string()).optional(),
+});
+export const PermissionGrantInfoSchema = z.object({
+  action: z.string().optional(),
+  scope: z.string().optional(),
+});
+export const PermissionRoleDefaultsSchema = z.object({
+  grants: z.array(z.lazy(() => PermissionGrantInfoSchema)).optional(),
+  role: z.string().optional(),
 });
 export const PollVerificationResultSchema = z.object({
   email: z.string().optional(),

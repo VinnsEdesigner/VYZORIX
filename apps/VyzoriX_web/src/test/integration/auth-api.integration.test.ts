@@ -163,19 +163,19 @@ describe('MFA endpoints (generated SDK)', () => {
     expect(result).toBeDefined();
   });
 
-  it('verify-setup verifies the code', async () => {
-    const result = await getMfa().postAuthMfaVerifySetup({ code: '123456' });
-    expect(result).toBeDefined();
+  it('verify-setup returns the one-time backup codes', async () => {
+    const result = await getMfa().postAuthMfaVerifySetup({
+      enrollment_id: 'enrollment-test-1',
+      code: '123456',
+    });
+    expect(result.enabled).toBe(true);
+    expect(result.backup_codes).toHaveLength(8);
   });
 
-  it('enable returns backup codes for a correct code', async () => {
-    const result = await getMfa().postAuthMfaEnable({ code: '123456' });
-    expect(result.success).toBe(true);
-    expect(result.backup_codes).toHaveLength(5);
-  });
-
-  it('enable rejects a wrong code', async () => {
-    await expect(getMfa().postAuthMfaEnable({ code: '000000' })).rejects.toThrow();
+  it('verify-setup rejects a wrong code', async () => {
+    await expect(
+      getMfa().postAuthMfaVerifySetup({ enrollment_id: 'enrollment-test-1', code: '000000' }),
+    ).rejects.toThrow();
   });
 
   it('disable resolves for a correct code', async () => {
@@ -204,9 +204,9 @@ describe('MFA endpoints (generated SDK)', () => {
     expect(result).toBeDefined();
   });
 
-  it('regenerate-backup-codes returns new codes', async () => {
-    const result = await getMfa().postAuthMfaRegenerateBackupCodes();
-    expect(result).toBeDefined();
+  it('regenerate-backup-codes returns new codes for a valid proof', async () => {
+    const result = await getMfa().postAuthMfaRegenerateBackupCodes({ code: '123456' });
+    expect(result.backup_codes).toHaveLength(8);
   });
 });
 

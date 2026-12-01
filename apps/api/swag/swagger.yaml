@@ -2662,22 +2662,6 @@ definitions:
       code:
         type: string
     type: object
-  openapi.MFAEnableRequest:
-    properties:
-      code:
-        type: string
-      token:
-        type: string
-    type: object
-  openapi.MFAEnableResult:
-    properties:
-      backup_codes:
-        items:
-          type: string
-        type: array
-      success:
-        type: boolean
-    type: object
   openapi.MFAEnrollResult:
     properties:
       enrollment_id:
@@ -2687,6 +2671,11 @@ definitions:
       secret:
         type: string
       uri:
+        type: string
+    type: object
+  openapi.MFARegenerateRequest:
+    properties:
+      code:
         type: string
     type: object
   openapi.MFARegenerateResult:
@@ -2756,6 +2745,17 @@ definitions:
         type: string
       enrollment_id:
         type: string
+    type: object
+  openapi.MFAVerifySetupResult:
+    properties:
+      backup_codes:
+        items:
+          type: string
+        type: array
+      enabled:
+        type: boolean
+      enrolled_at:
+        type: integer
     type: object
   openapi.MarkNotificationsReadResult:
     properties:
@@ -6450,9 +6450,9 @@ paths:
     post:
       consumes:
       - application/json
-      description: Disables MFA after verifying a TOTP code
+      description: Disables MFA after verifying a TOTP or backup code
       parameters:
-      - description: TOTP code
+      - description: TOTP code or backup code
         in: body
         name: body
         required: true
@@ -6480,50 +6480,17 @@ paths:
       summary: Disable MFA
       tags:
       - mfa
-  /auth/mfa/enable:
-    post:
-      consumes:
-      - application/json
-      description: Enables MFA after verifying a TOTP code and returns backup codes
-      parameters:
-      - description: TOTP code
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/openapi.MFAEnableRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: enabled with backup codes
-          schema:
-            $ref: '#/definitions/openapi.MFAEnableResult'
-        "400":
-          description: invalid input
-          schema:
-            $ref: '#/definitions/openapi.ErrorResponse'
-        "401":
-          description: not authenticated / invalid code
-          schema:
-            $ref: '#/definitions/openapi.ErrorResponse'
-        "500":
-          description: internal error
-          schema:
-            $ref: '#/definitions/openapi.ErrorResponse'
-      summary: Enable MFA
-      tags:
-      - mfa
   /auth/mfa/enroll:
     post:
       consumes:
       - application/json
-      description: Generates a new TOTP MFA secret and enrollment URI
+      description: Creates a pending TOTP enrollment and returns the secret and otpauth
+        URI
       produces:
       - application/json
       responses:
         "200":
-          description: MFA secret and URI
+          description: pending enrollment
           schema:
             $ref: '#/definitions/openapi.MFAEnrollResult'
         "401":
@@ -6534,14 +6501,21 @@ paths:
           description: internal error
           schema:
             $ref: '#/definitions/openapi.ErrorResponse'
-      summary: Enroll MFA
+      summary: Start MFA enrollment
       tags:
       - mfa
   /auth/mfa/regenerate-backup-codes:
     post:
       consumes:
       - application/json
-      description: Generates and persists a new set of MFA backup codes
+      description: Replaces the backup codes after verifying a TOTP code
+      parameters:
+      - description: TOTP code
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/openapi.MFARegenerateRequest'
       produces:
       - application/json
       responses:
@@ -6549,8 +6523,12 @@ paths:
           description: new backup codes
           schema:
             $ref: '#/definitions/openapi.MFARegenerateResult'
+        "400":
+          description: code required
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
         "401":
-          description: not authenticated
+          description: not authenticated / invalid code
           schema:
             $ref: '#/definitions/openapi.ErrorResponse'
         "500":
@@ -6564,7 +6542,7 @@ paths:
     get:
       consumes:
       - application/json
-      description: Returns whether MFA is enabled for the current user
+      description: Returns detailed MFA enrollment status for the current user
       produces:
       - application/json
       responses:
@@ -6587,10 +6565,9 @@ paths:
     post:
       consumes:
       - application/json
-      description: Completes login by verifying an MFA code and creating a session
-        with tokens
+      description: Completes login by consuming a challenge token and an MFA code
       parameters:
-      - description: user_id + MFA code
+      - description: challenge token and MFA code
         in: body
         name: body
         required: true
@@ -6604,11 +6581,11 @@ paths:
           schema:
             $ref: '#/definitions/openapi.MFAVerifyResult'
         "400":
-          description: user_id and code required
+          description: challenge_token and code required
           schema:
             $ref: '#/definitions/openapi.ErrorResponse'
         "401":
-          description: invalid MFA code / user invalid
+          description: invalid MFA code or challenge
           schema:
             $ref: '#/definitions/openapi.ErrorResponse'
         "500":
@@ -6622,7 +6599,7 @@ paths:
     post:
       consumes:
       - application/json
-      description: Verifies a backup code for a user with MFA enabled
+      description: Verifies and consumes a backup code for a user with MFA enabled
       parameters:
       - description: backup code
         in: body
@@ -6656,9 +6633,10 @@ paths:
     post:
       consumes:
       - application/json
-      description: Verifies a TOTP code during MFA enrollment setup
+      description: Verifies the pending TOTP secret, enables MFA, and returns one-time
+        backup codes
       parameters:
-      - description: TOTP code
+      - description: enrollment id and TOTP code
         in: body
         name: body
         required: true
@@ -6668,9 +6646,9 @@ paths:
       - application/json
       responses:
         "200":
-          description: verified
+          description: MFA enabled with backup codes
           schema:
-            $ref: '#/definitions/openapi.SuccessResult'
+            $ref: '#/definitions/openapi.MFAVerifySetupResult'
         "400":
           description: invalid input
           schema:
@@ -6679,7 +6657,11 @@ paths:
           description: not authenticated / invalid code
           schema:
             $ref: '#/definitions/openapi.ErrorResponse'
-      summary: Verify MFA setup
+        "500":
+          description: internal error
+          schema:
+            $ref: '#/definitions/openapi.ErrorResponse'
+      summary: Complete MFA enrollment
       tags:
       - mfa
   /auth/organizations:

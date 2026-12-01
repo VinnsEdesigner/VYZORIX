@@ -3270,7 +3270,7 @@ const docTemplate = `{
         },
         "/auth/mfa/disable": {
             "post": {
-                "description": "Disables MFA after verifying a TOTP code",
+                "description": "Disables MFA after verifying a TOTP or backup code",
                 "consumes": [
                     "application/json"
                 ],
@@ -3283,7 +3283,7 @@ const docTemplate = `{
                 "summary": "Disable MFA",
                 "parameters": [
                     {
-                        "description": "TOTP code",
+                        "description": "TOTP code or backup code",
                         "name": "body",
                         "in": "body",
                         "required": true,
@@ -3320,61 +3320,9 @@ const docTemplate = `{
                 }
             }
         },
-        "/auth/mfa/enable": {
-            "post": {
-                "description": "Enables MFA after verifying a TOTP code and returns backup codes",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "mfa"
-                ],
-                "summary": "Enable MFA",
-                "parameters": [
-                    {
-                        "description": "TOTP code",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/openapi.MFAEnableRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "enabled with backup codes",
-                        "schema": {
-                            "$ref": "#/definitions/openapi.MFAEnableResult"
-                        }
-                    },
-                    "400": {
-                        "description": "invalid input",
-                        "schema": {
-                            "$ref": "#/definitions/openapi.ErrorResponse"
-                        }
-                    },
-                    "401": {
-                        "description": "not authenticated / invalid code",
-                        "schema": {
-                            "$ref": "#/definitions/openapi.ErrorResponse"
-                        }
-                    },
-                    "500": {
-                        "description": "internal error",
-                        "schema": {
-                            "$ref": "#/definitions/openapi.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
         "/auth/mfa/enroll": {
             "post": {
-                "description": "Generates a new TOTP MFA secret and enrollment URI",
+                "description": "Creates a pending TOTP enrollment and returns the secret and otpauth URI",
                 "consumes": [
                     "application/json"
                 ],
@@ -3384,10 +3332,10 @@ const docTemplate = `{
                 "tags": [
                     "mfa"
                 ],
-                "summary": "Enroll MFA",
+                "summary": "Start MFA enrollment",
                 "responses": {
                     "200": {
-                        "description": "MFA secret and URI",
+                        "description": "pending enrollment",
                         "schema": {
                             "$ref": "#/definitions/openapi.MFAEnrollResult"
                         }
@@ -3409,7 +3357,7 @@ const docTemplate = `{
         },
         "/auth/mfa/regenerate-backup-codes": {
             "post": {
-                "description": "Generates and persists a new set of MFA backup codes",
+                "description": "Replaces the backup codes after verifying a TOTP code",
                 "consumes": [
                     "application/json"
                 ],
@@ -3420,6 +3368,17 @@ const docTemplate = `{
                     "mfa"
                 ],
                 "summary": "Regenerate MFA backup codes",
+                "parameters": [
+                    {
+                        "description": "TOTP code",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/openapi.MFARegenerateRequest"
+                        }
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "new backup codes",
@@ -3427,8 +3386,14 @@ const docTemplate = `{
                             "$ref": "#/definitions/openapi.MFARegenerateResult"
                         }
                     },
+                    "400": {
+                        "description": "code required",
+                        "schema": {
+                            "$ref": "#/definitions/openapi.ErrorResponse"
+                        }
+                    },
                     "401": {
-                        "description": "not authenticated",
+                        "description": "not authenticated / invalid code",
                         "schema": {
                             "$ref": "#/definitions/openapi.ErrorResponse"
                         }
@@ -3444,7 +3409,7 @@ const docTemplate = `{
         },
         "/auth/mfa/status": {
             "get": {
-                "description": "Returns whether MFA is enabled for the current user",
+                "description": "Returns detailed MFA enrollment status for the current user",
                 "consumes": [
                     "application/json"
                 ],
@@ -3479,7 +3444,7 @@ const docTemplate = `{
         },
         "/auth/mfa/verify": {
             "post": {
-                "description": "Completes login by verifying an MFA code and creating a session with tokens",
+                "description": "Completes login by consuming a challenge token and an MFA code",
                 "consumes": [
                     "application/json"
                 ],
@@ -3492,7 +3457,7 @@ const docTemplate = `{
                 "summary": "Verify MFA (login)",
                 "parameters": [
                     {
-                        "description": "user_id + MFA code",
+                        "description": "challenge token and MFA code",
                         "name": "body",
                         "in": "body",
                         "required": true,
@@ -3509,13 +3474,13 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "user_id and code required",
+                        "description": "challenge_token and code required",
                         "schema": {
                             "$ref": "#/definitions/openapi.ErrorResponse"
                         }
                     },
                     "401": {
-                        "description": "invalid MFA code / user invalid",
+                        "description": "invalid MFA code or challenge",
                         "schema": {
                             "$ref": "#/definitions/openapi.ErrorResponse"
                         }
@@ -3531,7 +3496,7 @@ const docTemplate = `{
         },
         "/auth/mfa/verify-backup": {
             "post": {
-                "description": "Verifies a backup code for a user with MFA enabled",
+                "description": "Verifies and consumes a backup code for a user with MFA enabled",
                 "consumes": [
                     "application/json"
                 ],
@@ -3583,7 +3548,7 @@ const docTemplate = `{
         },
         "/auth/mfa/verify-setup": {
             "post": {
-                "description": "Verifies a TOTP code during MFA enrollment setup",
+                "description": "Verifies the pending TOTP secret, enables MFA, and returns one-time backup codes",
                 "consumes": [
                     "application/json"
                 ],
@@ -3593,10 +3558,10 @@ const docTemplate = `{
                 "tags": [
                     "mfa"
                 ],
-                "summary": "Verify MFA setup",
+                "summary": "Complete MFA enrollment",
                 "parameters": [
                     {
-                        "description": "TOTP code",
+                        "description": "enrollment id and TOTP code",
                         "name": "body",
                         "in": "body",
                         "required": true,
@@ -3607,9 +3572,9 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "verified",
+                        "description": "MFA enabled with backup codes",
                         "schema": {
-                            "$ref": "#/definitions/openapi.SuccessResult"
+                            "$ref": "#/definitions/openapi.MFAVerifySetupResult"
                         }
                     },
                     "400": {
@@ -3620,6 +3585,12 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "not authenticated / invalid code",
+                        "schema": {
+                            "$ref": "#/definitions/openapi.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "internal error",
                         "schema": {
                             "$ref": "#/definitions/openapi.ErrorResponse"
                         }
@@ -19866,31 +19837,6 @@ const docTemplate = `{
                 }
             }
         },
-        "openapi.MFAEnableRequest": {
-            "type": "object",
-            "properties": {
-                "code": {
-                    "type": "string"
-                },
-                "token": {
-                    "type": "string"
-                }
-            }
-        },
-        "openapi.MFAEnableResult": {
-            "type": "object",
-            "properties": {
-                "backup_codes": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "success": {
-                    "type": "boolean"
-                }
-            }
-        },
         "openapi.MFAEnrollResult": {
             "type": "object",
             "properties": {
@@ -19904,6 +19850,14 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "uri": {
+                    "type": "string"
+                }
+            }
+        },
+        "openapi.MFARegenerateRequest": {
+            "type": "object",
+            "properties": {
+                "code": {
                     "type": "string"
                 }
             }
@@ -20010,6 +19964,23 @@ const docTemplate = `{
                 },
                 "enrollment_id": {
                     "type": "string"
+                }
+            }
+        },
+        "openapi.MFAVerifySetupResult": {
+            "type": "object",
+            "properties": {
+                "backup_codes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "enrolled_at": {
+                    "type": "integer"
                 }
             }
         },

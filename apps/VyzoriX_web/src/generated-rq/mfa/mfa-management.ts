@@ -32,14 +32,14 @@ import type {
   MFABackupCodeRequest,
   MFABackupCodeResult,
   MFADisableRequest,
-  MFAEnableRequest,
-  MFAEnableResult,
   MFAEnrollResult,
+  MFARegenerateRequest,
   MFARegenerateResult,
   MFAStatusResult,
   MFAVerifyRequest,
   MFAVerifyResult,
   MFAVerifySetupRequest,
+  MFAVerifySetupResult,
   SuccessResult
 } from '../../../../../packages/API_Client/src/generated/schemas';
 
@@ -75,7 +75,7 @@ export const getPostAuthMfaDisableUrl = () => {
 }
 
 /**
- * Disables MFA after verifying a TOTP code
+ * Disables MFA after verifying a TOTP or backup code
  * @summary Disable MFA
  */
 export const postAuthMfaDisable = async (mFADisableRequest: MFADisableRequest, options?: Parameters<typeof customAxios>[1]): Promise<SuccessResult> => {
@@ -149,89 +149,6 @@ export const usePostAuthMfaDisable = <TError = ErrorResponse,
       const backupQueryClient = useQueryClient();
       return useMutation(getPostAuthMfaDisableMutationOptions(queryClient ?? backupQueryClient, options), queryClient);
     }
-    export const getPostAuthMfaEnableUrl = () => {
-
-
-
-
-  return `/auth/mfa/enable`
-}
-
-/**
- * Enables MFA after verifying a TOTP code and returns backup codes
- * @summary Enable MFA
- */
-export const postAuthMfaEnable = async (mFAEnableRequest: MFAEnableRequest, options?: Parameters<typeof customAxios>[1]): Promise<MFAEnableResult> => {
-
-    const getHeaders = (h?: HeadersInit | Headers): Record<string, string> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
-return customAxios<MFAEnableResult>(getPostAuthMfaEnableUrl(),
-  {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(mFAEnableRequest)
-  }
-);}
-
-
-
-
-
-export const getPostAuthMfaEnableMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(queryClient: QueryClient, options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postAuthMfaEnable>>, TError,{data: MFAEnableRequest}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
-): UseMutationOptions<Awaited<ReturnType<typeof postAuthMfaEnable>>, TError,{data: MFAEnableRequest}, TContext> => {
-
-const mutationKey = ['postAuthMfaEnable'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postAuthMfaEnable>>, {data: MFAEnableRequest}> = (props) => {
-          const {data} = props ?? {};
-
-          return  postAuthMfaEnable(data,requestOptions)
-        }
-
-  const onSuccess = (data: Awaited<ReturnType<typeof postAuthMfaEnable>>, variables: {data: MFAEnableRequest}, onMutateResult: TContext, context: MutationFunctionContext) => {
-        if (!options?.skipInvalidation) {
-        queryClient.invalidateQueries({ queryKey: getGetAuthMfaStatusQueryKey() });
-        }
-        mutationOptions?.onSuccess?.(data, variables, onMutateResult, context);
-      };
-
-
-
-
-  return  { ...mutationOptions, mutationFn, onSuccess }}
-
-    export type PostAuthMfaEnableMutationResult = NonNullable<Awaited<ReturnType<typeof postAuthMfaEnable>>>
-    export type PostAuthMfaEnableMutationBody = MFAEnableRequest
-    export type PostAuthMfaEnableMutationError = ErrorResponse
-
-    /**
- * @summary Enable MFA
- */
-export const usePostAuthMfaEnable = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postAuthMfaEnable>>, TError,{data: MFAEnableRequest}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof postAuthMfaEnable>>,
-        TError,
-        {data: MFAEnableRequest},
-        TContext
-      > => {
-      const backupQueryClient = useQueryClient();
-      return useMutation(getPostAuthMfaEnableMutationOptions(queryClient ?? backupQueryClient, options), queryClient);
-    }
     export const getPostAuthMfaEnrollUrl = () => {
 
 
@@ -241,8 +158,8 @@ export const usePostAuthMfaEnable = <TError = ErrorResponse,
 }
 
 /**
- * Generates a new TOTP MFA secret and enrollment URI
- * @summary Enroll MFA
+ * Creates a pending TOTP enrollment and returns the secret and otpauth URI
+ * @summary Start MFA enrollment
  */
 export const postAuthMfaEnroll = async ( options?: Parameters<typeof customAxios>[1]): Promise<MFAEnrollResult> => {
 
@@ -296,7 +213,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type PostAuthMfaEnrollMutationError = ErrorResponse
 
     /**
- * @summary Enroll MFA
+ * @summary Start MFA enrollment
  */
 export const usePostAuthMfaEnroll = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postAuthMfaEnroll>>, TError,void, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
@@ -318,17 +235,23 @@ export const usePostAuthMfaEnroll = <TError = ErrorResponse,
 }
 
 /**
- * Generates and persists a new set of MFA backup codes
+ * Replaces the backup codes after verifying a TOTP code
  * @summary Regenerate MFA backup codes
  */
-export const postAuthMfaRegenerateBackupCodes = async ( options?: Parameters<typeof customAxios>[1]): Promise<MFARegenerateResult> => {
+export const postAuthMfaRegenerateBackupCodes = async (mFARegenerateRequest: MFARegenerateRequest, options?: Parameters<typeof customAxios>[1]): Promise<MFARegenerateResult> => {
 
-  return customAxios<MFARegenerateResult>(getPostAuthMfaRegenerateBackupCodesUrl(),
+    const getHeaders = (h?: HeadersInit | Headers): Record<string, string> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return customAxios<MFARegenerateResult>(getPostAuthMfaRegenerateBackupCodesUrl(),
   {
     ...options,
-    method: 'POST'
-
-
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(mFARegenerateRequest)
   }
 );}
 
@@ -337,8 +260,8 @@ export const postAuthMfaRegenerateBackupCodes = async ( options?: Parameters<typ
 
 
 export const getPostAuthMfaRegenerateBackupCodesMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(queryClient: QueryClient, options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postAuthMfaRegenerateBackupCodes>>, TError,void, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
-): UseMutationOptions<Awaited<ReturnType<typeof postAuthMfaRegenerateBackupCodes>>, TError,void, TContext> => {
+    TContext = unknown>(queryClient: QueryClient, options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postAuthMfaRegenerateBackupCodes>>, TError,{data: MFARegenerateRequest}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
+): UseMutationOptions<Awaited<ReturnType<typeof postAuthMfaRegenerateBackupCodes>>, TError,{data: MFARegenerateRequest}, TContext> => {
 
 const mutationKey = ['postAuthMfaRegenerateBackupCodes'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -350,13 +273,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postAuthMfaRegenerateBackupCodes>>, void> = () => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postAuthMfaRegenerateBackupCodes>>, {data: MFARegenerateRequest}> = (props) => {
+          const {data} = props ?? {};
 
-
-          return  postAuthMfaRegenerateBackupCodes(requestOptions)
+          return  postAuthMfaRegenerateBackupCodes(data,requestOptions)
         }
 
-  const onSuccess = (data: Awaited<ReturnType<typeof postAuthMfaRegenerateBackupCodes>>, variables: void, onMutateResult: TContext, context: MutationFunctionContext) => {
+  const onSuccess = (data: Awaited<ReturnType<typeof postAuthMfaRegenerateBackupCodes>>, variables: {data: MFARegenerateRequest}, onMutateResult: TContext, context: MutationFunctionContext) => {
         if (!options?.skipInvalidation) {
         queryClient.invalidateQueries({ queryKey: getGetAuthMfaStatusQueryKey() });
         }
@@ -369,18 +292,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { ...mutationOptions, mutationFn, onSuccess }}
 
     export type PostAuthMfaRegenerateBackupCodesMutationResult = NonNullable<Awaited<ReturnType<typeof postAuthMfaRegenerateBackupCodes>>>
-
+    export type PostAuthMfaRegenerateBackupCodesMutationBody = MFARegenerateRequest
     export type PostAuthMfaRegenerateBackupCodesMutationError = ErrorResponse
 
     /**
  * @summary Regenerate MFA backup codes
  */
 export const usePostAuthMfaRegenerateBackupCodes = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postAuthMfaRegenerateBackupCodes>>, TError,void, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postAuthMfaRegenerateBackupCodes>>, TError,{data: MFARegenerateRequest}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof postAuthMfaRegenerateBackupCodes>>,
         TError,
-        void,
+        {data: MFARegenerateRequest},
         TContext
       > => {
       const backupQueryClient = useQueryClient();
@@ -395,7 +318,7 @@ export const usePostAuthMfaRegenerateBackupCodes = <TError = ErrorResponse,
 }
 
 /**
- * Returns whether MFA is enabled for the current user
+ * Returns detailed MFA enrollment status for the current user
  * @summary Get MFA status
  */
 export const getAuthMfaStatus = async ( options?: Parameters<typeof customAxios>[1]): Promise<MFAStatusResult> => {
@@ -504,7 +427,7 @@ export const getPostAuthMfaVerifyUrl = () => {
 }
 
 /**
- * Completes login by verifying an MFA code and creating a session with tokens
+ * Completes login by consuming a challenge token and an MFA code
  * @summary Verify MFA (login)
  */
 export const postAuthMfaVerify = async (mFAVerifyRequest: MFAVerifyRequest, options?: Parameters<typeof customAxios>[1]): Promise<MFAVerifyResult> => {
@@ -587,7 +510,7 @@ export const usePostAuthMfaVerify = <TError = ErrorResponse,
 }
 
 /**
- * Verifies a backup code for a user with MFA enabled
+ * Verifies and consumes a backup code for a user with MFA enabled
  * @summary Verify MFA backup code
  */
 export const postAuthMfaVerifyBackup = async (mFABackupCodeRequest: MFABackupCodeRequest, options?: Parameters<typeof customAxios>[1]): Promise<MFABackupCodeResult> => {
@@ -670,10 +593,10 @@ export const usePostAuthMfaVerifyBackup = <TError = ErrorResponse,
 }
 
 /**
- * Verifies a TOTP code during MFA enrollment setup
- * @summary Verify MFA setup
+ * Verifies the pending TOTP secret, enables MFA, and returns one-time backup codes
+ * @summary Complete MFA enrollment
  */
-export const postAuthMfaVerifySetup = async (mFAVerifySetupRequest: MFAVerifySetupRequest, options?: Parameters<typeof customAxios>[1]): Promise<SuccessResult> => {
+export const postAuthMfaVerifySetup = async (mFAVerifySetupRequest: MFAVerifySetupRequest, options?: Parameters<typeof customAxios>[1]): Promise<MFAVerifySetupResult> => {
 
     const getHeaders = (h?: HeadersInit | Headers): Record<string, string> => {
     if (!h) return {};
@@ -681,7 +604,7 @@ export const postAuthMfaVerifySetup = async (mFAVerifySetupRequest: MFAVerifySet
     if (Array.isArray(h)) return Object.fromEntries(h);
     return h;
   };
-return customAxios<SuccessResult>(getPostAuthMfaVerifySetupUrl(),
+return customAxios<MFAVerifySetupResult>(getPostAuthMfaVerifySetupUrl(),
   {
     ...options,
     method: 'POST',
@@ -731,7 +654,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type PostAuthMfaVerifySetupMutationError = ErrorResponse
 
     /**
- * @summary Verify MFA setup
+ * @summary Complete MFA enrollment
  */
 export const usePostAuthMfaVerifySetup = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postAuthMfaVerifySetup>>, TError,{data: MFAVerifySetupRequest}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}

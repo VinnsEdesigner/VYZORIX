@@ -9,14 +9,14 @@ import type {
   MFABackupCodeRequest,
   MFABackupCodeResult,
   MFADisableRequest,
-  MFAEnableRequest,
-  MFAEnableResult,
   MFAEnrollResult,
+  MFARegenerateRequest,
   MFARegenerateResult,
   MFAStatusResult,
   MFAVerifyRequest,
   MFAVerifyResult,
   MFAVerifySetupRequest,
+  MFAVerifySetupResult,
   SuccessResult
 } from '../vyzorixUpdateServerAPI.schemas';
 
@@ -28,7 +28,7 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
   export const getMfa = () => {
 /**
- * Disables MFA after verifying a TOTP code
+ * Disables MFA after verifying a TOTP or backup code
  * @summary Disable MFA
  */
 const postAuthMfaDisable = (
@@ -42,22 +42,8 @@ const postAuthMfaDisable = (
       options);
     }
   /**
- * Enables MFA after verifying a TOTP code and returns backup codes
- * @summary Enable MFA
- */
-const postAuthMfaEnable = (
-    mFAEnableRequest: MFAEnableRequest,
- options?: SecondParameter<typeof customAxios<MFAEnableResult>>,) => {
-      return customAxios<MFAEnableResult>(
-      {url: `/auth/mfa/enable`, method: 'POST',
-      headers: {'Content-Type': 'application/json', },
-      data: mFAEnableRequest
-    },
-      options);
-    }
-  /**
- * Generates a new TOTP MFA secret and enrollment URI
- * @summary Enroll MFA
+ * Creates a pending TOTP enrollment and returns the secret and otpauth URI
+ * @summary Start MFA enrollment
  */
 const postAuthMfaEnroll = (
 
@@ -68,19 +54,21 @@ const postAuthMfaEnroll = (
       options);
     }
   /**
- * Generates and persists a new set of MFA backup codes
+ * Replaces the backup codes after verifying a TOTP code
  * @summary Regenerate MFA backup codes
  */
 const postAuthMfaRegenerateBackupCodes = (
-
+    mFARegenerateRequest: MFARegenerateRequest,
  options?: SecondParameter<typeof customAxios<MFARegenerateResult>>,) => {
       return customAxios<MFARegenerateResult>(
-      {url: `/auth/mfa/regenerate-backup-codes`, method: 'POST'
+      {url: `/auth/mfa/regenerate-backup-codes`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: mFARegenerateRequest
     },
       options);
     }
   /**
- * Returns whether MFA is enabled for the current user
+ * Returns detailed MFA enrollment status for the current user
  * @summary Get MFA status
  */
 const getAuthMfaStatus = (
@@ -92,7 +80,7 @@ const getAuthMfaStatus = (
       options);
     }
   /**
- * Completes login by verifying an MFA code and creating a session with tokens
+ * Completes login by consuming a challenge token and an MFA code
  * @summary Verify MFA (login)
  */
 const postAuthMfaVerify = (
@@ -106,7 +94,7 @@ const postAuthMfaVerify = (
       options);
     }
   /**
- * Verifies a backup code for a user with MFA enabled
+ * Verifies and consumes a backup code for a user with MFA enabled
  * @summary Verify MFA backup code
  */
 const postAuthMfaVerifyBackup = (
@@ -120,22 +108,21 @@ const postAuthMfaVerifyBackup = (
       options);
     }
   /**
- * Verifies a TOTP code during MFA enrollment setup
- * @summary Verify MFA setup
+ * Verifies the pending TOTP secret, enables MFA, and returns one-time backup codes
+ * @summary Complete MFA enrollment
  */
 const postAuthMfaVerifySetup = (
     mFAVerifySetupRequest: MFAVerifySetupRequest,
- options?: SecondParameter<typeof customAxios<SuccessResult>>,) => {
-      return customAxios<SuccessResult>(
+ options?: SecondParameter<typeof customAxios<MFAVerifySetupResult>>,) => {
+      return customAxios<MFAVerifySetupResult>(
       {url: `/auth/mfa/verify-setup`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: mFAVerifySetupRequest
     },
       options);
     }
-  return {postAuthMfaDisable,postAuthMfaEnable,postAuthMfaEnroll,postAuthMfaRegenerateBackupCodes,getAuthMfaStatus,postAuthMfaVerify,postAuthMfaVerifyBackup,postAuthMfaVerifySetup}};
+  return {postAuthMfaDisable,postAuthMfaEnroll,postAuthMfaRegenerateBackupCodes,getAuthMfaStatus,postAuthMfaVerify,postAuthMfaVerifyBackup,postAuthMfaVerifySetup}};
 export type PostAuthMfaDisableResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMfa>['postAuthMfaDisable']>>>
-export type PostAuthMfaEnableResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMfa>['postAuthMfaEnable']>>>
 export type PostAuthMfaEnrollResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMfa>['postAuthMfaEnroll']>>>
 export type PostAuthMfaRegenerateBackupCodesResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMfa>['postAuthMfaRegenerateBackupCodes']>>>
 export type GetAuthMfaStatusResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMfa>['getAuthMfaStatus']>>>

@@ -47,6 +47,7 @@ import type {
 import { customAxios } from '../../../../../packages/API_Client/src/generated/rest-bridge';
 import organizationScopedQueryKey from '.././query-key-mutator';
 import { getGetAuthAdminUsersQueryKey, getGetAuthAdminUsersStatsQueryKey } from '../admin/admin-operations';
+import { getGetMeCapabilitiesQueryKey } from '../me/me';
 import { getGetOrganizationsQueryKey } from '../organizations/organization-management';
 
 
@@ -229,7 +230,7 @@ return customAxios<Elevation>(getPostOrganizationsIdElevationsUrl(id),
 
 
 export const getPostOrganizationsIdElevationsMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postOrganizationsIdElevations>>, TError,{id: string;data: GrantElevationRequest}, TContext>, request?: SecondParameter<typeof customAxios>}
+    TContext = unknown>(queryClient: QueryClient, options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postOrganizationsIdElevations>>, TError,{id: string;data: GrantElevationRequest}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
 ): UseMutationOptions<Awaited<ReturnType<typeof postOrganizationsIdElevations>>, TError,{id: string;data: GrantElevationRequest}, TContext> => {
 
 const mutationKey = ['postOrganizationsIdElevations'];
@@ -248,12 +249,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
           return  postOrganizationsIdElevations(id,data,requestOptions)
         }
 
+  const onSuccess = (data: Awaited<ReturnType<typeof postOrganizationsIdElevations>>, variables: {id: string;data: GrantElevationRequest}, onMutateResult: TContext, context: MutationFunctionContext) => {
+        if (!options?.skipInvalidation) {
+        queryClient.invalidateQueries({ queryKey: getGetMeCapabilitiesQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetOrganizationsQueryKey() });
+        }
+        mutationOptions?.onSuccess?.(data, variables, onMutateResult, context);
+      };
 
 
 
 
-
-  return  { mutationFn, ...mutationOptions }}
+  return  { ...mutationOptions, mutationFn, onSuccess }}
 
     export type PostOrganizationsIdElevationsMutationResult = NonNullable<Awaited<ReturnType<typeof postOrganizationsIdElevations>>>
     export type PostOrganizationsIdElevationsMutationBody = GrantElevationRequest
@@ -263,14 +270,15 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary Grant a time-boxed permission
  */
 export const usePostOrganizationsIdElevations = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postOrganizationsIdElevations>>, TError,{id: string;data: GrantElevationRequest}, TContext>, request?: SecondParameter<typeof customAxios>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postOrganizationsIdElevations>>, TError,{id: string;data: GrantElevationRequest}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof postOrganizationsIdElevations>>,
         TError,
         {id: string;data: GrantElevationRequest},
         TContext
       > => {
-      return useMutation(getPostOrganizationsIdElevationsMutationOptions(options), queryClient);
+      const backupQueryClient = useQueryClient();
+      return useMutation(getPostOrganizationsIdElevationsMutationOptions(queryClient ?? backupQueryClient, options), queryClient);
     }
     export const getDeleteOrganizationsIdElevationsElevationIdUrl = (id: string,
     elevationId: string,) => {
@@ -302,7 +310,7 @@ export const deleteOrganizationsIdElevationsElevationId = async (id: string,
 
 
 export const getDeleteOrganizationsIdElevationsElevationIdMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteOrganizationsIdElevationsElevationId>>, TError,{id: string;elevationId: string}, TContext>, request?: SecondParameter<typeof customAxios>}
+    TContext = unknown>(queryClient: QueryClient, options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteOrganizationsIdElevationsElevationId>>, TError,{id: string;elevationId: string}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteOrganizationsIdElevationsElevationId>>, TError,{id: string;elevationId: string}, TContext> => {
 
 const mutationKey = ['deleteOrganizationsIdElevationsElevationId'];
@@ -321,12 +329,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
           return  deleteOrganizationsIdElevationsElevationId(id,elevationId,requestOptions)
         }
 
+  const onSuccess = (data: Awaited<ReturnType<typeof deleteOrganizationsIdElevationsElevationId>>, variables: {id: string;elevationId: string}, onMutateResult: TContext, context: MutationFunctionContext) => {
+        if (!options?.skipInvalidation) {
+        queryClient.invalidateQueries({ queryKey: getGetMeCapabilitiesQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetOrganizationsQueryKey() });
+        }
+        mutationOptions?.onSuccess?.(data, variables, onMutateResult, context);
+      };
 
 
 
 
-
-  return  { mutationFn, ...mutationOptions }}
+  return  { ...mutationOptions, mutationFn, onSuccess }}
 
     export type DeleteOrganizationsIdElevationsElevationIdMutationResult = NonNullable<Awaited<ReturnType<typeof deleteOrganizationsIdElevationsElevationId>>>
 
@@ -336,14 +350,15 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary Revoke a time-boxed permission
  */
 export const useDeleteOrganizationsIdElevationsElevationId = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteOrganizationsIdElevationsElevationId>>, TError,{id: string;elevationId: string}, TContext>, request?: SecondParameter<typeof customAxios>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteOrganizationsIdElevationsElevationId>>, TError,{id: string;elevationId: string}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteOrganizationsIdElevationsElevationId>>,
         TError,
         {id: string;elevationId: string},
         TContext
       > => {
-      return useMutation(getDeleteOrganizationsIdElevationsElevationIdMutationOptions(options), queryClient);
+      const backupQueryClient = useQueryClient();
+      return useMutation(getDeleteOrganizationsIdElevationsElevationIdMutationOptions(queryClient ?? backupQueryClient, options), queryClient);
     }
     export const getGetOrganizationsIdGrantableUrl = (id: string,
     params?: GetOrganizationsIdGrantableParams,) => {
@@ -498,7 +513,7 @@ export const postOrganizationsIdLeave = async (id: string, options?: Parameters<
 
 
 export const getPostOrganizationsIdLeaveMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postOrganizationsIdLeave>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customAxios>}
+    TContext = unknown>(queryClient: QueryClient, options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postOrganizationsIdLeave>>, TError,{id: string}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
 ): UseMutationOptions<Awaited<ReturnType<typeof postOrganizationsIdLeave>>, TError,{id: string}, TContext> => {
 
 const mutationKey = ['postOrganizationsIdLeave'];
@@ -517,12 +532,19 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
           return  postOrganizationsIdLeave(id,requestOptions)
         }
 
+  const onSuccess = (data: Awaited<ReturnType<typeof postOrganizationsIdLeave>>, variables: {id: string}, onMutateResult: TContext, context: MutationFunctionContext) => {
+        if (!options?.skipInvalidation) {
+        queryClient.invalidateQueries({ queryKey: getGetOrganizationsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthAdminUsersQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthAdminUsersStatsQueryKey() });
+        }
+        mutationOptions?.onSuccess?.(data, variables, onMutateResult, context);
+      };
 
 
 
 
-
-  return  { mutationFn, ...mutationOptions }}
+  return  { ...mutationOptions, mutationFn, onSuccess }}
 
     export type PostOrganizationsIdLeaveMutationResult = NonNullable<Awaited<ReturnType<typeof postOrganizationsIdLeave>>>
 
@@ -532,14 +554,15 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary Leave an organisation
  */
 export const usePostOrganizationsIdLeave = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postOrganizationsIdLeave>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customAxios>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postOrganizationsIdLeave>>, TError,{id: string}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof postOrganizationsIdLeave>>,
         TError,
         {id: string},
         TContext
       > => {
-      return useMutation(getPostOrganizationsIdLeaveMutationOptions(options), queryClient);
+      const backupQueryClient = useQueryClient();
+      return useMutation(getPostOrganizationsIdLeaveMutationOptions(queryClient ?? backupQueryClient, options), queryClient);
     }
     export const getGetOrganizationsIdMembersUrl = (id: string,
     params?: GetOrganizationsIdMembersParams,) => {
@@ -990,7 +1013,7 @@ return customAxios<OrganizationMember>(getPatchOrganizationsIdMembersMemberIdRol
 
 
 export const getPatchOrganizationsIdMembersMemberIdRoleMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof patchOrganizationsIdMembersMemberIdRole>>, TError,{id: string;memberId: string;data: UpdateMemberRoleRequest}, TContext>, request?: SecondParameter<typeof customAxios>}
+    TContext = unknown>(queryClient: QueryClient, options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof patchOrganizationsIdMembersMemberIdRole>>, TError,{id: string;memberId: string;data: UpdateMemberRoleRequest}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
 ): UseMutationOptions<Awaited<ReturnType<typeof patchOrganizationsIdMembersMemberIdRole>>, TError,{id: string;memberId: string;data: UpdateMemberRoleRequest}, TContext> => {
 
 const mutationKey = ['patchOrganizationsIdMembersMemberIdRole'];
@@ -1009,12 +1032,19 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
           return  patchOrganizationsIdMembersMemberIdRole(id,memberId,data,requestOptions)
         }
 
+  const onSuccess = (data: Awaited<ReturnType<typeof patchOrganizationsIdMembersMemberIdRole>>, variables: {id: string;memberId: string;data: UpdateMemberRoleRequest}, onMutateResult: TContext, context: MutationFunctionContext) => {
+        if (!options?.skipInvalidation) {
+        queryClient.invalidateQueries({ queryKey: getGetOrganizationsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthAdminUsersQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAuthAdminUsersStatsQueryKey() });
+        }
+        mutationOptions?.onSuccess?.(data, variables, onMutateResult, context);
+      };
 
 
 
 
-
-  return  { mutationFn, ...mutationOptions }}
+  return  { ...mutationOptions, mutationFn, onSuccess }}
 
     export type PatchOrganizationsIdMembersMemberIdRoleMutationResult = NonNullable<Awaited<ReturnType<typeof patchOrganizationsIdMembersMemberIdRole>>>
     export type PatchOrganizationsIdMembersMemberIdRoleMutationBody = UpdateMemberRoleRequest
@@ -1024,14 +1054,15 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary Update member role
  */
 export const usePatchOrganizationsIdMembersMemberIdRole = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof patchOrganizationsIdMembersMemberIdRole>>, TError,{id: string;memberId: string;data: UpdateMemberRoleRequest}, TContext>, request?: SecondParameter<typeof customAxios>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof patchOrganizationsIdMembersMemberIdRole>>, TError,{id: string;memberId: string;data: UpdateMemberRoleRequest}, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customAxios>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof patchOrganizationsIdMembersMemberIdRole>>,
         TError,
         {id: string;memberId: string;data: UpdateMemberRoleRequest},
         TContext
       > => {
-      return useMutation(getPatchOrganizationsIdMembersMemberIdRoleMutationOptions(options), queryClient);
+      const backupQueryClient = useQueryClient();
+      return useMutation(getPatchOrganizationsIdMembersMemberIdRoleMutationOptions(queryClient ?? backupQueryClient, options), queryClient);
     }
     export const getPostOrganizationsIdMembersMemberIdSuspendUrl = (id: string,
     memberId: string,) => {

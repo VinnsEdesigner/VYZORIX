@@ -4005,13 +4005,13 @@
     "/auth/mfa/disable": {
       "post": {
         "summary": "Disable MFA",
-        "description": "Disables MFA after verifying a TOTP code",
+        "description": "Disables MFA after verifying a TOTP or backup code",
         "tags": [
           "mfa"
         ],
         "requestBody": {
           "required": true,
-          "description": "TOTP code",
+          "description": "TOTP code or backup code",
           "content": {
             "application/json": {
               "schema": {
@@ -4064,78 +4064,16 @@
         }
       }
     },
-    "/auth/mfa/enable": {
-      "post": {
-        "summary": "Enable MFA",
-        "description": "Enables MFA after verifying a TOTP code and returns backup codes",
-        "tags": [
-          "mfa"
-        ],
-        "requestBody": {
-          "required": true,
-          "description": "TOTP code",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MFAEnableRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "enabled with backup codes",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MFAEnableResult"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "invalid input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "not authenticated / invalid code",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "internal error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/auth/mfa/enroll": {
       "post": {
-        "summary": "Enroll MFA",
-        "description": "Generates a new TOTP MFA secret and enrollment URI",
+        "summary": "Start MFA enrollment",
+        "description": "Creates a pending TOTP enrollment and returns the secret and otpauth URI",
         "tags": [
           "mfa"
         ],
         "responses": {
           "200": {
-            "description": "MFA secret and URI",
+            "description": "pending enrollment",
             "content": {
               "application/json": {
                 "schema": {
@@ -4170,10 +4108,21 @@
     "/auth/mfa/regenerate-backup-codes": {
       "post": {
         "summary": "Regenerate MFA backup codes",
-        "description": "Generates and persists a new set of MFA backup codes",
+        "description": "Replaces the backup codes after verifying a TOTP code",
         "tags": [
           "mfa"
         ],
+        "requestBody": {
+          "required": true,
+          "description": "TOTP code",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MFARegenerateRequest"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "new backup codes",
@@ -4185,8 +4134,18 @@
               }
             }
           },
+          "400": {
+            "description": "code required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "401": {
-            "description": "not authenticated",
+            "description": "not authenticated / invalid code",
             "content": {
               "application/json": {
                 "schema": {
@@ -4211,7 +4170,7 @@
     "/auth/mfa/status": {
       "get": {
         "summary": "Get MFA status",
-        "description": "Returns whether MFA is enabled for the current user",
+        "description": "Returns detailed MFA enrollment status for the current user",
         "tags": [
           "mfa"
         ],
@@ -4252,13 +4211,13 @@
     "/auth/mfa/verify": {
       "post": {
         "summary": "Verify MFA (login)",
-        "description": "Completes login by verifying an MFA code and creating a session with tokens",
+        "description": "Completes login by consuming a challenge token and an MFA code",
         "tags": [
           "mfa"
         ],
         "requestBody": {
           "required": true,
-          "description": "user_id + MFA code",
+          "description": "challenge token and MFA code",
           "content": {
             "application/json": {
               "schema": {
@@ -4279,7 +4238,7 @@
             }
           },
           "400": {
-            "description": "user_id and code required",
+            "description": "challenge_token and code required",
             "content": {
               "application/json": {
                 "schema": {
@@ -4289,7 +4248,7 @@
             }
           },
           "401": {
-            "description": "invalid MFA code / user invalid",
+            "description": "invalid MFA code or challenge",
             "content": {
               "application/json": {
                 "schema": {
@@ -4314,7 +4273,7 @@
     "/auth/mfa/verify-backup": {
       "post": {
         "summary": "Verify MFA backup code",
-        "description": "Verifies a backup code for a user with MFA enabled",
+        "description": "Verifies and consumes a backup code for a user with MFA enabled",
         "tags": [
           "mfa"
         ],
@@ -4375,14 +4334,14 @@
     },
     "/auth/mfa/verify-setup": {
       "post": {
-        "summary": "Verify MFA setup",
-        "description": "Verifies a TOTP code during MFA enrollment setup",
+        "summary": "Complete MFA enrollment",
+        "description": "Verifies the pending TOTP secret, enables MFA, and returns one-time backup codes",
         "tags": [
           "mfa"
         ],
         "requestBody": {
           "required": true,
-          "description": "TOTP code",
+          "description": "enrollment id and TOTP code",
           "content": {
             "application/json": {
               "schema": {
@@ -4393,11 +4352,11 @@
         },
         "responses": {
           "200": {
-            "description": "verified",
+            "description": "MFA enabled with backup codes",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessResult"
+                  "$ref": "#/components/schemas/MFAVerifySetupResult"
                 }
               }
             }
@@ -4414,6 +4373,16 @@
           },
           "401": {
             "description": "not authenticated / invalid code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal error",
             "content": {
               "application/json": {
                 "schema": {
@@ -23798,31 +23767,6 @@
           }
         }
       },
-      "MFAEnableRequest": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "token": {
-            "type": "string"
-          }
-        }
-      },
-      "MFAEnableResult": {
-        "type": "object",
-        "properties": {
-          "backup_codes": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "success": {
-            "type": "boolean"
-          }
-        }
-      },
       "MFAEnrollResult": {
         "type": "object",
         "properties": {
@@ -23836,6 +23780,14 @@
             "type": "string"
           },
           "uri": {
+            "type": "string"
+          }
+        }
+      },
+      "MFARegenerateRequest": {
+        "type": "object",
+        "properties": {
+          "code": {
             "type": "string"
           }
         }
@@ -23942,6 +23894,23 @@
           },
           "enrollment_id": {
             "type": "string"
+          }
+        }
+      },
+      "MFAVerifySetupResult": {
+        "type": "object",
+        "properties": {
+          "backup_codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "enrolled_at": {
+            "type": "integer"
           }
         }
       },
