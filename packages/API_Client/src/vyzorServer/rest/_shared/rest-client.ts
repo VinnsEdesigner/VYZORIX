@@ -472,6 +472,15 @@ function createAxiosInstance(config: RESTConfig): AxiosInstance {
       return response;
     },
     async (error) => {
+      // A rejection raised by the request interceptor (the breaker is already
+      // open) is not new evidence that the server is unhealthy. Counting it
+      // would let every blocked request add another failure, so the breaker
+      // could never leave OPEN and the UI would show "Circuit OPEN" for ever
+      // even after the API recovered.
+      if ((error as { code?: string })?.code === 'CIRCUIT_OPEN') {
+        throw error;
+      }
+
       if (!axios.isAxiosError(error) || !error.config) {
         const parsedError = parseApiError(error);
         recordFailure(parsedError);
@@ -514,6 +523,9 @@ function createAxiosInstance(config: RESTConfig): AxiosInstance {
           recordSuccess();
           return response;
         } catch (retryError) {
+          if ((retryError as { code?: string })?.code === 'CIRCUIT_OPEN') {
+            throw retryError;
+          }
           const parsed = parseApiError(retryError);
           recordFailure(parsed);
           throw retryError;

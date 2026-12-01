@@ -20,6 +20,7 @@ export {
   getCSRFToken,
   resetClientState,
   resetCircuitBreaker,
+  getCircuitBreakerState,
   clearInFlightRequests,
 } from './rest-client';
 

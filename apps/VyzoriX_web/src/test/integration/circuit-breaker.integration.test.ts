@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { createVyzorMswServer } from '@/test/msw/vyzor-msw-server';
-import { resetClientState, authContext } from '@vyzorix/api-client';
+import { resetClientState, authContext, getCircuitBreakerState } from '@vyzorix/api-client';
 import { getLogs } from '@/generated-rq/logs/logs';
 
 const server = createVyzorMswServer();
@@ -37,6 +37,29 @@ describe('circuit breaker failure classification', () => {
       const code = await callLogsExpectingFailure();
       expect(code).not.toBe('CIRCUIT_OPEN');
     }
+  });
+
+  it('does not extend an open circuit with the requests it blocks', async () => {
+    // Regression: a CIRCUIT_OPEN rejection used to be recorded as another
+    // failure, so blocked requests kept refreshing the window and the breaker
+    // never left OPEN even after the API was healthy again.
+    server.use(http.get('/v1/logs', () => HttpResponse.json({ code: 'INTERNAL', message: 'boom' }, { status: 500 })));
+
+    let code = '';
+    for (let i = 0; i < 12; i++) {
+      code = await callLogsExpectingFailure();
+      if (code === 'CIRCUIT_OPEN') break;
+    }
+    expect(code).toBe('CIRCUIT_OPEN');
+
+    const failuresWhenOpen = getCircuitBreakerState().recentFailures;
+    expect(failuresWhenOpen).toBeGreaterThan(0);
+
+    for (let i = 0; i < 5; i++) {
+      expect(await callLogsExpectingFailure()).toBe('CIRCUIT_OPEN');
+    }
+
+    expect(getCircuitBreakerState().recentFailures).toBe(failuresWhenOpen);
   });
 
   it('opens the circuit for repeated server errors (5xx)', async () => {

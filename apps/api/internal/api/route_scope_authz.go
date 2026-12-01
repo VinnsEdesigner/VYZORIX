@@ -194,19 +194,24 @@ func (s *Server) requireInstanceScope(action permission.Action) gin.HandlerFunc 
 		// Resolve through the grant store, not the session-loaded column: a just-in-time
 		// elevation lives only in the grants table, so reading the column would refuse a
 		// grant the caller legitimately holds.
-		if !permission.DefaultScopesForInstanceRole(s.effectiveInstanceRole(c.Request.Context(), user)).Grants(action, scope) {
+		role := s.effectiveInstanceRole(c.Request.Context(), user)
+		if !permission.DefaultScopesForInstanceRole(role).Grants(action, scope) {
 			responses.RespondStructured(c, http.StatusForbidden, "insufficient instance authority")
 			c.Abort()
 			return
 		}
 
-		// Deployment authority has the highest blast radius in the system, so it
-		// requires a second factor. Checked after the authority test so a
-		// non-admin is never told anything about the account's MFA state, and
-		// after effectiveInstanceRole so a time-boxed elevation cannot skip it.
-		// Enrollment lives under /v1/auth/mfa/*, which this guard does not cover,
-		// so an admin who has not enrolled can still reach the setup flow.
-		if !user.HasMFA() {
+		// Deployment authority has the highest blast radius in the system, so an
+		// instance administrator must use a second factor for administrative actions.
+		// The test is on the ROLE and the ACTION, not on every instance-scoped route:
+		// org.list / org.create are instance scoped so a brand-new account (and an
+		// admin who has not enrolled yet) can bootstrap the first organisation, and
+		// gating those on MFA locked every ordinary member out of the org picker.
+		// Checked after the authority test so a non-admin is never told anything
+		// about the account's MFA state, and after effectiveInstanceRole so a
+		// time-boxed elevation cannot skip it. Enrollment lives under
+		// /v1/auth/mfa/*, which this guard does not cover.
+		if role == permission.InstanceAdmin && !user.HasMFA() && !isInstanceBootstrapAction(action, scope) {
 			responses.RespondStructuredAbortDetails(c, http.StatusForbidden, apperrors.CodeAuthMFARequired,
 				"instance administration requires multi-factor authentication", nil)
 			return
@@ -214,6 +219,15 @@ func (s *Server) requireInstanceScope(action permission.Action) gin.HandlerFunc 
 
 		c.Next()
 	}
+}
+
+// isInstanceBootstrapAction reports whether an instance-scoped action is part of
+// account bootstrap (listing and creating organisations) rather than deployment
+// administration. These are granted to every role, including InstanceNone, so they
+// must not be held behind the administrator MFA requirement: a member who has not
+// enrolled yet still needs the organisation picker.
+func isInstanceBootstrapAction(action permission.Action, scope string) bool {
+	return permission.DefaultScopesForInstanceRole(permission.InstanceNone).Grants(action, scope)
 }
 
 // serviceAccountGrants evaluates a token's effective permissions: its basic
