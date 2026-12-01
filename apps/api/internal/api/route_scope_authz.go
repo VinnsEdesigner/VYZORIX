@@ -6,12 +6,25 @@ import (
 
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/middleware"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/responses"
+	appauth "github.com/VinnsEdesigner/vyzorix/apps/api/internal/application/auth"
+	apperrors "github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/errors"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/organization"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/permission"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/serviceaccount"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/domain/user"
 	"github.com/gin-gonic/gin"
 )
+
+// authService returns the auth application service when the server has one.
+// Guards use it for predicates that live with the service, such as the
+// organisation MFA policy.
+func (s *Server) authService() *appauth.AuthService {
+	if s.authHandlers == nil {
+		return nil
+	}
+
+	return s.authHandlers.AuthService
+}
 
 // requireScope returns gin middleware that enforces a scoped permission: the
 // caller must hold `action` on `scope` in the current organization, resolved
@@ -82,6 +95,16 @@ func (s *Server) requireScope(action permission.Action, scope string) gin.Handle
 		if !eval.Grants(action, scope) {
 			responses.RespondStructured(c, http.StatusForbidden, "insufficient permissions")
 			c.Abort()
+			return
+		}
+
+		// The organisation MFA policy is a tenant boundary, not only a login
+		// boundary: a session minted before the policy was turned on must not
+		// keep using the organisation. Same predicate as login, so the two
+		// answers cannot drift. Enrollment stays reachable under /v1/auth/mfa/*.
+		if svc := s.authService(); svc != nil && svc.RequiresMFAForOrg(c.Request.Context(), user, orgID) {
+			responses.RespondStructuredAbortDetails(c, http.StatusForbidden, apperrors.CodeAuthMFARequired,
+				"multi-factor authentication must be enrolled for this organisation", nil)
 			return
 		}
 
@@ -174,6 +197,18 @@ func (s *Server) requireInstanceScope(action permission.Action) gin.HandlerFunc 
 		if !permission.DefaultScopesForInstanceRole(s.effectiveInstanceRole(c.Request.Context(), user)).Grants(action, scope) {
 			responses.RespondStructured(c, http.StatusForbidden, "insufficient instance authority")
 			c.Abort()
+			return
+		}
+
+		// Deployment authority has the highest blast radius in the system, so it
+		// requires a second factor. Checked after the authority test so a
+		// non-admin is never told anything about the account's MFA state, and
+		// after effectiveInstanceRole so a time-boxed elevation cannot skip it.
+		// Enrollment lives under /v1/auth/mfa/*, which this guard does not cover,
+		// so an admin who has not enrolled can still reach the setup flow.
+		if !user.HasMFA() {
+			responses.RespondStructuredAbortDetails(c, http.StatusForbidden, apperrors.CodeAuthMFARequired,
+				"instance administration requires multi-factor authentication", nil)
 			return
 		}
 

@@ -443,6 +443,14 @@ func (s *AuthService) requiresMFAInOrg(ctx context.Context, user *userdomain.Use
 	return required
 }
 
+// RequiresMFAForOrg reports whether the organisation's MFA policy applies to
+// this user and they have not enrolled. It is the same predicate that withholds
+// the organisation at login, exported so route middleware can refuse an
+// organisation surface for a session that predates a policy change.
+func (s *AuthService) RequiresMFAForOrg(ctx context.Context, user *userdomain.User, orgID string) bool {
+	return s.requiresMFAInOrg(ctx, user, orgID)
+}
+
 // SoleOrganizationIDByEmail returns the id of the single organisation the address
 // belongs to, or "" when the address is unknown or belongs to zero or several.
 //
