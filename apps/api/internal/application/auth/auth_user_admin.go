@@ -196,12 +196,17 @@ func (s *AuthService) GetOrgUser(ctx context.Context, orgID, userID string) (*us
 		return nil, application.ErrInternal
 	}
 
-	member, err := s.memberRepo.FindByUserAndOrg(ctx, userID, orgID)
+	member, err := s.memberRepo.FindIncludingRemoved(ctx, userID, orgID)
 	if err != nil {
 		if errors.Is(err, organization.ErrMemberNotFound) {
 			return nil, application.ErrUserNotFound
 		}
 		return nil, err
+	}
+	// The detail page is also how a suspended member is inspected and reinstated, so
+	// only a removed membership counts as "not a member".
+	if member.IsRemoved() {
+		return nil, application.ErrUserNotFound
 	}
 
 	op, err := s.userRepo.FindByID(ctx, userID)

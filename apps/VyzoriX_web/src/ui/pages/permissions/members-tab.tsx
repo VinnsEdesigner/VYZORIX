@@ -3,10 +3,10 @@ import { css, cx } from '@emotion/css';
 import {
   Button,
   Card,
-  EmptyState,
   IconButton,
   LoadingPlaceholder,
   Menu,
+  type MenuItem,
   RadioButtonGroup,
   Text,
   useStyles2,
@@ -18,7 +18,6 @@ import { useDebounce } from '@/hooks/_shared/use-debounce';
 import { useOrganizationInvitations, useOrganizationMembers } from '@/hooks/organization';
 import {
   PERMISSION_ROLES,
-  usePermissionsLocalSync,
   canManageRole,
   isSelf,
   roleLabelKey,
@@ -31,8 +30,11 @@ import { SearchInput } from '@/ui/components/shared/search-input';
 import { InviteMemberModal } from '@/ui/components/shared/invite-member-modal';
 import { filterTableStyles } from '@/ui/components/shared/table';
 import { UserAvatar } from '@/ui/components/shared/user-avatar';
+import { EmptySurface, StatusSurface } from '@/ui/components/shared/surface-state';
 import { ChangeRoleDialog } from './change-role-dialog';
+import { GrantElevationDialog } from './grant-elevation-dialog';
 import { StatePill } from './state-pill';
+import { TemporaryAccessCard } from './temporary-access-card';
 
 type RoleFilter = 'all' | PermissionRole;
 type StatusFilter = 'all' | 'active' | 'suspended';
@@ -45,7 +47,6 @@ export function MembersTab({ organizationId }: { organizationId: string }) {
   const currentUser = useCurrentUser();
   const { t } = useVyzorTranslation();
   const { formatTimestamp } = usePreferencesFormat();
-  usePermissionsLocalSync(organizationId);
   const membersQuery = useOrganizationMembers(organizationId);
   const invitationsQuery = useOrganizationInvitations(organizationId, 'pending');
 
@@ -54,6 +55,8 @@ export function MembersTab({ organizationId }: { organizationId: string }) {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [inviteOpen, setInviteOpen] = useState(false);
   const [roleMember, setRoleMember] = useState<Member | null>(null);
+  const [grantOpen, setGrantOpen] = useState(false);
+  const [grantTarget, setGrantTarget] = useState<Member | null>(null);
   const debouncedSearch = useDebounce(search, 300);
 
   const members = membersQuery.data?.members ?? [];
@@ -114,7 +117,7 @@ export function MembersTab({ organizationId }: { organizationId: string }) {
       </div>
 
       <Card heading={t('permissions.members.title', { defaultValue: 'Members' })}>
-        <div className={cx(table.actionBar, styles.actionBar)}>
+        <div className={table.actionBar}>
           <div className={styles.search}>
             <SearchInput
               value={search}
@@ -153,33 +156,66 @@ export function MembersTab({ organizationId }: { organizationId: string }) {
           <LoadingPlaceholder text={t('permissions.members.loading', { defaultValue: 'Loading members…' })} />
         ) : null}
         {membersQuery.isError ? (
-          <EmptyState icon="alert-triangle" message={t('permissions.members.error', { defaultValue: 'Could not load members.' })}>
-            <Button variant="secondary" onClick={() => void membersQuery.refetch()}>
-              {t('permissions.retry', { defaultValue: 'Retry' })}
-            </Button>
-          </EmptyState>
+          <StatusSurface
+            icon="alert-triangle"
+            tone="error"
+            title={t('permissions.members.error', { defaultValue: 'Could not load members.' })}
+            actions={
+              <Button variant="secondary" size="sm" onClick={() => void membersQuery.refetch()}>
+                {t('permissions.retry', { defaultValue: 'Retry' })}
+              </Button>
+            }
+          />
         ) : null}
         {!membersQuery.isLoading && !membersQuery.isError && filtered.length === 0 ? (
-          <EmptyState icon="users" message={t('permissions.members.empty', { defaultValue: 'No members match these filters.' })} />
+          <EmptySurface
+            illustration="members"
+            title={t('permissions.members.empty', { defaultValue: 'No members match these filters.' })}
+            detail={t('permissions.members.emptyHint', { defaultValue: 'Adjust the filters, or invite someone new.' })}
+          />
         ) : null}
         {!membersQuery.isLoading && !membersQuery.isError && filtered.length > 0 ? (
           <div className={table.wrapper}>
-            <table className={cx(table.table, styles.memberTable)}>
+            <table className={table.table}>
               <thead>
                 <tr>
-                  <th className={table.headCell}>{t('permissions.members.member', { defaultValue: 'Member' })}</th>
-                  <th className={table.headCell}>{t('permissions.members.role', { defaultValue: 'Role' })}</th>
-                  <th className={table.headCell}>{t('permissions.members.status', { defaultValue: 'Status' })}</th>
-                  <th className={table.headCell} />
+                  <th className={cx(table.headCell, styles.compactCell)}>{t('permissions.members.member', { defaultValue: 'Member' })}</th>
+                  <th className={cx(table.headCell, styles.compactCell)}>{t('permissions.members.role', { defaultValue: 'Role' })}</th>
+                  <th className={cx(table.headCell, styles.compactCell)}>{t('permissions.members.status', { defaultValue: 'Status' })}</th>
+                  <th className={cx(table.headCell, styles.compactCell)} />
                 </tr>
               </thead>
               <tbody>
                 {filtered.map((member) => {
                   const target = isSelf(currentUser.id, member.user_id);
                   const manageable = canManageRole(capabilities.myRole, member.role) && !target;
+                  const menuItems: MenuItem[] = [
+                    {
+                      label: t('permissions.members.mfa', { defaultValue: 'MFA' }),
+                      icon: 'shield',
+                      value: member.mfa_enabled
+                        ? t('permissions.mfa.on', { defaultValue: 'On' })
+                        : t('permissions.mfa.off', { defaultValue: 'Off' }),
+                    },
+                    {
+                      label: t('permissions.members.lastLogin', { defaultValue: 'Last login' }),
+                      icon: 'clock',
+                      value: formatTimestamp(member.last_seen),
+                    },
+                  ];
+                  if (manageable && capabilities.can('members.write')) {
+                    menuItems.push({
+                      label: t('permissions.elevations.menu', { defaultValue: 'Grant temporary access' }),
+                      icon: 'clock',
+                      onClick: () => {
+                        setGrantTarget(member);
+                        setGrantOpen(true);
+                      },
+                    });
+                  }
                   return (
                     <tr key={member.id}>
-                      <td className={table.cell}>
+                      <td className={cx(table.cell, styles.compactCell)}>
                         <span className={styles.member}>
                           <UserAvatar name={member.user_name} email={member.user_email} src={member.avatar_url} size={24} />
                           <span className={styles.memberText}>
@@ -189,17 +225,17 @@ export function MembersTab({ organizationId }: { organizationId: string }) {
                           </span>
                         </span>
                       </td>
-                      <td className={table.cell}>
+                      <td className={cx(table.cell, styles.compactCell)}>
                         <StatePill
                           label={t(roleLabelKey(member.role ?? ''), { defaultValue: (member.role ?? '—').replace('_', ' ') })}
                         />
                       </td>
-                      <td className={table.cell}>
+                      <td className={cx(table.cell, styles.compactCell)}>
                         <StatePill
                           label={t(`permissions.status.${member.status ?? 'unknown'}`, { defaultValue: member.status ?? '—' })}
                         />
                       </td>
-                      <td className={table.cell}>
+                      <td className={cx(table.cell, styles.compactCell)}>
                         <div className={cx(table.actions, styles.rowActions)}>
                           <Button
                             variant="secondary"
@@ -211,22 +247,7 @@ export function MembersTab({ organizationId }: { organizationId: string }) {
                           >
                             {t('permissions.members.changeRole', { defaultValue: 'Change role' })}
                           </Button>
-                          <Menu
-                            items={[
-                              {
-                                label: t('permissions.members.mfa', { defaultValue: 'MFA' }),
-                                icon: 'shield',
-                                value: member.mfa_enabled
-                                  ? t('permissions.mfa.on', { defaultValue: 'On' })
-                                  : t('permissions.mfa.off', { defaultValue: 'Off' }),
-                              },
-                              {
-                                label: t('permissions.members.lastLogin', { defaultValue: 'Last login' }),
-                                icon: 'clock',
-                                value: formatTimestamp(member.last_seen),
-                              },
-                            ]}
-                          >
+                          <Menu items={menuItems}>
                             <IconButton
                               name="more-horizontal"
                               aria-label={t('permissions.members.details', {
@@ -249,6 +270,15 @@ export function MembersTab({ organizationId }: { organizationId: string }) {
         ) : null}
       </Card>
 
+      <TemporaryAccessCard
+        organizationId={organizationId}
+        members={members}
+        onGrant={() => {
+          setGrantTarget(null);
+          setGrantOpen(true);
+        }}
+      />
+
       {inviteOpen ? <InviteMemberModal organizationId={organizationId} onDismiss={() => setInviteOpen(false)} /> : null}
 
       {roleMember ? (
@@ -259,6 +289,15 @@ export function MembersTab({ organizationId }: { organizationId: string }) {
           currentRole={roleMember.role ?? ''}
           actorRole={capabilities.myRole}
           onDismiss={() => setRoleMember(null)}
+        />
+      ) : null}
+
+      {grantOpen ? (
+        <GrantElevationDialog
+          organizationId={organizationId}
+          members={members}
+          initialUserId={grantTarget?.user_id}
+          onDismiss={() => setGrantOpen(false)}
         />
       ) : null}
     </div>
@@ -300,14 +339,7 @@ const getStyles = (theme: VyzorixTheme) => ({
   }),
   statLabel: css({ fontSize: theme.typography.sm.fontSize, color: theme.colors.text.primary }),
   statHint: css({ fontSize: theme.typography.sm.fontSize, color: theme.colors.text.secondary }),
-  actionBar: css({
-    [theme.breakpoints.down('sm')]: { flexWrap: 'wrap', alignItems: 'center', rowGap: theme.spacing(1) },
-  }),
-  search: css({
-    flex: '0 1 320px',
-    minWidth: 220,
-    [theme.breakpoints.down('sm')]: { flex: '1 1 100%', minWidth: 0 },
-  }),
+  search: css({ flex: '0 1 320px', minWidth: 220 }),
   member: css({ display: 'flex', alignItems: 'center', gap: theme.spacing(1) }),
   memberText: css({
     display: 'flex',
@@ -317,24 +349,10 @@ const getStyles = (theme: VyzorixTheme) => ({
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
-    [theme.breakpoints.down('sm')]: { maxWidth: '100%' },
+    [theme.breakpoints.down('sm')]: { maxWidth: 84 },
   }),
-  memberTable: css({
-    [theme.breakpoints.down('sm')]: {
-      '&, & thead, & tbody, & tr, & th, & td': { display: 'block' },
-      '& thead': { display: 'none' },
-      '& tbody tr': {
-        display: 'grid',
-        gridTemplateColumns: 'auto auto 1fr',
-        alignItems: 'center',
-        columnGap: theme.spacing(1),
-        rowGap: theme.spacing(0.5),
-        padding: `${theme.spacing(1)} 0`,
-      },
-      '& tbody td': { padding: 0, height: 'auto', lineHeight: 1.3 },
-      '& tbody td:first-of-type': { gridColumn: '1 / -1' },
-      '& tbody td:nth-of-type(4)': { justifySelf: 'end' },
-    },
+  compactCell: css({
+    [theme.breakpoints.down('sm')]: { padding: `2px ${theme.spacing(0.5)}` },
   }),
   rowActions: css({
     [theme.breakpoints.down('sm')]: { gap: theme.spacing(0.5) },

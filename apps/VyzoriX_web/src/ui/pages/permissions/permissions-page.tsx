@@ -1,5 +1,5 @@
-
 import { useCurrentOrganizationId } from '@/hooks/_shared';
+import { usePermissionsLocalSync } from '@/hooks/permissions';
 import { useVyzorTranslation } from '@/hooks/i18n';
 import { Page } from '@/ui/components/layout';
 import { CapabilityGate } from '@/ui/components/shared/capability-gate';
@@ -15,6 +15,10 @@ export function isPermissionsTab(value: string | undefined): value is Permission
 export function PermissionsPage({ tab }: { tab: PermissionsTab }) {
   const organizationId = useCurrentOrganizationId();
   const { t } = useVyzorTranslation();
+
+  // Keeps the permission catalog, members and elevations warm in the local store so the
+  // permissions surfaces paint instantly on the next visit (and offline).
+  usePermissionsLocalSync(organizationId);
 
   return (
     <Page

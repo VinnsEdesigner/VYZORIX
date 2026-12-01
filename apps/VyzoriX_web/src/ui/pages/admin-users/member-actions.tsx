@@ -130,7 +130,7 @@ export interface MemberActionPageProps {
   memberLabel: string;
 }
 
-export function MemberActionPage({ memberId, action, status, memberLabel }: MemberActionPageProps) {
+export function MemberActionPage({ userId, memberId, action, status, memberLabel }: MemberActionPageProps) {
   const styles = useStyles2(getStyles);
   const navigate = useNavigate();
   const organizationId = useCurrentOrganizationId();
@@ -156,7 +156,9 @@ export function MemberActionPage({ memberId, action, status, memberLabel }: Memb
   const trimmed = reason.trim();
   const busy = suspend.isPending || reinstate.isPending || remove.isPending;
 
-  const goBack = () => void navigate({ to: '/admin/users/$userId', params: { userId: memberId } as never });
+  // userId, not memberId: the detail route keys on the account id, and the membership
+  // id would make it look up a person who does not exist ("not a member").
+  const goBack = () => void navigate({ to: '/admin/users/$userId', params: { userId } as never });
 
   const run = async () => {
     if (!organizationId) return;

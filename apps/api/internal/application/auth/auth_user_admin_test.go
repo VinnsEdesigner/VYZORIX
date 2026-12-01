@@ -214,6 +214,12 @@ func (r *memberRepoFor) FindByUserAndOrg(_ context.Context, userID, orgID string
 	return nil, organization.ErrMemberNotFound
 }
 
+// FindIncludingRemoved mirrors FindByUserAndOrg for the fixture; the fixtures only
+// ever carry the lifecycle they intend to exercise.
+func (r *memberRepoFor) FindIncludingRemoved(ctx context.Context, userID, orgID string) (*organization.OrganizationMember, error) {
+	return r.FindByUserAndOrg(ctx, userID, orgID)
+}
+
 // TestListOrgUsers_ReportsMembershipFacts guards the org-scoped listing: the role,
 // status and joined date reported for each row are the membership's, not a
 // default, and the account's last login is carried through as last seen.

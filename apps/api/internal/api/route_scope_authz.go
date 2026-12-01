@@ -114,6 +114,11 @@ func (s *Server) checkOrgScope(c *gin.Context, action permission.Action, scope s
 		return false
 	}
 
+	// Handlers that must not offer authority the caller does not hold (the service
+	// account role catalog, token grantability) read this. It is the same evaluator
+	// the guard just used, so the picker and the enforcement cannot disagree.
+	c.Set(middleware.ContextKeyPermissionEvaluator, eval)
+
 	// The organisation MFA policy is a tenant boundary, not only a login
 	// boundary: a session minted before the policy was turned on must not
 	// keep using the organisation. Same predicate as login, so the two
