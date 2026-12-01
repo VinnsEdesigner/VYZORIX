@@ -26,6 +26,31 @@ func orgInfoToOpenAPIPtr(in *dto.OrganizationInfo) *openapi.OrganizationInfo {
 	return &openapi.OrganizationInfo{ID: in.ID, Name: in.Name, Role: in.Role}
 }
 
+// resolveMeOrganization picks the organisation /me reports.
+//
+// A session is authoritative: when it carries no organisation the answer is
+// "none selected", never the last organisation the user touched — otherwise
+// the client sends an X-Organization-ID the guard refuses. A credential
+// without a session (a personal API key) has no server-side selection, so the
+// last used organisation is the only hint it can offer.
+func resolveMeOrganization(orgs []auth.OrganizationInfo, lastOrgID, sessionOrgID string, hasSession bool) *dto.OrganizationInfo {
+	wanted := sessionOrgID
+	if !hasSession {
+		wanted = lastOrgID
+	}
+	if wanted == "" {
+		return nil
+	}
+
+	for _, org := range orgs {
+		if org.ID == wanted {
+			return &dto.OrganizationInfo{ID: org.ID, Name: org.Name, Role: org.Role}
+		}
+	}
+
+	return nil
+}
+
 // Compile-time references for swaggo-annotated openapi DTO types.
 var _ openapi.MeResult
 
@@ -66,35 +91,24 @@ func (h *MeHandler) Handle(c *gin.Context) {
 		return
 	}
 
-	// Determine if organization selection is required:.
-	// - 0 memberships: needs organization (create/join).
-	// - Multiple memberships without valid selected org: needs selection.
-	needsOrg := len(orgs) == 0
-
-	// Find selected organization from session or last used.
-	var selectedOrg *dto.OrganizationInfo
-	if user.LastOrganizationID != "" && !needsOrg {
-		for _, org := range orgs {
-			if org.ID == user.LastOrganizationID {
-				selectedOrg = &dto.OrganizationInfo{
-					ID:   org.ID,
-					Name: org.Name,
-					Role: string(org.Role),
-				}
-				break
-			}
-		}
-		// If LastOrganizationID is set but not found in active orgs,.
-		// user has multiple orgs but the last one is invalid - needs selection.
-		if selectedOrg == nil && len(orgs) > 1 {
-			needsOrg = true
-		}
+	// The session is the authority for organisation-scoped requests: the
+	// OrganizationContext guard resolves the organisation from the session and
+	// rejects a client header that disagrees with it. /me must therefore report
+	// the SESSION's organisation. Reporting the last organisation the user
+	// touched made the client send a header the guard then rejected with
+	// "organization does not match the authenticated credential".
+	sessionOrgID := ""
+	hasSession := false
+	if sess := middleware.GetSession(c); sess != nil {
+		hasSession = true
+		sessionOrgID = sess.SelectedOrganizationID
 	}
 
-	// If multiple orgs exist but none is selected, needs organization selection.
-	if !needsOrg && len(orgs) > 1 && selectedOrg == nil {
-		needsOrg = true
-	}
+	selectedOrg := resolveMeOrganization(orgs, user.LastOrganizationID, sessionOrgID, hasSession)
+
+	// A credential with no organisation selected needs one: zero memberships
+	// (create/join) or a selection that is no longer valid.
+	needsOrg := len(orgs) == 0 || selectedOrg == nil
 
 	// Last login is stored in its own column and is not part of the user row the
 	// context carries, so read it here. A never-recorded value stays 0, which the
@@ -105,18 +119,18 @@ func (h *MeHandler) Handle(c *gin.Context) {
 	}
 
 	h.presenter.OK(c, openapi.MeResult{
-		ID:                   user.ID,
-		Email:                user.Email,
-		Name:                 user.Name,
-		AvatarURL:            user.AvatarURL,
+		ID:                    user.ID,
+		Email:                 user.Email,
+		Name:                  user.Name,
+		AvatarURL:             user.AvatarURL,
 		MFAEnabled:            user.MFAEnabled,
 		MFAEnrollmentRequired: auth.NeedsMFAEnrollment(user),
 		EmailVerified:         user.EmailVerified,
-		NeedsOrganization:    needsOrg,
-		Organizations:        orgInfosToOpenAPI(orgs),
-		LastOrganizationID:   user.LastOrganizationID,
-		SelectedOrganization: orgInfoToOpenAPIPtr(selectedOrg),
-		CreatedAt:            user.CreatedAt.UnixMilli(),
-		LastLoginAt:          lastLoginAt,
+		NeedsOrganization:     needsOrg,
+		Organizations:         orgInfosToOpenAPI(orgs),
+		LastOrganizationID:    user.LastOrganizationID,
+		SelectedOrganization:  orgInfoToOpenAPIPtr(selectedOrg),
+		CreatedAt:             user.CreatedAt.UnixMilli(),
+		LastLoginAt:           lastLoginAt,
 	})
 }

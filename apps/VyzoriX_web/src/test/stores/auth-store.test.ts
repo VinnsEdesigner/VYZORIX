@@ -114,6 +114,17 @@ describe('auth-store — setFromMeResponse', () => {
     expect(state.status).toBe('authenticated');
   });
 
+  it('does not adopt last_organization_id when the session has no selected organisation', () => {
+    // last_organization_id is a picker hint, not authority: adopting it made the
+    // client send an X-Organization-ID the OrganizationContext guard rejects.
+    const me = makeMeResponse({
+      selected_organization: undefined,
+      last_organization_id: 'org-stale',
+    });
+    useAuthStore.getState().setFromMeResponse(me);
+    expect(useAuthStore.getState().organizationId).toBeNull();
+  });
+
   it('derives needs_organization when /me says so', () => {
     const me = makeMeResponse({
       needs_organization: true,

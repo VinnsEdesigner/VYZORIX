@@ -144,7 +144,11 @@ export const authContext = {
         last_organization_id: response.last_organization_id,
         selected_organization: response.selected_organization,
       },
-      organizationId: response.selected_organization?.id ?? response.last_organization_id ?? null,
+      // Only the server-selected organisation may become the request context:
+      // OrganizationContext resolves the organisation from the session and
+      // rejects a header that disagrees with it. last_organization_id is a hint
+      // for the picker, not an authority.
+      organizationId: response.selected_organization?.id ?? null,
       accessToken: response.access_token ?? null,
       refreshToken: response.refresh_token || null,
       tokenExpiresAt: response.expires_at || null,
@@ -153,9 +157,7 @@ export const authContext = {
     if (authContextState.auth.accessToken) {
       setAuthToken(authContextState.auth.accessToken);
     }
-    if (authContextState.auth.organizationId) {
-      setOrganizationContext(authContextState.auth.organizationId);
-    }
+    setOrganizationContext(authContextState.auth.organizationId);
     if (response.signing_key) {
       setSigningKey(response.signing_key);
     }
@@ -168,12 +170,15 @@ export const authContext = {
 
     setFromMeResponse(me: MeResult): void {
     authContextState.auth.user = me;
-    authContextState.auth.organizationId = me.selected_organization?.id || me.last_organization_id || null;
+    // The session is authoritative: /me reports the organisation the session is
+    // scoped to, and last_organization_id is only a picker hint. Adopting the
+    // hint here made the client send an X-Organization-ID the guard rejects.
+    authContextState.auth.organizationId = me.selected_organization?.id ?? null;
     authContextState.auth.isAuthenticated = true;
 
-    if (authContextState.auth.organizationId) {
-      setOrganizationContext(authContextState.auth.organizationId);
-    }
+    // Always write it, including null: a stale header from the previous
+    // session must not survive a /me that reports no selection.
+    setOrganizationContext(authContextState.auth.organizationId);
 
     notifyListeners();
   },
