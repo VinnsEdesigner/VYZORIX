@@ -14,7 +14,7 @@ import (
 )
 
 // These tests cover the scope gate that protects the interactive terminal. The
-// terminal route is guarded by requireScope(ActionShell, devices:*), so the
+// terminal route is guarded by requireScope(ActionDevicesShellWrite, devices:*), so the
 // assertions here are what stand between a user and a shell on a device.
 
 func init() { gin.SetMode(gin.TestMode) }
@@ -24,7 +24,7 @@ func init() { gin.SetMode(gin.TestMode) }
 func roleGrantsShell(role string) bool {
 	perms := permission.DefaultScopesForRole(role)
 
-	return perms.Grants(permission.ActionShell, permission.WildcardScope(permission.ScopeDevices))
+	return perms.Grants(permission.ActionDevicesShellWrite, permission.WildcardScope(permission.ScopeDevices))
 }
 
 // TestTerminalScopeGateByRole is the central authorization assertion: only a

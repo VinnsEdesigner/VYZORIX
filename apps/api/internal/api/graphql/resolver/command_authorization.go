@@ -39,7 +39,7 @@ func (r *Resolver) authorizeCommand(ctx context.Context, op *domainuser.User, or
 
 	// Role gate via scoped permissions: only members granted command.execute on
 	// the devices scope may dispatch. Viewers lack that grant.
-	if !eval.Grants(permission.ActionCommand, permission.WildcardScope(permission.ScopeDevices)) {
+	if !eval.Grants(permission.ActionDevicesCommandsWrite, permission.WildcardScope(permission.ScopeDevices)) {
 		return cmdapp.AuthorizeOutcome{
 			Reason: "insufficient permissions to send commands",
 			Tier:   domaincommand.LookupRiskProfile(cmdName).Tier,

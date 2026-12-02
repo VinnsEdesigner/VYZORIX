@@ -35,6 +35,18 @@ describe('offline behaviour of the session endpoints', () => {
     ).resolves.not.toBe('timed-out');
   });
 
+  it('attempts sign-in even when the monitor still reports offline', async () => {
+    markOffline();
+
+    const result = await getAuth().postAuthLogin({
+      email: 'test@vyzorix.com',
+      password: 'password123',
+    });
+
+    expect(result.user_id).toBe('user-test-1');
+    expect(getConnectivityMonitor().isOnline()).toBe(true);
+  });
+
   it('still queues ordinary work while offline, so an edit is not lost', async () => {
     markOffline();
     const monitor = getConnectivityMonitor();

@@ -40,9 +40,7 @@ describe('circuit breaker failure classification', () => {
   });
 
   it('does not extend an open circuit with the requests it blocks', async () => {
-    // Regression: a CIRCUIT_OPEN rejection used to be recorded as another
-    // failure, so blocked requests kept refreshing the window and the breaker
-    // never left OPEN even after the API was healthy again.
+
     server.use(http.get('/v1/logs', () => HttpResponse.json({ code: 'INTERNAL', message: 'boom' }, { status: 500 })));
 
     let code = '';

@@ -577,13 +577,13 @@ func TestViewerRoleHasNoAdminActions(t *testing.T) {
 	instanceScope := permission.WildcardScope(permission.ScopeInstance)
 	viewer := permission.DefaultScopesForInstanceRole(permission.InstanceViewer)
 
-	if !viewer.Grants(permission.ActionAuditReadInstance, instanceScope) {
+	if !viewer.Grants(permission.ActionInstanceRead, instanceScope) {
 		t.Fatal("a viewer must be able to read the deployment activity log")
 	}
 	for _, action := range []permission.Action{
-		permission.ActionAdminUsers,
-		permission.ActionAdminLockout,
-		permission.ActionAdminImpersonate,
+		permission.ActionInstanceWrite,
+		permission.ActionInstanceWrite,
+		permission.ActionInstanceWrite,
 	} {
 		if viewer.Grants(action, instanceScope) {
 			t.Fatalf("a viewer must not hold %s", action)

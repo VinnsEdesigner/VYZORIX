@@ -26,8 +26,7 @@ export function CreateOrganizationPage() {
   const owned = (data?.organizations ?? []).filter((org) => org.created_by && org.created_by === userId);
   const atCap = owned.length >= MAX_CREATED_ORGS;
   const nameTooShort = name.trim().length < 2;
-  // The API rejects an empty description (handler binding + trim check), so the
-  // form requires one rather than letting the request fail.
+
   const descriptionMissing = description.trim().length === 0;
   const styles = useStyles2(getStyles);
 
@@ -45,9 +44,7 @@ export function CreateOrganizationPage() {
             org?.name ?? name.trim(),
           );
           if (org?.id) {
-            // Switch into the organisation we just made: creating it and then
-            // staying on another tenant's data would be confusing. The session
-            // has to move first — the header alone is rejected by the server.
+
             selectOrganization.mutate(
               { data: { organization_id: org.id } },
               { onSettled: () => void navigate({ to: '/' }) },

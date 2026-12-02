@@ -55,7 +55,7 @@ func (h *Handler) resolveCaller(c *gin.Context, orgID string) (*deploy.Caller, s
 			Authenticated: true,
 			Permissions: permission.ScopedPermissions{
 				{
-					Action: permission.ActionDeviceDeploy,
+					Action: permission.ActionDevicesShellWrite,
 					Scope:  permission.BuildScope(permission.ScopeDevices, identity.DeviceID),
 				},
 			},

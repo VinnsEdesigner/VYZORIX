@@ -40,115 +40,50 @@ func (a AccessLevel) Satisfies(need AccessLevel) bool {
 	return a >= need
 }
 
-// actionAccess is the single source of truth for what each action requires.
-// Every Action constant must appear here; a missing entry is AccessAdmin.
-var actionAccess = map[Action]AccessLevel{
-	// Devices: observe, then modify, then destroy/reassign.
-	ActionDeviceRead:   AccessRead,
-	ActionDeviceWrite:  AccessWrite,
-	ActionDeviceDelete: AccessAdmin,
-	ActionDeviceAssign: AccessAdmin,
-	// Arbitrary or irreversible device operations.
-	ActionCommand:      AccessWrite,
-	ActionShell:        AccessAdmin,
-	ActionUsb:          AccessAdmin,
-	ActionDeviceDeploy: AccessAdmin,
-	// Apps: list vs start/stop.
-	ActionAppsRead:  AccessRead,
-	ActionAppsWrite: AccessWrite,
-	// Observability.
-	ActionTelemetryRead:     AccessRead,
-	ActionTelemetryWrite:    AccessWrite,
-	ActionDiagnosticsRead:   AccessRead,
-	ActionEventsRead:        AccessRead,
-	ActionLogsRead:          AccessRead,
-	ActionConnectionsRead:   AccessRead,
-	ActionStatsRead:         AccessRead,
-	ActionSearchRead:        AccessRead,
-	ActionAlertRead:         AccessRead,
-	ActionAlertWrite:        AccessWrite,
-	ActionNotificationsRead: AccessRead,
-	// Contact points carry delivery credentials; writing them is privileged.
-	ActionNotificationsWrite: AccessAdmin,
-	// Listing service accounts is ordinary read access: it reveals names and
-	// counts, which an operator already sees in the console. Minting, renaming or
-	// deleting them is admin, because each of those creates or destroys a
-	// credential — automation must never be able to mint more automation.
-	ActionServiceAccountsRead:  AccessRead,
-	ActionServiceAccountsWrite: AccessAdmin,
-	// Annotations and config history.
-	ActionAnnotationsRead:     AccessRead,
-	ActionAnnotationsWrite:    AccessWrite,
-	ActionConfigVersionsRead:  AccessRead,
-	ActionConfigVersionsWrite: AccessAdmin,
-	// Registration inbox.
-	ActionInboxRead:  AccessRead,
-	ActionInboxWrite: AccessWrite,
-	// Updates.
-	ActionUpdateRead:   AccessRead,
-	ActionUpdateWrite:  AccessWrite,
-	ActionUpdateDelete: AccessAdmin,
-	// Organisation administration.
-	ActionSettingsRead:      AccessRead,
-	ActionSettingsWrite:     AccessAdmin,
-	ActionMembersRead:       AccessRead,
-	ActionMembersWrite:      AccessWrite,
-	ActionMembersDelete:     AccessAdmin,
-	ActionAuditRead:         AccessAdmin,
-	ActionKeysManage:        AccessAdmin,
-	ActionProvisioningRead:  AccessRead,
-	ActionProvisioningWrite: AccessAdmin,
-	// Instance- and personal-scoped actions are never satisfied by an
-	// organisation-scoped credential, so their level only matters for the
-	// instance/personal stores. They are admin here so a token can never reach
-	// them.
-	ActionAdminLockout:     AccessAdmin,
-	ActionAdminImpersonate: AccessAdmin,
-	ActionAdminUsers:       AccessAdmin,
-	ActionOrgList:          AccessAdmin,
-	ActionOrgCreate:        AccessAdmin,
-	ActionAccountRead:      AccessRead,
-	ActionAccountWrite:     AccessWrite,
-	ActionInvitationRead:   AccessRead,
+// nonResourceAccess classifies the personal and bootstrap actions, which are not
+// organisation resources and therefore have no entry in resourceByAction.
+var nonResourceAccess = map[Action]AccessLevel{
+	ActionOrgList:        AccessAdmin,
+	ActionOrgCreate:      AccessAdmin,
+	ActionAccountRead:    AccessRead,
+	ActionAccountWrite:   AccessWrite,
+	ActionInvitationRead: AccessRead,
 }
 
-// actionScope is the resource each action acts on, stated explicitly so a fixed
-// role expands to concrete ScopedPermissions without guessing.
-var actionScope = map[Action]string{
-	ActionDeviceRead: ScopeDevices, ActionDeviceWrite: ScopeDevices,
-	ActionDeviceDelete: ScopeDevices, ActionDeviceAssign: ScopeDevices,
-	ActionCommand: ScopeDevices, ActionShell: ScopeDevices, ActionUsb: ScopeDevices,
-	ActionDeviceDeploy: ScopeDevices,
-	ActionAppsRead:     ScopeDevices, ActionAppsWrite: ScopeDevices,
-	ActionTelemetryRead: ScopeTelemetry, ActionTelemetryWrite: ScopeTelemetry,
-	ActionDiagnosticsRead: ScopeDiagnostics,
-	ActionEventsRead:      ScopeDevices, ActionLogsRead: ScopeDevices,
-	ActionConnectionsRead: ScopeDevices,
-	ActionStatsRead:       ScopeOrg, ActionSearchRead: ScopeOrg,
-	ActionAlertRead: ScopeOrg, ActionAlertWrite: ScopeOrg,
-	ActionNotificationsRead: ScopeOrg, ActionNotificationsWrite: ScopeOrg,
-	ActionServiceAccountsRead: ScopeOrg, ActionServiceAccountsWrite: ScopeOrg,
-	ActionAnnotationsRead: ScopeOrg, ActionAnnotationsWrite: ScopeOrg,
-	ActionConfigVersionsRead: ScopeOrg, ActionConfigVersionsWrite: ScopeOrg,
-	ActionInboxRead: ScopeInbox, ActionInboxWrite: ScopeInbox,
-	ActionUpdateRead: ScopeUpdates, ActionUpdateWrite: ScopeUpdates,
-	ActionUpdateDelete: ScopeUpdates,
-	ActionSettingsRead: ScopeOrg, ActionSettingsWrite: ScopeOrg,
-	ActionMembersRead: ScopeOrg, ActionMembersWrite: ScopeOrg,
-	ActionMembersDelete: ScopeOrg,
-	ActionAuditRead:     ScopeOrg, ActionKeysManage: ScopeOrg,
-	ActionProvisioningRead: ScopeOrg, ActionProvisioningWrite: ScopeOrg,
+// nonResourceScope gives the personal and bootstrap actions their scope prefix.
+var nonResourceScope = map[Action]string{
+	ActionOrgList:        ScopeInstance,
+	ActionOrgCreate:      ScopeInstance,
+	ActionAccountRead:    ScopePersonal,
+	ActionAccountWrite:   ScopePersonal,
+	ActionInvitationRead: ScopePersonal,
 }
 
 // RequiredScope returns the resource scope prefix an action acts on. An unknown
 // action returns "" — callers must treat that as unmatchable (fail closed).
 func RequiredScope(a Action) string {
-	return actionScope[a]
+	if resource, ok := ResourceForAction(a); ok {
+		return resourceScope[resource]
+	}
+	return nonResourceScope[a]
 }
 
 // RequiredAccess returns the level an action requires; unknown is AccessAdmin.
 func RequiredAccess(a Action) AccessLevel {
-	if level, ok := actionAccess[a]; ok {
+	if level, ok := LevelForAction(a); ok {
+		if override, ok := actionAccessOverrides[a]; ok {
+			return override
+		}
+		switch level {
+		case LevelRead:
+			return AccessRead
+		case LevelWrite:
+			return AccessWrite
+		case LevelDelete:
+			return AccessAdmin
+		}
+	}
+	if level, ok := nonResourceAccess[a]; ok {
 		return level
 	}
 	return AccessAdmin
@@ -205,10 +140,13 @@ func ScopesSatisfy(scopes []string, a Action) bool {
 // OrgScopedActions lists every action whose resource is organisation-scoped.
 // It is the set a coarse read/write/admin grant may address.
 func OrgScopedActions() []Action {
-	out := make([]Action, 0, len(actionScope))
-	for action, scope := range actionScope {
-		if scope == ScopeOrg {
-			out = append(out, action)
+	out := make([]Action, 0, 16)
+	for _, spec := range ResourceSpecs() {
+		if spec.Scope != ScopeOrg {
+			continue
+		}
+		for _, level := range spec.Levels {
+			out = append(out, Action(string(spec.Resource)+"."+string(level)))
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })

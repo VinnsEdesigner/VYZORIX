@@ -70,6 +70,7 @@ export const vyzorCommonFr = {
   'search.typeCommand': 'Commande',
   'search.typeEvent': 'Événement',
   'search.typeUpdate': 'Version',
+  'search.typePage': 'Page',
   'search.typeOther': 'Résultat',
 
   'nav.devices': 'Appareils',

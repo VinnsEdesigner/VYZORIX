@@ -126,11 +126,11 @@ func newElevationFixture() (*ElevationService, *fakeMembers, *fakeGrants, *fakeE
 func TestElevationGrantByHigherRole(t *testing.T) {
 	svc, _, _, elevs, auditor := newElevationFixture()
 
-	e, err := svc.Grant(context.Background(), GrantElevationInput{OrgID: "org-1", ActorID: "u-super", TargetUserID: "u-viewer", Action: "shell.execute", Scope: "devices:dev-1", TTLMinutes: 30, Reason: "debug", IPAddress: "203.0.113.7"})
+	e, err := svc.Grant(context.Background(), GrantElevationInput{OrgID: "org-1", ActorID: "u-super", TargetUserID: "u-viewer", Action: "devices.shell.write", Scope: "devices:dev-1", TTLMinutes: 30, Reason: "debug", IPAddress: "203.0.113.7"})
 	if err != nil {
 		t.Fatalf("Grant: %v", err)
 	}
-	if e.UserID != "u-viewer" || e.Action != permission.ActionShell || e.Scope != "devices:dev-1" {
+	if e.UserID != "u-viewer" || e.Action != permission.ActionDevicesShellWrite || e.Scope != "devices:dev-1" {
 		t.Fatalf("unexpected elevation: %+v", e)
 	}
 	if e.ExpiresAt <= e.GrantedAt {
@@ -147,7 +147,7 @@ func TestElevationGrantByHigherRole(t *testing.T) {
 func TestElevationGrantRefusesEqualOrHigherRole(t *testing.T) {
 	svc, _, _, _, _ := newElevationFixture()
 
-	_, err := svc.Grant(context.Background(), GrantElevationInput{OrgID: "org-1", ActorID: "u-admin", TargetUserID: "u-super", Action: "shell.execute", Scope: "devices:dev-1", TTLMinutes: 30, Reason: "", IPAddress: ""})
+	_, err := svc.Grant(context.Background(), GrantElevationInput{OrgID: "org-1", ActorID: "u-admin", TargetUserID: "u-super", Action: "devices.shell.write", Scope: "devices:dev-1", TTLMinutes: 30, Reason: "", IPAddress: ""})
 	if !errors.Is(err, ErrElevationTargetRole) {
 		t.Fatalf("err = %v, want ErrElevationTargetRole", err)
 	}
@@ -157,7 +157,7 @@ func TestElevationGrantRefusesActionActorLacks(t *testing.T) {
 	svc, _, _, _, _ := newElevationFixture()
 
 	// An operator outranks a viewer but does not hold shell.execute (admin-only).
-	_, err := svc.Grant(context.Background(), GrantElevationInput{OrgID: "org-1", ActorID: "u-op", TargetUserID: "u-viewer", Action: "shell.execute", Scope: "devices:dev-1", TTLMinutes: 30, Reason: "", IPAddress: ""})
+	_, err := svc.Grant(context.Background(), GrantElevationInput{OrgID: "org-1", ActorID: "u-op", TargetUserID: "u-viewer", Action: "devices.shell.write", Scope: "devices:dev-1", TTLMinutes: 30, Reason: "", IPAddress: ""})
 	if !errors.Is(err, ErrElevationNotPermitted) {
 		t.Fatalf("err = %v, want ErrElevationNotPermitted", err)
 	}
@@ -166,12 +166,12 @@ func TestElevationGrantRefusesActionActorLacks(t *testing.T) {
 func TestElevationGrantRefusesReLendingTemporaryAuthority(t *testing.T) {
 	svc, _, grants, _, _ := newElevationFixture()
 	grants.byUser["u-op"] = []*permission.ResourcePermission{{
-		Actions:   []permission.Action{permission.ActionShell},
+		Actions:   []permission.Action{permission.ActionDevicesShellWrite},
 		Scope:     "devices:*",
 		ExpiresAt: time.Now().Add(time.Minute).UnixMilli(),
 	}}
 
-	_, err := svc.Grant(context.Background(), GrantElevationInput{OrgID: "org-1", ActorID: "u-op", TargetUserID: "u-viewer", Action: "shell.execute", Scope: "devices:dev-1", TTLMinutes: 30, Reason: "", IPAddress: ""})
+	_, err := svc.Grant(context.Background(), GrantElevationInput{OrgID: "org-1", ActorID: "u-op", TargetUserID: "u-viewer", Action: "devices.shell.write", Scope: "devices:dev-1", TTLMinutes: 30, Reason: "", IPAddress: ""})
 	if !errors.Is(err, ErrElevationNotPermitted) {
 		t.Fatalf("err = %v, want ErrElevationNotPermitted: a loan must not be re-lent", err)
 	}
@@ -180,7 +180,7 @@ func TestElevationGrantRefusesReLendingTemporaryAuthority(t *testing.T) {
 func TestElevationGrantRefusesSelf(t *testing.T) {
 	svc, _, _, _, _ := newElevationFixture()
 
-	_, err := svc.Grant(context.Background(), GrantElevationInput{OrgID: "org-1", ActorID: "u-admin", TargetUserID: "u-admin", Action: "shell.execute", Scope: "devices:dev-1", TTLMinutes: 30, Reason: "", IPAddress: ""})
+	_, err := svc.Grant(context.Background(), GrantElevationInput{OrgID: "org-1", ActorID: "u-admin", TargetUserID: "u-admin", Action: "devices.shell.write", Scope: "devices:dev-1", TTLMinutes: 30, Reason: "", IPAddress: ""})
 	if !errors.Is(err, ErrElevationSelf) {
 		t.Fatalf("err = %v, want ErrElevationSelf", err)
 	}
@@ -198,10 +198,10 @@ func TestElevationGrantValidatesActionScopeAndTTL(t *testing.T) {
 	}{
 		{"unknown action", "not.an.action", "devices:*", 30, ErrElevationInvalidAction},
 		{"org action on device scope", "settings.write", "devices:*", 30, ErrElevationInvalidScope},
-		{"device action on org scope", "shell.execute", "org:*", 30, ErrElevationInvalidScope},
-		{"empty resource", "shell.execute", "devices:", 30, ErrElevationInvalidScope},
-		{"ttl too small", "shell.execute", "devices:*", 0, ErrElevationInvalidTTL},
-		{"ttl too large", "shell.execute", "devices:*", 1441, ErrElevationInvalidTTL},
+		{"device action on org scope", "devices.shell.write", "org:*", 30, ErrElevationInvalidScope},
+		{"empty resource", "devices.shell.write", "devices:", 30, ErrElevationInvalidScope},
+		{"ttl too small", "devices.shell.write", "devices:*", 0, ErrElevationInvalidTTL},
+		{"ttl too large", "devices.shell.write", "devices:*", 1441, ErrElevationInvalidTTL},
 	}
 
 	for _, tc := range cases {
@@ -217,7 +217,7 @@ func TestElevationGrantValidatesActionScopeAndTTL(t *testing.T) {
 func TestElevationRevokeRequiresHigherRole(t *testing.T) {
 	svc, _, _, elevs, _ := newElevationFixture()
 	elevs.byID["elev-1"] = &permission.Elevation{
-		ID: "elev-1", OrgID: "org-1", UserID: "u-super", Action: permission.ActionShell,
+		ID: "elev-1", OrgID: "org-1", UserID: "u-super", Action: permission.ActionDevicesShellWrite,
 		Scope: "devices:*", GrantedBy: "u-super", ExpiresAt: time.Now().Add(time.Hour).UnixMilli(),
 	}
 
@@ -230,7 +230,7 @@ func TestElevationRevokeRequiresHigherRole(t *testing.T) {
 func TestElevationRevokeUnknownAndCrossOrg(t *testing.T) {
 	svc, _, _, elevs, auditor := newElevationFixture()
 	elevs.byID["elev-2"] = &permission.Elevation{
-		ID: "elev-2", OrgID: "org-2", UserID: "u-viewer", Action: permission.ActionShell,
+		ID: "elev-2", OrgID: "org-2", UserID: "u-viewer", Action: permission.ActionDevicesShellWrite,
 		Scope: "devices:*", GrantedBy: "u-super", ExpiresAt: time.Now().Add(time.Hour).UnixMilli(),
 	}
 
@@ -246,7 +246,7 @@ func TestElevationRevokeUnknownAndCrossOrg(t *testing.T) {
 
 	// A successful revoke records the event.
 	elevs.byID["elev-3"] = &permission.Elevation{
-		ID: "elev-3", OrgID: "org-1", UserID: "u-viewer", Action: permission.ActionShell,
+		ID: "elev-3", OrgID: "org-1", UserID: "u-viewer", Action: permission.ActionDevicesShellWrite,
 		Scope: "devices:*", GrantedBy: "u-super", ExpiresAt: time.Now().Add(time.Hour).UnixMilli(),
 	}
 	if err := svc.Revoke(context.Background(), "org-1", "u-super", "elev-3", "203.0.113.7"); err != nil {

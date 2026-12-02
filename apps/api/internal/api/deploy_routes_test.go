@@ -179,7 +179,7 @@ func (f *deployFixture) grantDeploy(t *testing.T, scope string) {
 		OrgID:       deployOrg,
 		SubjectType: permission.SubjectOperator,
 		SubjectID:   deployOp,
-		Actions:     []permission.Action{permission.ActionDeviceDeploy},
+		Actions:     []permission.Action{permission.ActionDevicesShellWrite},
 		Scope:       scope,
 	})
 	if err != nil {

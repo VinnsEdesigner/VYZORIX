@@ -118,6 +118,12 @@ func Injector(cfg config.Config) (*Server, error) {
 	// channel. Wired here for the same reason as the two above: the policy service
 	// is built after the notification service.
 	notificationService.SetSeverityFloorSource(policyService)
+	// Device lifecycle notifications are an organisation resource: the recipient
+	// must hold devices.notifications.read there, and the organisation may switch
+	// the capability off. Wired here because the policy service is built above it.
+	notificationService.SetDeviceNotificationAuthorizer(
+		ProvideDeviceNotificationAuthorizer(memberStorage, storage.NewGrantRepository(db), policyService),
+	)
 	deviceSettingsRepository := ProvideDeviceSettingsRepository(db)
 	deviceSettingsService := ProvideDeviceSettingsService(deviceSettingsRepository, deviceRepository, orgSettingsRepository)
 	// Create event processor and wire notification service.

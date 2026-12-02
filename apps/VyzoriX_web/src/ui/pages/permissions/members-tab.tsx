@@ -27,12 +27,14 @@ import {
 import { usePreferencesFormat } from '@/hooks/preferences';
 import { useVyzorTranslation } from '@/hooks/i18n';
 import { SearchInput } from '@/ui/components/shared/search-input';
+import { PermissionButton } from '@/ui/components/shared/permission-action';
 import { InviteMemberModal } from '@/ui/components/shared/invite-member-modal';
 import { filterTableStyles } from '@/ui/components/shared/table';
 import { UserAvatar } from '@/ui/components/shared/user-avatar';
 import { EmptySurface, StatusSurface } from '@/ui/components/shared/surface-state';
 import { ChangeRoleDialog } from './change-role-dialog';
 import { GrantElevationDialog } from './grant-elevation-dialog';
+import { MemberGrantableDialog } from './member-grantable-dialog';
 import { StatePill } from './state-pill';
 import { TemporaryAccessCard } from './temporary-access-card';
 
@@ -57,6 +59,7 @@ export function MembersTab({ organizationId }: { organizationId: string }) {
   const [roleMember, setRoleMember] = useState<Member | null>(null);
   const [grantOpen, setGrantOpen] = useState(false);
   const [grantTarget, setGrantTarget] = useState<Member | null>(null);
+  const [grantableView, setGrantableView] = useState<Member | null>(null);
   const debouncedSearch = useDebounce(search, 300);
 
   const members = membersQuery.data?.members ?? [];
@@ -145,11 +148,9 @@ export function MembersTab({ organizationId }: { organizationId: string }) {
               total: members.length,
             })}
           </Text>
-          {capabilities.can('members.write') ? (
-            <Button variant="primary" size="sm" onClick={() => setInviteOpen(true)}>
-              {t('permissions.members.invite', { defaultValue: 'Invite member' })}
-            </Button>
-          ) : null}
+          <PermissionButton action="members.write" variant="primary" size="sm" onClick={() => setInviteOpen(true)}>
+            {t('permissions.members.invite', { defaultValue: 'Invite member' })}
+          </PermissionButton>
         </div>
 
         {membersQuery.isLoading ? (
@@ -203,6 +204,13 @@ export function MembersTab({ organizationId }: { organizationId: string }) {
                       value: formatTimestamp(member.last_seen),
                     },
                   ];
+                  if (capabilities.can('members.read')) {
+                    menuItems.push({
+                      label: t('permissions.grantable.menu', { defaultValue: 'View permissions' }),
+                      icon: 'shield',
+                      onClick: () => setGrantableView(member),
+                    });
+                  }
                   if (manageable && capabilities.can('members.write')) {
                     menuItems.push({
                       label: t('permissions.elevations.menu', { defaultValue: 'Grant temporary access' }),
@@ -298,6 +306,14 @@ export function MembersTab({ organizationId }: { organizationId: string }) {
           members={members}
           initialUserId={grantTarget?.user_id}
           onDismiss={() => setGrantOpen(false)}
+        />
+      ) : null}
+
+      {grantableView ? (
+        <MemberGrantableDialog
+          organizationId={organizationId}
+          member={grantableView}
+          onDismiss={() => setGrantableView(null)}
         />
       ) : null}
     </div>

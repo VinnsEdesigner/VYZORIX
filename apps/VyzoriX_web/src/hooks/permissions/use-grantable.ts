@@ -21,7 +21,12 @@ export function useGrantablePermissions(
 ) {
   const params = userId ? { user_id: userId } : undefined;
   const query = useGetOrganizationsIdGrantable(organizationId ?? '', params, {
-    query: { enabled: Boolean(organizationId) && Boolean(userId), staleTime: 30_000 },
+    query: {
+      enabled: Boolean(organizationId) && Boolean(userId),
+
+      staleTime: 0,
+      refetchOnMount: 'always',
+    },
   });
 
   const permissions: GrantableView[] = (query.data?.permissions ?? [])

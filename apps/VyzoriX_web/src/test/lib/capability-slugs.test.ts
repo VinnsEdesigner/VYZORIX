@@ -20,15 +20,15 @@ describe('capability slugs', () => {
   });
 
   it('resolves a slug to the capability whose action it guards', () => {
-    expect(capabilityBySlug('terminal')?.action).toBe('shell.execute');
-    expect(capabilityBySlug('commands')?.action).toBe('command.execute');
-    expect(capabilityBySlug('usb')?.action).toBe('usb.attach');
-    expect(capabilityBySlug('app-hosting')?.action).toBe('device.deploy');
+    expect(capabilityBySlug('terminal')?.action).toBe('devices.shell.write');
+    expect(capabilityBySlug('commands')?.action).toBe('devices.commands.write');
+    expect(capabilityBySlug('usb')?.action).toBe('devices.usb.write');
+    expect(capabilityBySlug('device-notifications')?.action).toBe('devices.notifications.read');
   });
 
   it('still resolves by action, because policy keys are actions', () => {
-    expect(capabilityByAction('shell.execute')?.slug).toBe('terminal');
-    expect(capabilityByAction('device.deploy')?.slug).toBe('app-hosting');
+    expect(capabilityByAction('devices.shell.write')?.slug).toBe('terminal');
+    expect(capabilityByAction('devices.notifications.read')?.slug).toBe('device-notifications');
   });
 
   it('returns nothing for an unknown slug or action', () => {

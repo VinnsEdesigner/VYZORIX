@@ -1301,7 +1301,7 @@ func (s *SyncService) caller(repo *domain.Repository) *deploy.Caller {
 		OrgID:         repo.OrgID,
 		Authenticated: true,
 		Permissions: permission.ScopedPermissions{
-			{Action: permission.ActionDeviceDeploy, Scope: permission.WildcardScope(permission.ScopeDevices)},
+			{Action: permission.ActionDevicesShellWrite, Scope: permission.WildcardScope(permission.ScopeDevices)},
 		},
 	}
 }

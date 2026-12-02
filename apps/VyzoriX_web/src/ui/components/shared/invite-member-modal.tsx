@@ -21,17 +21,21 @@ export function InviteMemberModal({ organizationId, onDismiss }: InviteMemberMod
   const { t } = useVyzorTranslation();
   const [email, setEmail] = useState('');
   const [role, setRole] = useState('operator');
+  const [notes, setNotes] = useState('');
 
   const close = () => {
     setEmail('');
     setRole('operator');
+    setNotes('');
     onDismiss();
   };
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
+    if (!notes.trim()) return;
+
     invite.mutate(
-      { data: { organizationId, email, role } },
+      { data: { organizationId, email, role, notes: notes.trim() } },
       {
         onSuccess: () => {
           notifySuccess(t('permissions.invite.sent', { defaultValue: 'Invitation sent' }), email);
@@ -57,11 +61,33 @@ export function InviteMemberModal({ organizationId, onDismiss }: InviteMemberMod
             isClearable={false}
           />
         </Field>
+        <Field
+          label={t('permissions.invite.notes', { defaultValue: 'Notes' })}
+          required
+          description={t('permissions.invite.notesHint', {
+            defaultValue: 'Shared with the invitee. This is required.',
+          })}
+        >
+          <Input
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+            placeholder={t('permissions.invite.notesPlaceholder', {
+              defaultValue: 'Why are you inviting them?',
+            })}
+            required
+            maxLength={500}
+          />
+        </Field>
         <div className={formActionsStyle}>
           <Button type="button" variant="secondary" onClick={close}>
             {t('cancel', { defaultValue: 'Cancel' })}
           </Button>
-          <Button type="submit" variant="primary" loading={invite.isPending}>
+          <Button
+            type="submit"
+            variant="primary"
+            loading={invite.isPending}
+            disabled={!email.trim() || !notes.trim()}
+          >
             {t('permissions.invite.submit', { defaultValue: 'Send invitation' })}
           </Button>
         </div>

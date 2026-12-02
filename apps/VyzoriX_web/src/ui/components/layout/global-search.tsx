@@ -7,6 +7,7 @@ import { MIN_SEARCH_LENGTH, useSearch, type SearchResult } from '@/hooks/search'
 import { useDebounce } from '@/hooks/_shared';
 import { useCapabilities } from '@/hooks/_shared';
 import { useDeviceSelectorStore } from '@/stores';
+import { appNav, pageTabs } from './app-nav';
 
 const RESULT_LIMIT = 12;
 
@@ -29,15 +30,11 @@ const TYPE_META: Record<string, TypeMeta> = {
   command: { icon: 'terminal', labelKey: 'search.typeCommand', to: '/terminal', tab: 'session' },
   event: { icon: 'activity', labelKey: 'search.typeEvent', to: '/logs', tab: 'entries' },
   update: { icon: 'box', labelKey: 'search.typeUpdate', to: '/updates', tab: 'versions' },
+  page: { icon: 'link', labelKey: 'search.typePage', to: '/' },
 };
 
 const FALLBACK_META: TypeMeta = { icon: 'search', labelKey: 'search.typeOther', to: '/' };
 
-/**
- * Global search for the top bar. Queries `GET /v1/search`, which fans out over
- * devices, members, commands, device events and releases server-side and is
- * scoped to the active organisation by the X-Organization-ID header.
- */
 export function GlobalSearch() {
   const { t } = useVyzorTranslation();
   const navigate = useNavigate();
@@ -49,10 +46,8 @@ export function GlobalSearch() {
   const [activeIndex, setActiveIndex] = useState(0);
 
   const debouncedQuery = useDebounce(query, 250);
-  const canSearch = capabilities.can('search.read');
   const { data: results = [], isFetching } = useSearch(debouncedQuery, {
     limit: RESULT_LIMIT,
-    enabled: canSearch,
   });
 
   const styles = useStyles2(getStyles);
@@ -60,7 +55,8 @@ export function GlobalSearch() {
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const showResults = open && debouncedQuery.trim().length >= MIN_SEARCH_LENGTH;
-  const options = showResults ? results : [];
+  const pageResults = showResults ? searchPages(debouncedQuery, capabilities) : [];
+  const options = showResults ? [...pageResults, ...results] : [];
 
   useEffect(() => {
     setActiveIndex(0);
@@ -102,6 +98,17 @@ export function GlobalSearch() {
 
       setOpen(false);
       setQuery('');
+
+      const pageURL = (result as SearchResult & { url?: string }).url;
+      if (result.type === 'page' && pageURL) {
+        const parsed = new URL(pageURL, window.location.origin);
+        void navigate({
+          to: parsed.pathname,
+          search: Object.fromEntries(parsed.searchParams) as never,
+        });
+        return;
+      }
+
       void navigate({
         to: meta.to,
         params: meta.params?.(result),
@@ -143,10 +150,6 @@ export function GlobalSearch() {
     }
     return counts;
   }, [options]);
-
-  if (!canSearch) {
-    return null;
-  }
 
   return (
     <div className={styles.root} ref={rootRef}>
@@ -245,6 +248,77 @@ export function GlobalSearch() {
   );
 }
 
+interface PageEntry {
+  title: string;
+  url: string;
+  group: string;
+  requires?: string[];
+  requiresInstanceAdmin?: boolean;
+}
+
+function pageEntries(): PageEntry[] {
+  const entries: PageEntry[] = [];
+  const seen = new Set<string>();
+
+  const add = (entry: PageEntry) => {
+    if (seen.has(entry.url)) return;
+    seen.add(entry.url);
+    entries.push(entry);
+  };
+
+  for (const section of appNav) {
+    for (const item of section.items) {
+      add({ title: item.text, url: item.url, group: section.label, requires: item.requires });
+      for (const child of item.children ?? []) {
+        add({
+          title: child.text,
+          url: child.url,
+          group: `${section.label} · ${item.text}`,
+          requires: child.requires,
+          requiresInstanceAdmin: child.requiresInstanceAdmin,
+        });
+      }
+    }
+  }
+
+  for (const [base, tabs] of Object.entries(pageTabs)) {
+    for (const tab of tabs) {
+      add({ title: tab.text, url: `${base}?tab=${tab.id}`, group: base, requires: tab.requires });
+    }
+  }
+
+  for (const entry of [
+    { title: 'Profile', url: '/profile', group: 'Account' },
+    { title: 'Preferences', url: '/admin/default-preferences', group: 'Account' },
+    { title: 'Organisation settings', url: '/settings', group: 'Account' },
+    { title: 'Notifications', url: '/notifications', group: 'Account' },
+    { title: 'Permissions', url: '/permissions', group: 'Administration', requires: ['members.read'] },
+  ]) {
+    add(entry);
+  }
+
+  return entries;
+}
+
+const PAGE_ENTRIES = pageEntries();
+
+function searchPages(query: string, capabilities: ReturnType<typeof useCapabilities>) {
+  const needle = query.trim().toLowerCase();
+  if (needle.length < MIN_SEARCH_LENGTH) return [];
+
+  return PAGE_ENTRIES.filter((entry) => {
+    if (entry.requires && !capabilities.canAny(entry.requires)) return false;
+    if (entry.requiresInstanceAdmin && !capabilities.isInstanceAdmin) return false;
+    return `${entry.title} ${entry.group}`.toLowerCase().includes(needle);
+  }).map((entry) => ({
+    type: 'page',
+    id: entry.url,
+    title: entry.title,
+    snippet: entry.group,
+    url: entry.url,
+  }));
+}
+
 function getStyles(theme: VyzorixTheme) {
   return {
     root: css({
@@ -311,9 +385,7 @@ function getStyles(theme: VyzorixTheme) {
       borderRadius: theme.shape.radius.default,
       boxShadow: theme.shadows.z2,
       overflow: 'hidden',
-      // On a phone the field itself is only a few dozen pixels wide (the org
-      // picker and the account button share the row), so anchor the panel to the
-      // viewport instead of the field or the results are unreadable.
+
       [theme.breakpoints.down('sm')]: {
         position: 'fixed',
         top: 56,

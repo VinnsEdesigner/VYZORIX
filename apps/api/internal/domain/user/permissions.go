@@ -41,11 +41,11 @@ const (
 func scopedFromLegacy(perm Permission) (action, scope string) {
 	switch perm {
 	case PermissionDeviceRead:
-		return string(permission.ActionDeviceRead), permission.WildcardScope(permission.ScopeDevices)
+		return string(permission.ActionDevicesRead), permission.WildcardScope(permission.ScopeDevices)
 	case PermissionDeviceWrite:
-		return string(permission.ActionDeviceWrite), permission.WildcardScope(permission.ScopeDevices)
+		return string(permission.ActionDevicesWrite), permission.WildcardScope(permission.ScopeDevices)
 	case PermissionDeviceDelete:
-		return string(permission.ActionDeviceDelete), permission.WildcardScope(permission.ScopeDevices)
+		return string(permission.ActionDevicesDelete), permission.WildcardScope(permission.ScopeDevices)
 	case PermissionOperatorRead:
 		return string(permission.ActionMembersRead), permission.WildcardScope(permission.ScopeOrg)
 	case PermissionOperatorWrite:
@@ -53,11 +53,11 @@ func scopedFromLegacy(perm Permission) (action, scope string) {
 	case PermissionOperatorDelete:
 		return string(permission.ActionMembersDelete), permission.WildcardScope(permission.ScopeOrg)
 	case PermissionUpdateRead:
-		return string(permission.ActionUpdateRead), permission.WildcardScope(permission.ScopeUpdates)
+		return string(permission.ActionUpdatesRead), permission.WildcardScope(permission.ScopeUpdates)
 	case PermissionUpdateWrite:
-		return string(permission.ActionUpdateWrite), permission.WildcardScope(permission.ScopeUpdates)
+		return string(permission.ActionUpdatesWrite), permission.WildcardScope(permission.ScopeUpdates)
 	case PermissionUpdateDelete:
-		return string(permission.ActionUpdateDelete), permission.WildcardScope(permission.ScopeUpdates)
+		return string(permission.ActionUpdatesDelete), permission.WildcardScope(permission.ScopeUpdates)
 	case PermissionAuditRead:
 		return string(permission.ActionAuditRead), permission.WildcardScope(permission.ScopeOrg)
 	case PermissionSettingsRead:
@@ -65,9 +65,9 @@ func scopedFromLegacy(perm Permission) (action, scope string) {
 	case PermissionSettingsWrite:
 		return string(permission.ActionSettingsWrite), permission.WildcardScope(permission.ScopeOrg)
 	case PermissionAdminLockout:
-		return string(permission.ActionAdminLockout), permission.WildcardScope(permission.ScopeInstance)
+		return string(permission.ActionInstanceWrite), permission.WildcardScope(permission.ScopeInstance)
 	case PermissionAdminImpersonate:
-		return string(permission.ActionAdminImpersonate), permission.WildcardScope(permission.ScopeInstance)
+		return string(permission.ActionInstanceWrite), permission.WildcardScope(permission.ScopeInstance)
 	default:
 		return string(perm), ""
 	}

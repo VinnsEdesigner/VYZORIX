@@ -100,7 +100,7 @@ func TestInstanceGuardRequiresMFA(t *testing.T) {
 	s := &Server{}
 
 	t.Run("instance admin without MFA is refused with AUTH_MFA_REQUIRED", func(t *testing.T) {
-		w := runGuard(t, s.requireInstanceScope(permission.ActionAdminUsers), instanceUser(false), "")
+		w := runGuard(t, s.requireInstanceScope(permission.ActionInstanceWrite), instanceUser(false), "")
 		if w.Code != http.StatusForbidden {
 			t.Fatalf("status = %d, want 403", w.Code)
 		}
@@ -110,34 +110,34 @@ func TestInstanceGuardRequiresMFA(t *testing.T) {
 	})
 
 	t.Run("instance admin with MFA reaches the handler", func(t *testing.T) {
-		w := runGuard(t, s.requireInstanceScope(permission.ActionAdminUsers), instanceUser(true), "")
+		w := runGuard(t, s.requireInstanceScope(permission.ActionInstanceWrite), instanceUser(true), "")
 		if w.Code != http.StatusNoContent {
 			t.Fatalf("status = %d, want 204 (%s)", w.Code, w.Body.String())
 		}
 	})
 
 	t.Run("an ordinary member can still list and create organisations without MFA", func(t *testing.T) {
-// org.list / org.create are instance-scoped so a new account can bootstrap
-// its first organisation; they must not be held behind the admin MFA gate.
-member := &user.User{ID: "member-1", Email: "m@example.test"}
-for _, action := range []permission.Action{permission.ActionOrgList, permission.ActionOrgCreate} {
-w := runGuard(t, s.requireInstanceScope(action), member, "")
-if w.Code != http.StatusNoContent {
-t.Fatalf("%s: status = %d, want 204 (%s)", action, w.Code, w.Body.String())
-}
-}
-})
+		// org.list / org.create are instance-scoped so a new account can bootstrap
+		// its first organisation; they must not be held behind the admin MFA gate.
+		member := &user.User{ID: "member-1", Email: "m@example.test"}
+		for _, action := range []permission.Action{permission.ActionOrgList, permission.ActionOrgCreate} {
+			w := runGuard(t, s.requireInstanceScope(action), member, "")
+			if w.Code != http.StatusNoContent {
+				t.Fatalf("%s: status = %d, want 204 (%s)", action, w.Code, w.Body.String())
+			}
+		}
+	})
 
-t.Run("an instance admin can still bootstrap organisations before enrolling", func(t *testing.T) {
-w := runGuard(t, s.requireInstanceScope(permission.ActionOrgList), instanceUser(false), "")
-if w.Code != http.StatusNoContent {
-t.Fatalf("status = %d, want 204 (%s)", w.Code, w.Body.String())
-}
-})
+	t.Run("an instance admin can still bootstrap organisations before enrolling", func(t *testing.T) {
+		w := runGuard(t, s.requireInstanceScope(permission.ActionOrgList), instanceUser(false), "")
+		if w.Code != http.StatusNoContent {
+			t.Fatalf("status = %d, want 204 (%s)", w.Code, w.Body.String())
+		}
+	})
 
-t.Run("a non-admin is refused for authority, not told about MFA", func(t *testing.T) {
+	t.Run("a non-admin is refused for authority, not told about MFA", func(t *testing.T) {
 		u := &user.User{ID: "plain-1"}
-		w := runGuard(t, s.requireInstanceScope(permission.ActionAdminUsers), u, "")
+		w := runGuard(t, s.requireInstanceScope(permission.ActionInstanceWrite), u, "")
 		if w.Code != http.StatusForbidden {
 			t.Fatalf("status = %d, want 403", w.Code)
 		}

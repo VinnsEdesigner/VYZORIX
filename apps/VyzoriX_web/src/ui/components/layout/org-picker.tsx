@@ -17,22 +17,6 @@ import { notifyError, notifySuccess } from '@/stores/toast-store';
 import { useAuthStore } from '@/stores';
 import { MAX_CREATED_ORGS } from '@/lib/organization/limits';
 
-/**
- * Organisation picker for the top bar. Switching is client-side only: the active
- * organisation travels as the X-Organization-ID header and every generated query
- * key is prefixed with it, so a change re-renders the tree onto the new tenant's
- * cache entries rather than re-fetching the old ones.
- *
- * Each row carries a ••• that selects the row's action. The action is rendered in
- * the menu **footer**, not as a nested popover: the app runs the overlay provider
- * in sheet mode, so the picker's menu is a modal sheet, and a portal rendered from
- * a row would land behind that modal (invisible) and take the sheet down with it.
- * The footer is inside the sheet, so it works in both presentations.
- *
- * The only action today is leaving: the server archives the membership rather than
- * deleting it, so the organisation keeps its records and an invitation later
- * restores the same membership.
- */
 export function OrgPicker() {
   const { t } = useVyzorTranslation();
   const navigate = useNavigate();
@@ -56,7 +40,7 @@ export function OrgPicker() {
       organizations.map((org) => {
         const id = org.id as string;
         const name = org.name ?? id;
-        // Leaving your last organisation would leave you with nowhere to go.
+
         const isOnlyOrg = organizations.length <= 1;
 
         return {
@@ -76,7 +60,7 @@ export function OrgPicker() {
               size="sm"
               disabled={isOnlyOrg}
               onClick={(event) => {
-                // Keep the picker open: the action appears in the footer below.
+
                 event.stopPropagation();
                 event.preventDefault();
                 setActionOrgId(id);
@@ -114,8 +98,6 @@ export function OrgPicker() {
       onSuccess: () => {
         notifySuccess(t('shell.leftOrganization', { defaultValue: 'You left the organisation' }), name);
 
-        // Move off the organisation we just left: another one if there is one,
-        // otherwise no selection (the server reports needs_organization).
         const next = remaining[0]?.id;
         if (next) {
           selectOrganization.mutate({ data: { organization_id: next } });
@@ -141,8 +123,7 @@ export function OrgPicker() {
         options={options}
         onChange={(next) => {
           if (!next || next === organizationId) return;
-          // The session owns the active organisation, so the switch has to go
-          // through the API before the header changes; see useSelectOrganization.
+
           selectOrganization.mutate({ data: { organization_id: next } });
         }}
         isClearable={false}
@@ -211,9 +192,7 @@ export function OrgPicker() {
 
 function getStyles(theme: VyzorixTheme) {
   return {
-    // The picker stays in the bar at every width. Hiding it below `md` left
-    // small screens with no way to change organisation at all, so it shrinks
-    // instead: the label truncates and the combobox keeps working.
+
     root: css({
       flex: '0 1 auto',
       minWidth: 0,

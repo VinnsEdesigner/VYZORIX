@@ -19,23 +19,15 @@ interface SearchResponse {
   query: string;
 }
 
-/** Below this length a prefix match returns most of the table, which is noise. */
 export const MIN_SEARCH_LENGTH = 2;
 
 export interface UseSearchOptions {
-  /** Restrict to one resource type; omit for every type. */
+
   type?: SearchResultType;
   limit?: number;
   enabled?: boolean;
 }
 
-/**
- * Cross-resource search against `GET /v1/search`.
- *
- * The endpoint is organisation-scoped by the X-Organization-ID header, so the
- * query key carries the organisation id: switching organisation starts a fresh
- * query instead of serving the previous tenant's cached hits.
- */
 export function useSearch(query: string, options: UseSearchOptions = {}) {
   const organizationId = useCurrentOrganizationId();
   const trimmed = query.trim();

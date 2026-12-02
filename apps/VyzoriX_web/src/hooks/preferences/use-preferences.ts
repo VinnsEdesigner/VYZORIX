@@ -112,15 +112,6 @@ interface OrganizationPreferencesResult {
   enforced?: string[];
 }
 
-/**
- * The organisation's inheritable preference defaults.
- *
- * Read from `/organizations/:id/preferences`, not `/organizations/:id/settings`:
- * the settings document is the admin view, so a viewer or operator got a 403 and
- * the tab showed "Could not load the organisation defaults" instead of the values
- * they are entitled to inherit. The preferences endpoint is member-readable and
- * also reports which keys the organisation enforces.
- */
 export function useOrgPreferences() {
   const organizationId = useCurrentOrganizationId();
   const query = useQuery({

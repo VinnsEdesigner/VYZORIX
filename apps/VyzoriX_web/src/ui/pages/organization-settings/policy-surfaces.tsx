@@ -1,16 +1,11 @@
 import { Button } from '@vyzorix/ui';
 import { StatusSurface } from '@/ui/components/shared/surface-state';
 
-/**
- * The shared "this policy could not be read" surface for the organisation
- * settings pages: an icon, a plain sentence saying what failed and what to do,
- * and a retry — instead of a bare alert with a title and nothing else.
- */
 export function PolicyLoadError({
   subject,
   onRetry,
 }: {
-  /** What could not be read, e.g. "membership policy". */
+
   subject: string;
   onRetry?: () => void;
 }) {
@@ -31,10 +26,6 @@ export function PolicyLoadError({
   );
 }
 
-/**
- * A setting that no longer exists — a stale bookmark or a renamed key. Distinct
- * from a load failure: retrying will not help, so the way out is the list.
- */
 export function UnknownSettingSurface({ subject }: { subject: string }) {
   return (
     <StatusSurface

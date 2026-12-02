@@ -38,7 +38,7 @@ func TestGrantRepositoryElevationLifecycle(t *testing.T) {
 		ID:        "elev-1",
 		OrgID:     "org-1",
 		UserID:    "u-1",
-		Action:    permission.ActionShell,
+		Action:    permission.ActionDevicesShellWrite,
 		Scope:     "devices:dev-1",
 		GrantedBy: "admin-1",
 		GrantedAt: now,
@@ -53,7 +53,7 @@ func TestGrantRepositoryElevationLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListEffective: %v", err)
 	}
-	if !hasScope(perms, permission.ActionShell, "devices:dev-1") {
+	if !hasScope(perms, permission.ActionDevicesShellWrite, "devices:dev-1") {
 		t.Fatalf("live elevation missing from effective grants: %+v", perms)
 	}
 
@@ -64,10 +64,10 @@ func TestGrantRepositoryElevationLifecycle(t *testing.T) {
 	}
 
 	// Isolation: another user and another org must not see it.
-	if other, _ := repo.ListEffective(ctx, "u-2", "org-1"); hasScope(other, permission.ActionShell, "devices:dev-1") {
+	if other, _ := repo.ListEffective(ctx, "u-2", "org-1"); hasScope(other, permission.ActionDevicesShellWrite, "devices:dev-1") {
 		t.Fatal("elevation leaked to another user")
 	}
-	if other, _ := repo.ListEffective(ctx, "u-1", "org-2"); hasScope(other, permission.ActionShell, "devices:dev-1") {
+	if other, _ := repo.ListEffective(ctx, "u-1", "org-2"); hasScope(other, permission.ActionDevicesShellWrite, "devices:dev-1") {
 		t.Fatal("elevation leaked to another organisation")
 	}
 
@@ -83,7 +83,7 @@ func TestGrantRepositoryElevationLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListEffective after revoke: %v", err)
 	}
-	if hasScope(perms, permission.ActionShell, "devices:dev-1") {
+	if hasScope(perms, permission.ActionDevicesShellWrite, "devices:dev-1") {
 		t.Fatal("revoked elevation is still effective")
 	}
 
@@ -108,7 +108,7 @@ func TestGrantRepositoryElevationCreateInvalidatesCache(t *testing.T) {
 	}
 
 	e := &permission.Elevation{
-		ID: "elev-2", OrgID: "org-1", UserID: "u-1", Action: permission.ActionShell,
+		ID: "elev-2", OrgID: "org-1", UserID: "u-1", Action: permission.ActionDevicesShellWrite,
 		Scope: "devices:*", GrantedBy: "admin-1", GrantedAt: now.UnixMilli(),
 		ExpiresAt: now.Add(time.Hour).UnixMilli(),
 	}
@@ -120,7 +120,7 @@ func TestGrantRepositoryElevationCreateInvalidatesCache(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListEffective: %v", err)
 	}
-	if !hasScope(perms, permission.ActionShell, "devices:*") {
+	if !hasScope(perms, permission.ActionDevicesShellWrite, "devices:*") {
 		t.Fatal("cache was not invalidated after creating an elevation")
 	}
 }
@@ -132,7 +132,7 @@ func TestGrantRepositoryElevationExpiryDropsFromCache(t *testing.T) {
 	now := time.Now()
 
 	e := &permission.Elevation{
-		ID: "elev-3", OrgID: "org-1", UserID: "u-1", Action: permission.ActionShell,
+		ID: "elev-3", OrgID: "org-1", UserID: "u-1", Action: permission.ActionDevicesShellWrite,
 		Scope: "devices:*", GrantedBy: "admin-1", GrantedAt: now.UnixMilli(),
 		ExpiresAt: now.Add(40 * time.Millisecond).UnixMilli(),
 	}
@@ -144,7 +144,7 @@ func TestGrantRepositoryElevationExpiryDropsFromCache(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListEffective: %v", err)
 	}
-	if !hasScope(perms, permission.ActionShell, "devices:*") {
+	if !hasScope(perms, permission.ActionDevicesShellWrite, "devices:*") {
 		t.Fatal("live elevation not effective")
 	}
 
@@ -155,7 +155,7 @@ func TestGrantRepositoryElevationExpiryDropsFromCache(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListEffective after expiry: %v", err)
 	}
-	if hasScope(perms, permission.ActionShell, "devices:*") {
+	if hasScope(perms, permission.ActionDevicesShellWrite, "devices:*") {
 		t.Fatal("expired elevation survived the cache")
 	}
 }

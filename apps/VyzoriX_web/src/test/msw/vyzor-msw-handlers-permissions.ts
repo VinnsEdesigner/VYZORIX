@@ -119,7 +119,7 @@ export function createPermissionsHandlers() {
       const permissions: Array<{ action: string; scope: string; source: string; expires_at?: number }> = [];
 
       if (member && (member.role === 'admin' || member.role === 'super_admin')) {
-        permissions.push({ action: 'shell.execute', scope: 'devices:*', source: 'role' });
+        permissions.push({ action: 'devices.shell.write', scope: 'devices:*', source: 'role' });
         permissions.push({ action: 'members.read', scope: 'org:*', source: 'role' });
       }
       for (const elevation of store.elevations) {

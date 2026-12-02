@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { waitFor, act } from '@testing-library/react';
+import { QueryClient } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
+import { getConnectivityMonitor } from '@vyzorix/api-client';
 import { renderHookWithQueryClient } from '../helpers/render-hook';
 import { setupIntegrationTest } from '../helpers/integration-test-setup';
 import { useAuthStore } from '@/stores/auth-store';
@@ -183,6 +185,21 @@ describe('useLogout', () => {
     const state = useAuthStore.getState();
     expect(state.isAuthenticated).toBe(false);
     expect(state.user).toBeNull();
+  });
+
+  it('drops the authenticated cache and resets the transport state', async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(['members'], [{ id: 'secret-member' }]);
+    getConnectivityMonitor().reportRequestFailed();
+
+    const { result } = renderHookWithQueryClient(() => useLogout(), { queryClient });
+    await act(async () => {
+      result.current.mutate({});
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(queryClient.getQueryData(['members'])).toBeUndefined();
+    expect(getConnectivityMonitor().isOnline()).toBe(true);
   });
 
   it('clears local auth state even when the server logout request fails', async () => {

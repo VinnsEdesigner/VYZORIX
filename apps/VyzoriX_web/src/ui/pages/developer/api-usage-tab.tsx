@@ -32,8 +32,8 @@ curl -H "X-API-Key: $VYZORIX_API_KEY" \\
           <p className={styles.bodyText}>
             A personal key carries no organisation. Send <code>X-Organization-ID</code> (or{' '}
             <code>?organization_id=</code>) and the server checks the owner's membership, role and time-boxed
-            grants. A viewer with a granted <code>members.read</code> elevation can read the roster; without the
-            grant the same key receives 403.
+            grants. A viewer with a temporary grant to view members can read the roster; without the grant the
+            same key receives 403.
           </p>
           <CodeBlock
             language="shellscript"

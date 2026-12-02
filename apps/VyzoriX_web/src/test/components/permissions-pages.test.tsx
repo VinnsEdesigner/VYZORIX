@@ -118,6 +118,23 @@ describe('MembersTab', () => {
     expect(screen.getByRole('menuitem', { name: /Last login/ })).toBeInTheDocument();
   });
 
+  it('lets an admin inspect the permissions a member can grant', async () => {
+    server.use(capabilitiesHandler());
+    renderWithProviders(<MembersTab organizationId={TEST_ORG_ID} />);
+    const oscar = await screen.findByText('Oscar Porter');
+    const row = oscar.closest('tr');
+
+    fireEvent.click(within(row!).getByRole('button', { name: 'Details for Oscar Porter' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'View permissions' }));
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Permissions Oscar Porter can grant' }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Open a device terminal')).toBeInTheDocument();
+    expect(screen.getByText('Devices')).toBeInTheDocument();
+    expect(screen.queryByText('devices:*')).not.toBeInTheDocument();
+  });
+
   it('filters by status and by search', async () => {
     server.use(capabilitiesHandler());
     renderWithProviders(<MembersTab organizationId={TEST_ORG_ID} />);

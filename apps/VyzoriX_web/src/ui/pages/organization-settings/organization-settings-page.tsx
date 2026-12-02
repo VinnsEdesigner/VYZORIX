@@ -55,7 +55,7 @@ function OrganizationSettingsPage({ tab, onTabChange }: OrganizationSettingsPage
   return (
     <Page
       title={title}
-      subTitle="Settings for this organisation that its members inherit or must follow. A member sees the rules that apply to them; changing them requires the settings.write permission."
+      subTitle="Settings for this organisation that its members inherit or must follow. A member sees the rules that apply to them."
     >
       <Tabs
         aria-label="Organisation settings"

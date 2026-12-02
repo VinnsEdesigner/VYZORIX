@@ -102,8 +102,7 @@ export function CapabilityPolicyTab() {
     <>
       {readOnly ? (
         <InfoBox title="Read only">
-          You can see which capabilities this organisation switches off, and when. Changing them
-          requires the settings.write permission.
+          You can see which capabilities this organisation switches off, and when.
         </InfoBox>
       ) : null}
 

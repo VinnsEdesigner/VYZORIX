@@ -60,7 +60,7 @@ func TestPermissionCatalogHandlerShape(t *testing.T) {
 	}
 
 	for _, action := range result.Actions {
-		if action.Action == "admin.users" || action.Action == "account.read" {
+		if action.Action == "instance.write" || action.Action == "account.read" {
 			t.Fatalf("non-org action %q leaked into the catalog", action.Action)
 		}
 		if action.Scope == "" || action.Access == "" {

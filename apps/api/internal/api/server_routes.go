@@ -430,7 +430,7 @@ func (s *Server) setupDashboardRoutes(r ...*gin.RouterGroup) {
 	dashboard.Use(middleware.NewOrganizationContext(nil).Middleware())
 	dashboard.Use(middleware.NewOrganizationMembership(s.memberHandler.MembershipChecker()).Middleware())
 
-	dashboard.GET("/devices", s.requireScope(permission.ActionDeviceRead, permission.WildcardScope(permission.ScopeDevices)), s.deviceListHandler.Handle)
+	dashboard.GET("/devices", s.requireScope(permission.ActionDevicesRead, permission.WildcardScope(permission.ScopeDevices)), s.deviceListHandler.Handle)
 	// Interactive terminal. Gated on shell.execute, which is granted separately
 	// from command.execute: a shell is arbitrary, stateful code execution. The
 	// rate limiter is the tightest in this file because opening a shell is the
@@ -438,7 +438,7 @@ func (s *Server) setupDashboardRoutes(r ...*gin.RouterGroup) {
 	// PTY_SESSION_OPEN critical tier (MFA + confirmation token).
 	if s.userTerminalHandler != nil {
 		dashboard.GET("/device/:imei/terminal",
-			s.requireScope(permission.ActionShell, permission.WildcardScope(permission.ScopeDevices)),
+			s.requireScope(permission.ActionDevicesShellWrite, permission.WildcardScope(permission.ScopeDevices)),
 			s.dashboardRateLimiter.TerminalOpenLimit(),
 			s.userTerminalHandler.Handle)
 	}
@@ -448,11 +448,11 @@ func (s *Server) setupDashboardRoutes(r ...*gin.RouterGroup) {
 	// opening the session.
 	if s.recordingHandler != nil && s.recordingHandler.Enabled() {
 		dashboard.GET("/device/:imei/recordings/:sessionId",
-			s.requireScope(permission.ActionShell, permission.WildcardScope(permission.ScopeDevices)),
+			s.requireScope(permission.ActionDevicesShellWrite, permission.WildcardScope(permission.ScopeDevices)),
 			s.dashboardRateLimiter.TerminalOpenLimit(),
 			s.recordingHandler.Handle)
 	}
-	dashboard.GET("/devices/operator", s.requireScope(permission.ActionDeviceRead, permission.WildcardScope(permission.ScopeDevices)), s.deviceListHandler.ListByUser)
+	dashboard.GET("/devices/operator", s.requireScope(permission.ActionDevicesRead, permission.WildcardScope(permission.ScopeDevices)), s.deviceListHandler.ListByUser)
 	if s.commandHistoryHandler != nil {
 		s.commandHistoryHandler.RegisterRoutes(dashboard, s.dashboardRateLimiter)
 	}
@@ -462,22 +462,22 @@ func (s *Server) setupDashboardRoutes(r ...*gin.RouterGroup) {
 
 	// Device events history endpoints.
 	if s.deviceEventsHandler != nil {
-		dashboard.GET("/device/:imei/events", s.requireScope(permission.ActionEventsRead, permission.WildcardScope(permission.ScopeDevices)), s.deviceEventsHandler.GetEvents)
-		dashboard.GET("/events/recent", s.requireScope(permission.ActionEventsRead, permission.WildcardScope(permission.ScopeDevices)), s.deviceEventsHandler.GetRecentEvents)
-		dashboard.GET("/events/types/:type", s.requireScope(permission.ActionEventsRead, permission.WildcardScope(permission.ScopeDevices)), s.deviceEventsHandler.GetEventsByType)
-		dashboard.GET("/events/:id", s.requireScope(permission.ActionEventsRead, permission.WildcardScope(permission.ScopeDevices)), s.deviceEventsHandler.GetEventByID)
+		dashboard.GET("/device/:imei/events", s.requireScope(permission.ActionDevicesLogsRead, permission.WildcardScope(permission.ScopeDevices)), s.deviceEventsHandler.GetEvents)
+		dashboard.GET("/events/recent", s.requireScope(permission.ActionDevicesLogsRead, permission.WildcardScope(permission.ScopeDevices)), s.deviceEventsHandler.GetRecentEvents)
+		dashboard.GET("/events/types/:type", s.requireScope(permission.ActionDevicesLogsRead, permission.WildcardScope(permission.ScopeDevices)), s.deviceEventsHandler.GetEventsByType)
+		dashboard.GET("/events/:id", s.requireScope(permission.ActionDevicesLogsRead, permission.WildcardScope(permission.ScopeDevices)), s.deviceEventsHandler.GetEventByID)
 	}
 
 	if s.deviceMetricsHandler != nil {
-		dashboard.Use(s.requireScope(permission.ActionStatsRead, permission.WildcardScope(permission.ScopeOrg)))
+		dashboard.Use(s.requireScope(permission.ActionDevicesTelemetryRead, permission.WildcardScope(permission.ScopeOrg)))
 		s.deviceMetricsHandler.RegisterMetricsRoutes(dashboard, s.dashboardRateLimiter)
 	}
 	if s.deviceTelemetryHandler != nil {
-		dashboard.Use(s.requireScope(permission.ActionTelemetryRead, permission.WildcardScope(permission.ScopeTelemetry)))
+		dashboard.Use(s.requireScope(permission.ActionDevicesTelemetryRead, permission.WildcardScope(permission.ScopeTelemetry)))
 		s.deviceTelemetryHandler.RegisterTelemetryRoutes(dashboard, s.dashboardRateLimiter)
 	}
 	if s.dashboardStatsHandler != nil {
-		dashboard.Use(s.requireScope(permission.ActionStatsRead, permission.WildcardScope(permission.ScopeOrg)))
+		dashboard.Use(s.requireScope(permission.ActionDevicesTelemetryRead, permission.WildcardScope(permission.ScopeOrg)))
 		s.dashboardStatsHandler.RegisterRoutes(dashboard, s.memberHandler.MembershipChecker())
 	}
 }
@@ -647,7 +647,7 @@ func (s *Server) setupDeviceInboxRoutes(r *gin.RouterGroup) {
 
 		claimGroup.POST(
 			"/claim",
-			s.requireScope(permission.ActionDeviceWrite, permission.WildcardScope(permission.ScopeDevices)),
+			s.requireScope(permission.ActionDevicesWrite, permission.WildcardScope(permission.ScopeDevices)),
 			s.enrollHandler.Claim,
 		)
 	}
@@ -660,12 +660,12 @@ func (s *Server) setupDeviceInboxRoutes(r *gin.RouterGroup) {
 		authenticatedInbox.Use(middleware.NewOrganizationContext(nil).Middleware())
 		authenticatedInbox.Use(middleware.NewOrganizationMembership(s.memberHandler.MembershipChecker()).Middleware())
 		authenticatedInbox.Use(s.cookieAuth.Middleware())
-		authenticatedInbox.Use(s.requireScope(permission.ActionInboxRead, permission.WildcardScope(permission.ScopeInbox)))
+		authenticatedInbox.Use(s.requireScope(permission.ActionDevicesRead, permission.WildcardScope(permission.ScopeInbox)))
 		authenticatedInbox.GET("/inbox", s.deviceRegRateLimiter.InboxListLimit(), s.inboxHandler.GetInbox)
 		authenticatedInbox.GET("/inbox/:imei", s.deviceRegRateLimiter.InboxGetLimit(), s.inboxHandler.GetInboxEntry)
-		authenticatedInbox.PATCH("/inbox/:imei", s.requireScope(permission.ActionInboxWrite, permission.WildcardScope(permission.ScopeInbox)), s.deviceRegRateLimiter.InboxGetLimit(), s.inboxHandler.UpdateInboxEntry)
-		authenticatedInbox.POST("/inbox/:imei/ack", s.requireScope(permission.ActionInboxWrite, permission.WildcardScope(permission.ScopeInbox)), s.deviceRegRateLimiter.InboxAckLimit(), s.inboxHandler.AckInbox)
-		authenticatedInbox.POST("/inbox/:imei/resend", s.requireScope(permission.ActionInboxWrite, permission.WildcardScope(permission.ScopeInbox)), s.deviceRegRateLimiter.InboxAckLimit(), s.inboxHandler.ResendApproval)
+		authenticatedInbox.PATCH("/inbox/:imei", s.requireScope(permission.ActionDevicesWrite, permission.WildcardScope(permission.ScopeInbox)), s.deviceRegRateLimiter.InboxGetLimit(), s.inboxHandler.UpdateInboxEntry)
+		authenticatedInbox.POST("/inbox/:imei/ack", s.requireScope(permission.ActionDevicesWrite, permission.WildcardScope(permission.ScopeInbox)), s.deviceRegRateLimiter.InboxAckLimit(), s.inboxHandler.AckInbox)
+		authenticatedInbox.POST("/inbox/:imei/resend", s.requireScope(permission.ActionDevicesWrite, permission.WildcardScope(permission.ScopeInbox)), s.deviceRegRateLimiter.InboxAckLimit(), s.inboxHandler.ResendApproval)
 
 		// Note: POST /v1/device/inbox is already registered as public in setupDevicePublicRoutes.
 		// No need to call RegisterPublicRoutes here as it would cause duplicate registration.
@@ -679,24 +679,24 @@ func (s *Server) setupDevicesRoutes(r *gin.RouterGroup) {
 		devices.Use(middleware.NewOrganizationContext(nil).Middleware())
 		devices.Use(middleware.NewOrganizationMembership(s.memberHandler.MembershipChecker()).Middleware())
 		// Apply rate limiting per spec.
-		devices.GET("", s.deviceRegRateLimiter.DevicesListLimit(), s.requireScope(permission.ActionDeviceRead, permission.WildcardScope(permission.ScopeDevices)), s.devicesHandler.GetDevices)
-		devices.GET("/:imei", s.deviceRegRateLimiter.DevicesGetLimit(), s.requireScope(permission.ActionDeviceRead, permission.WildcardScope(permission.ScopeDevices)), s.devicesHandler.GetDeviceDetail)
-		devices.DELETE("/:imei", s.deviceRegRateLimiter.DevicesDeleteLimit(), s.requireScope(permission.ActionDeviceDelete, permission.WildcardScope(permission.ScopeDevices)), s.devicesHandler.DeregisterDevice)
+		devices.GET("", s.deviceRegRateLimiter.DevicesListLimit(), s.requireScope(permission.ActionDevicesRead, permission.WildcardScope(permission.ScopeDevices)), s.devicesHandler.GetDevices)
+		devices.GET("/:imei", s.deviceRegRateLimiter.DevicesGetLimit(), s.requireScope(permission.ActionDevicesRead, permission.WildcardScope(permission.ScopeDevices)), s.devicesHandler.GetDeviceDetail)
+		devices.DELETE("/:imei", s.deviceRegRateLimiter.DevicesDeleteLimit(), s.requireScope(permission.ActionDevicesDelete, permission.WildcardScope(permission.ScopeDevices)), s.devicesHandler.DeregisterDevice)
 
 		// Device settings routes.
 		if s.deviceSettingsHandler != nil {
-			devices.GET("/:imei/settings", s.requireScope(permission.ActionDeviceRead, permission.WildcardScope(permission.ScopeDevices)), s.deviceSettingsHandler.GetSettings)
-			devices.PATCH("/:imei/settings", s.requireScope(permission.ActionDeviceWrite, permission.WildcardScope(permission.ScopeDevices)), s.deviceSettingsHandler.UpdateSettings)
-			devices.GET("/:imei/settings/thresholds", s.requireScope(permission.ActionDeviceRead, permission.WildcardScope(permission.ScopeDevices)), s.deviceSettingsHandler.GetThresholds)
-			devices.PATCH("/:imei/settings/thresholds", s.requireScope(permission.ActionDeviceWrite, permission.WildcardScope(permission.ScopeDevices)), s.deviceSettingsHandler.UpdateThresholds)
+			devices.GET("/:imei/settings", s.requireScope(permission.ActionDevicesRead, permission.WildcardScope(permission.ScopeDevices)), s.deviceSettingsHandler.GetSettings)
+			devices.PATCH("/:imei/settings", s.requireScope(permission.ActionDevicesWrite, permission.WildcardScope(permission.ScopeDevices)), s.deviceSettingsHandler.UpdateSettings)
+			devices.GET("/:imei/settings/thresholds", s.requireScope(permission.ActionDevicesRead, permission.WildcardScope(permission.ScopeDevices)), s.deviceSettingsHandler.GetThresholds)
+			devices.PATCH("/:imei/settings/thresholds", s.requireScope(permission.ActionDevicesWrite, permission.WildcardScope(permission.ScopeDevices)), s.deviceSettingsHandler.UpdateThresholds)
 		}
 
 		// Device tag routes.
 		{
-			devices.GET("/:imei/tags", s.requireScope(permission.ActionDeviceRead, permission.WildcardScope(permission.ScopeDevices)), s.deviceListHandler.GetTags)
-			devices.PUT("/:imei/tags", s.requireScope(permission.ActionDeviceWrite, permission.WildcardScope(permission.ScopeDevices)), s.deviceListHandler.SetTags)
-			devices.POST("/:imei/tags/:tag", s.requireScope(permission.ActionDeviceWrite, permission.WildcardScope(permission.ScopeDevices)), s.deviceListHandler.AddTag)
-			devices.DELETE("/:imei/tags/:tag", s.requireScope(permission.ActionDeviceWrite, permission.WildcardScope(permission.ScopeDevices)), s.deviceListHandler.RemoveTag)
+			devices.GET("/:imei/tags", s.requireScope(permission.ActionDevicesRead, permission.WildcardScope(permission.ScopeDevices)), s.deviceListHandler.GetTags)
+			devices.PUT("/:imei/tags", s.requireScope(permission.ActionDevicesWrite, permission.WildcardScope(permission.ScopeDevices)), s.deviceListHandler.SetTags)
+			devices.POST("/:imei/tags/:tag", s.requireScope(permission.ActionDevicesWrite, permission.WildcardScope(permission.ScopeDevices)), s.deviceListHandler.AddTag)
+			devices.DELETE("/:imei/tags/:tag", s.requireScope(permission.ActionDevicesWrite, permission.WildcardScope(permission.ScopeDevices)), s.deviceListHandler.RemoveTag)
 		}
 	}
 
@@ -720,29 +720,29 @@ func (s *Server) setupCommandManagementRoutes(r *gin.RouterGroup) {
 	commandMgmt.Use(middleware.NewOrganizationMembership(s.memberHandler.MembershipChecker()).Middleware())
 	commandMgmt.Use(middleware.RequestSigningMiddleware(s.signatureVerifier))
 	commandMgmt.Use(middleware.MandatoryEncryptionMiddleware(s.encryptKeyFn))
-	commandMgmt.GET("/:dispatchId/status", s.requireScope(permission.ActionCommand, permission.WildcardScope(permission.ScopeDevices)), s.commandHandler.GetStatus)
+	commandMgmt.GET("/:dispatchId/status", s.requireScope(permission.ActionDevicesCommandsWrite, permission.WildcardScope(permission.ScopeDevices)), s.commandHandler.GetStatus)
 	// Note: Idempotency is handled globally by tenantGroup middleware.
-	commandMgmt.POST("/:dispatchId/retry", s.requireScope(permission.ActionCommand, permission.WildcardScope(permission.ScopeDevices)), s.commandHandler.Retry)
-	commandMgmt.DELETE("/:dispatchId", s.requireScope(permission.ActionCommand, permission.WildcardScope(permission.ScopeDevices)), s.commandHandler.Cancel)
+	commandMgmt.POST("/:dispatchId/retry", s.requireScope(permission.ActionDevicesCommandsWrite, permission.WildcardScope(permission.ScopeDevices)), s.commandHandler.Retry)
+	commandMgmt.DELETE("/:dispatchId", s.requireScope(permission.ActionDevicesCommandsWrite, permission.WildcardScope(permission.ScopeDevices)), s.commandHandler.Cancel)
 }
 
 func (s *Server) setupTelemetryRoutes(r *gin.RouterGroup) {
 	telemetry := r.Group("/telemetry")
 	telemetry.Use(middleware.NewOrganizationContext(nil).Middleware())
 	telemetry.Use(middleware.NewOrganizationMembership(s.memberHandler.MembershipChecker()).Middleware())
-	telemetry.GET("/history", s.requireScope(permission.ActionTelemetryRead, permission.WildcardScope(permission.ScopeTelemetry)), s.telemetryHistoryHandler.Query)
-	telemetry.GET("/history/export", s.requireScope(permission.ActionTelemetryRead, permission.WildcardScope(permission.ScopeTelemetry)), s.telemetryHistoryHandler.ExportJSON)
-	telemetry.GET("/latest/:deviceId", s.requireScope(permission.ActionTelemetryRead, permission.WildcardScope(permission.ScopeTelemetry)), s.telemetryHistoryHandler.GetLatest)
-	telemetry.GET("/stats/:deviceId", s.requireScope(permission.ActionTelemetryRead, permission.WildcardScope(permission.ScopeTelemetry)), s.telemetryHistoryHandler.GetStats)
-	telemetry.DELETE("/cleanup", s.requireScope(permission.ActionTelemetryWrite, permission.WildcardScope(permission.ScopeTelemetry)), s.telemetryHistoryHandler.CleanupOld)
+	telemetry.GET("/history", s.requireScope(permission.ActionDevicesTelemetryRead, permission.WildcardScope(permission.ScopeTelemetry)), s.telemetryHistoryHandler.Query)
+	telemetry.GET("/history/export", s.requireScope(permission.ActionDevicesTelemetryRead, permission.WildcardScope(permission.ScopeTelemetry)), s.telemetryHistoryHandler.ExportJSON)
+	telemetry.GET("/latest/:deviceId", s.requireScope(permission.ActionDevicesTelemetryRead, permission.WildcardScope(permission.ScopeTelemetry)), s.telemetryHistoryHandler.GetLatest)
+	telemetry.GET("/stats/:deviceId", s.requireScope(permission.ActionDevicesTelemetryRead, permission.WildcardScope(permission.ScopeTelemetry)), s.telemetryHistoryHandler.GetStats)
+	telemetry.DELETE("/cleanup", s.requireScope(permission.ActionDevicesTelemetryWrite, permission.WildcardScope(permission.ScopeTelemetry)), s.telemetryHistoryHandler.CleanupOld)
 }
 
 func (s *Server) setupConnectionsRoutes(r *gin.RouterGroup) {
 	connections := r.Group("/connections")
 	connections.Use(middleware.NewOrganizationContext(nil).Middleware())
 	connections.Use(middleware.NewOrganizationMembership(s.memberHandler.MembershipChecker()).Middleware())
-	connections.GET("", s.requireScope(permission.ActionConnectionsRead, permission.WildcardScope(permission.ScopeDevices)), s.connectionStatusHandler.GetAllStatus)
-	connections.GET("/metrics", s.requireScope(permission.ActionConnectionsRead, permission.WildcardScope(permission.ScopeDevices)), s.connectionStatusHandler.GetMetrics)
+	connections.GET("", s.requireScope(permission.ActionDevicesRead, permission.WildcardScope(permission.ScopeDevices)), s.connectionStatusHandler.GetAllStatus)
+	connections.GET("/metrics", s.requireScope(permission.ActionDevicesRead, permission.WildcardScope(permission.ScopeDevices)), s.connectionStatusHandler.GetMetrics)
 }
 
 func (s *Server) setupUpdatesRoutes(r *gin.RouterGroup) {
@@ -760,7 +760,7 @@ func (s *Server) setupDiagnosticsRoutes(r *gin.RouterGroup) {
 		diagnosticsGroup := r.Group("/device")
 		diagnosticsGroup.Use(middleware.NewOrganizationContext(nil).Middleware())
 		diagnosticsGroup.Use(middleware.NewOrganizationMembership(s.memberHandler.MembershipChecker()).Middleware())
-		diagnosticsGroup.Use(s.requireScope(permission.ActionDiagnosticsRead, permission.WildcardScope(permission.ScopeDiagnostics)))
+		diagnosticsGroup.Use(s.requireScope(permission.ActionDevicesDiagnosticsRead, permission.WildcardScope(permission.ScopeDiagnostics)))
 		diagnostics.RegisterRoutes(diagnosticsGroup, s.diagnosticsInspectHandler, s.diagnosticsTimelineHandler)
 	}
 }
@@ -769,7 +769,6 @@ func (s *Server) setupSearchRoutes(r *gin.RouterGroup) {
 	searchGroup := r.Group("/search")
 	searchGroup.Use(middleware.NewOrganizationContext(nil).Middleware())
 	searchGroup.Use(middleware.NewOrganizationMembership(s.memberHandler.MembershipChecker()).Middleware())
-	searchGroup.Use(s.requireScope(permission.ActionSearchRead, permission.WildcardScope(permission.ScopeOrg)))
 	{
 		searchGroup.GET("", func(c *gin.Context) {
 			orgID := middleware.GetOrganizationID(c)
@@ -782,7 +781,7 @@ func (s *Server) setupSearchRoutes(r *gin.RouterGroup) {
 				}
 			}
 			if s.searchService != nil {
-				results, err := s.searchService.Search(c.Request.Context(), q, orgID, resultType, limit, c.Query("tag"), c.Query("sort"))
+				results, err := s.searchService.Search(c.Request.Context(), q, orgID, resultType, limit, c.Query("tag"), c.Query("sort"), s.searchableTypes(c, orgID))
 				if err != nil {
 					c.JSON(500, gin.H{"error": "search failed"})
 					return
@@ -795,6 +794,33 @@ func (s *Server) setupSearchRoutes(r *gin.RouterGroup) {
 	}
 }
 
+// searchableTypes returns the result types the caller may see. Search itself is
+// available to every active member; each resource is included only when the
+// caller holds its read action at the resource's own scope.
+func (s *Server) searchableTypes(c *gin.Context, orgID string) map[string]bool {
+	allowed := map[string]bool{}
+	m := middleware.GetMembership(c)
+	if m == nil {
+		return allowed
+	}
+
+	var grants []*permission.ResourcePermission
+	if s.grantRepo != nil {
+		if user := middleware.GetUserFromContext(c); user != nil {
+			grants, _ = s.grantRepo.ListEffective(c.Request.Context(), user.ID, orgID)
+		}
+	}
+	eval := permission.NewEvaluator(string(m.Role), grants)
+
+	allowed["device"] = eval.Grants(permission.ActionDevicesRead, permission.WildcardScope(permission.ScopeDevices))
+	allowed["member"] = eval.Grants(permission.ActionMembersRead, permission.WildcardScope(permission.ScopeOrg))
+	allowed["command"] = eval.Grants(permission.ActionDevicesCommandsRead, permission.WildcardScope(permission.ScopeDevices))
+	allowed["event"] = eval.Grants(permission.ActionDevicesLogsRead, permission.WildcardScope(permission.ScopeDevices))
+	allowed["update"] = eval.Grants(permission.ActionUpdatesRead, permission.WildcardScope(permission.ScopeUpdates))
+
+	return allowed
+}
+
 // setupConfigVersionRoutes registers config version history and restore routes.
 func (s *Server) setupConfigVersionRoutes(r *gin.RouterGroup) {
 	if s.configVersionHandler == nil {
@@ -805,13 +831,13 @@ func (s *Server) setupConfigVersionRoutes(r *gin.RouterGroup) {
 	versionGroup.Use(middleware.NewOrganizationMembership(s.memberHandler.MembershipChecker()).Middleware())
 	{
 		versionGroup.GET("/:resource",
-			s.requireScope(permission.ActionConfigVersionsRead, permission.WildcardScope(permission.ScopeOrg)),
+			s.requireScope(permission.ActionProvisioningRead, permission.WildcardScope(permission.ScopeOrg)),
 			s.configVersionHandler.List)
 		versionGroup.GET("/:resource/:version",
-			s.requireScope(permission.ActionConfigVersionsRead, permission.WildcardScope(permission.ScopeOrg)),
+			s.requireScope(permission.ActionProvisioningRead, permission.WildcardScope(permission.ScopeOrg)),
 			s.configVersionHandler.Get)
 		versionGroup.POST("/:resource/:version/restore",
-			s.requireScope(permission.ActionConfigVersionsWrite, permission.WildcardScope(permission.ScopeOrg)),
+			s.requireScope(permission.ActionProvisioningWrite, permission.WildcardScope(permission.ScopeOrg)),
 			s.configVersionHandler.Restore)
 	}
 }
@@ -901,25 +927,25 @@ func (s *Server) setupNotificationRoutes(r *gin.RouterGroup) {
 	notificationGroup.Use(middleware.NewOrganizationMembership(s.memberHandler.MembershipChecker()).Middleware())
 	{
 		notificationGroup.GET("/contact-points",
-			s.requireScope(permission.ActionNotificationsRead, permission.WildcardScope(permission.ScopeOrg)),
+			s.requireScope(permission.ActionSettingsRead, permission.WildcardScope(permission.ScopeOrg)),
 			s.ContactPointHandler.List)
 		notificationGroup.POST("/contact-points",
-			s.requireScope(permission.ActionNotificationsWrite, permission.WildcardScope(permission.ScopeOrg)),
+			s.requireScope(permission.ActionSettingsWrite, permission.WildcardScope(permission.ScopeOrg)),
 			s.ContactPointHandler.Create)
 		notificationGroup.GET("/contact-points/:id",
-			s.requireScope(permission.ActionNotificationsRead, permission.WildcardScope(permission.ScopeOrg)),
+			s.requireScope(permission.ActionSettingsRead, permission.WildcardScope(permission.ScopeOrg)),
 			s.ContactPointHandler.Get)
 		notificationGroup.PATCH("/contact-points/:id",
-			s.requireScope(permission.ActionNotificationsWrite, permission.WildcardScope(permission.ScopeOrg)),
+			s.requireScope(permission.ActionSettingsWrite, permission.WildcardScope(permission.ScopeOrg)),
 			s.ContactPointHandler.Update)
 		notificationGroup.DELETE("/contact-points/:id",
-			s.requireScope(permission.ActionNotificationsWrite, permission.WildcardScope(permission.ScopeOrg)),
+			s.requireScope(permission.ActionSettingsWrite, permission.WildcardScope(permission.ScopeOrg)),
 			s.ContactPointHandler.Delete)
 		notificationGroup.POST("/contact-points/:id/test",
-			s.requireScope(permission.ActionNotificationsWrite, permission.WildcardScope(permission.ScopeOrg)),
+			s.requireScope(permission.ActionSettingsWrite, permission.WildcardScope(permission.ScopeOrg)),
 			s.ContactPointHandler.Test)
 		notificationGroup.GET("/contact-points/:id/deliveries",
-			s.requireScope(permission.ActionNotificationsRead, permission.WildcardScope(permission.ScopeOrg)),
+			s.requireScope(permission.ActionSettingsRead, permission.WildcardScope(permission.ScopeOrg)),
 			s.ContactPointHandler.Deliveries)
 	}
 }
@@ -934,28 +960,28 @@ func (s *Server) setupAlertRoutes(r *gin.RouterGroup) {
 	alertsGroup.Use(middleware.NewOrganizationMembership(s.memberHandler.MembershipChecker()).Middleware())
 	{
 		alertsGroup.GET("/rules",
-			s.requireScope(permission.ActionAlertRead, permission.WildcardScope(permission.ScopeOrg)),
+			s.requireScope(permission.ActionAlertsRead, permission.WildcardScope(permission.ScopeOrg)),
 			s.alertHandler.List)
 		alertsGroup.POST("/rules",
-			s.requireScope(permission.ActionAlertWrite, permission.WildcardScope(permission.ScopeOrg)),
+			s.requireScope(permission.ActionAlertsWrite, permission.WildcardScope(permission.ScopeOrg)),
 			s.alertHandler.Create)
 		alertsGroup.GET("/rules/:id",
-			s.requireScope(permission.ActionAlertRead, permission.WildcardScope(permission.ScopeOrg)),
+			s.requireScope(permission.ActionAlertsRead, permission.WildcardScope(permission.ScopeOrg)),
 			s.alertHandler.Get)
 		alertsGroup.PATCH("/rules/:id",
-			s.requireScope(permission.ActionAlertWrite, permission.WildcardScope(permission.ScopeOrg)),
+			s.requireScope(permission.ActionAlertsWrite, permission.WildcardScope(permission.ScopeOrg)),
 			s.alertHandler.Update)
 		alertsGroup.DELETE("/rules/:id",
-			s.requireScope(permission.ActionAlertWrite, permission.WildcardScope(permission.ScopeOrg)),
+			s.requireScope(permission.ActionAlertsWrite, permission.WildcardScope(permission.ScopeOrg)),
 			s.alertHandler.Delete)
 		alertsGroup.POST("/rules/:id/evaluate",
-			s.requireScope(permission.ActionAlertWrite, permission.WildcardScope(permission.ScopeOrg)),
+			s.requireScope(permission.ActionAlertsWrite, permission.WildcardScope(permission.ScopeOrg)),
 			s.alertHandler.Evaluate)
 		alertsGroup.GET("/history",
-			s.requireScope(permission.ActionAlertRead, permission.WildcardScope(permission.ScopeOrg)),
+			s.requireScope(permission.ActionAlertsRead, permission.WildcardScope(permission.ScopeOrg)),
 			s.alertHandler.History)
 		alertsGroup.GET("/rules/:id/history",
-			s.requireScope(permission.ActionAlertRead, permission.WildcardScope(permission.ScopeOrg)),
+			s.requireScope(permission.ActionAlertsRead, permission.WildcardScope(permission.ScopeOrg)),
 			s.alertHandler.History)
 	}
 }
@@ -1023,7 +1049,7 @@ func (s *Server) setupClientCredentialsRoutes(r *gin.RouterGroup) {
 	clientCredsGroup := r.Group("/auth/client-credentials")
 	clientCredsGroup.Use(middleware.NewOrganizationContext(nil).Middleware())
 	clientCredsGroup.Use(middleware.NewOrganizationMembership(s.memberHandler.MembershipChecker()).Middleware())
-	clientCredsGroup.Use(s.requireScope(permission.ActionKeysManage, permission.WildcardScope(permission.ScopeOrg)))
+	clientCredsGroup.Use(s.requireScope(permission.ActionSettingsWrite, permission.WildcardScope(permission.ScopeOrg)))
 	clientCredsGroup.Use(middleware.NoCache())
 	{
 		clientCredsGroup.POST("", s.authHandlers.ClientCreds.Create)
@@ -1116,7 +1142,7 @@ func (s *Server) setupOrganizationRoutes(r *gin.RouterGroup) {
 
 		// Device transfer route (super_admin source + target membership enforced in handler).
 		if s.transferHandler != nil {
-			orgScoped.POST("/:id/devices/:imei/transfer", s.requireScope(permission.ActionDeviceAssign, permission.WildcardScope(permission.ScopeDevices)), s.transferHandler.Transfer)
+			orgScoped.POST("/:id/devices/:imei/transfer", s.requireScope(permission.ActionDevicesAssignmentWrite, permission.WildcardScope(permission.ScopeDevices)), s.transferHandler.Transfer)
 		}
 	}
 

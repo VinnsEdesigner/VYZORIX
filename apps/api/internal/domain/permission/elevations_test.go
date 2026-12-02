@@ -10,22 +10,22 @@ import (
 // outlive the deadline.
 func TestUnionScopesSkipsExpiredElevation(t *testing.T) {
 	expired := []*ResourcePermission{{
-		Actions:   []Action{ActionShell},
+		Actions:   []Action{ActionDevicesShellWrite},
 		Scope:     "devices:*",
 		ExpiresAt: time.Now().Add(-time.Minute).UnixMilli(),
 	}}
 
 	eval := NewEvaluatorWithScopes(UnionScopes("viewer", expired))
-	if eval.Grants(ActionShell, "devices:*") {
+	if eval.Grants(ActionDevicesShellWrite, "devices:*") {
 		t.Fatal("expired elevation still grants authority")
 	}
 
 	live := []*ResourcePermission{{
-		Actions:   []Action{ActionShell},
+		Actions:   []Action{ActionDevicesShellWrite},
 		Scope:     "devices:*",
 		ExpiresAt: time.Now().Add(time.Minute).UnixMilli(),
 	}}
-	if !NewEvaluatorWithScopes(UnionScopes("viewer", live)).Grants(ActionShell, "devices:*") {
+	if !NewEvaluatorWithScopes(UnionScopes("viewer", live)).Grants(ActionDevicesShellWrite, "devices:*") {
 		t.Fatal("live elevation did not grant authority")
 	}
 }

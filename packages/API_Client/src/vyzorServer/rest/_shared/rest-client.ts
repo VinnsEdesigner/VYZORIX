@@ -481,6 +481,14 @@ function createAxiosInstance(config: RESTConfig): AxiosInstance {
         throw error;
       }
 
+      // A cancelled request is the app's own doing (an unmounted screen, a query
+      // cache clear, a sign-out). It says nothing about the network, and treating
+      // it as a transport failure made the login page report "offline" right
+      // after the user signed out.
+      if (axios.isCancel(error) || (error as { code?: string })?.code === 'ERR_CANCELED') {
+        throw error;
+      }
+
       if (!axios.isAxiosError(error) || !error.config) {
         const parsedError = parseApiError(error);
         recordFailure(parsedError);
@@ -602,11 +610,10 @@ export const restClient = {
     }
 
     const monitor = getConnectivityMonitor();
-    if (!monitor.isOnline() && mustNotQueue(url)) {
-      throw new Error('You are offline; this request cannot be sent right now.');
-    }
-
-    if (!monitor.isOnline()) {
+    // Session endpoints are always attempted. The monitor's flag can lag behind
+    // recovery (it only probes on a heartbeat), and a stale "offline" must never
+    // stop a sign-in once the network is back.
+    if (!monitor.isOnline() && !mustNotQueue(url)) {
       console.warn(`[REST] Offline POST: ${url} - queueing`);
       return monitor.queueRequest({
         method: 'POST',
@@ -636,11 +643,7 @@ export const restClient = {
     }
 
     const monitor = getConnectivityMonitor();
-    if (!monitor.isOnline() && mustNotQueue(url)) {
-      throw new Error('You are offline; this request cannot be sent right now.');
-    }
-
-    if (!monitor.isOnline()) {
+    if (!monitor.isOnline() && !mustNotQueue(url)) {
       console.warn(`[REST] Offline PUT: ${url} - queueing`);
       return monitor.queueRequest({
         method: 'PUT',
@@ -670,11 +673,7 @@ export const restClient = {
     }
 
     const monitor = getConnectivityMonitor();
-    if (!monitor.isOnline() && mustNotQueue(url)) {
-      throw new Error('You are offline; this request cannot be sent right now.');
-    }
-
-    if (!monitor.isOnline()) {
+    if (!monitor.isOnline() && !mustNotQueue(url)) {
       console.warn(`[REST] Offline PATCH: ${url} - queueing`);
       return monitor.queueRequest({
         method: 'PATCH',
@@ -704,11 +703,7 @@ export const restClient = {
     }
 
     const monitor = getConnectivityMonitor();
-    if (!monitor.isOnline() && mustNotQueue(url)) {
-      throw new Error('You are offline; this request cannot be sent right now.');
-    }
-
-    if (!monitor.isOnline()) {
+    if (!monitor.isOnline() && !mustNotQueue(url)) {
       console.warn(`[REST] Offline DELETE: ${url} - queueing`);
       return monitor.queueRequest({
         method: 'DELETE',

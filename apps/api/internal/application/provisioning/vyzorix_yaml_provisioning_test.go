@@ -152,7 +152,7 @@ permission_grants:
     org_name: Full YAML Org
     scope: "devices:*"
     actions:
-      - device.manage
+      - devices
       - device.read
 `
 	path := writeYAMLProvisioningFile(t, yamlContent)

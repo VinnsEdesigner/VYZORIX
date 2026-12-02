@@ -13,6 +13,7 @@ import {
   type AlertRuleRequest,
 } from '@/hooks/alerts/use-alerts';
 import { Page } from '@/ui/components/layout';
+import { PermissionAction } from '@/ui/components/shared/permission-action';
 
 const getStyles = (theme: VyzorixTheme) => ({
   h2: css({ marginBottom: theme.spacing(2), fontWeight: theme.typography.fontWeightMedium }),
@@ -155,20 +156,24 @@ function RuleCard({ rule }: { rule: AlertRule }) {
           >
             {rule.instances?.[0]?.state ?? 'inactive'}
           </span>
-          <button
-            onClick={() => evaluateRule.mutate({ id: rule.id! })}
-            className={styles.smallBtn}
-            title="Evaluate now"
-          >
-            Evaluate
-          </button>
-          <button
-            onClick={() => deleteRule.mutate({ id: rule.id! })}
-            className={styles.smallBtnDanger}
-            title="Delete rule"
-          >
-            Delete
-          </button>
+          <PermissionAction action="alerts.write">
+            <button
+              onClick={() => evaluateRule.mutate({ id: rule.id! })}
+              className={styles.smallBtn}
+              title="Evaluate now"
+            >
+              Evaluate
+            </button>
+          </PermissionAction>
+          <PermissionAction action="alerts.delete">
+            <button
+              onClick={() => deleteRule.mutate({ id: rule.id! })}
+              className={styles.smallBtnDanger}
+              title="Delete rule"
+            >
+              Delete
+            </button>
+          </PermissionAction>
         </div>
       </div>
       {rule.instances?.[0]?.state !== 'inactive' && (
@@ -188,10 +193,12 @@ function AlertsPage() {
 
   return (
     <Page title="Alerts" subTitle="Alert rules and their current state">
-      <div className={styles.panel}>
-        <h2 className={styles.h2}>New rule</h2>
-        <RuleForm onSubmit={(req) => createRule.mutate({ data: req })} disabled={createRule.isPending} />
-      </div>
+      <PermissionAction action="alerts.write">
+        <div className={styles.panel}>
+          <h2 className={styles.h2}>New rule</h2>
+          <RuleForm onSubmit={(req) => createRule.mutate({ data: req })} disabled={createRule.isPending} />
+        </div>
+      </PermissionAction>
 
       {rules.isLoading && <p>Loading rules…</p>}
       {rules.isError && <p className={styles.error}>Failed to load rules.</p>}

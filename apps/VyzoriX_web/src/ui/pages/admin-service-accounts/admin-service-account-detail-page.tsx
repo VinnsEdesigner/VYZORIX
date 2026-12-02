@@ -18,6 +18,7 @@ import {
 import type { FixedRoleGrant, ServiceAccount, ServiceAccountToken } from '@/hooks/service-accounts';
 import { Page } from '@/ui/components/layout';
 import { StatusBadge } from '@/ui/components/shared/status-badge';
+import { PermissionAction, PermissionButton } from '@/ui/components/shared/permission-action';
 import { filterTableStyles } from '@/ui/components/shared/table';
 import {
   useCreateServiceAccountToken,
@@ -91,9 +92,6 @@ export function AdminServiceAccountDetailPage({ accountId, onBack }: AdminServic
 
 function InformationSection({ account }: { account: ServiceAccount }) {
   const styles = useStyles2(getStyles);
-  const capabilities = useCapabilities();
-  // Viewers and operators may read this section; only service_accounts.write may change it.
-  const canWrite = capabilities.can('service_accounts.write');
   const update = useUpdateServiceAccount();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(account.name ?? '');
@@ -187,11 +185,14 @@ function InformationSection({ account }: { account: ServiceAccount }) {
                   </Button>
                 </div>
               ) : (
-                canWrite ? (
-                  <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
-                    Edit
-                  </Button>
-                ) : null
+                <PermissionButton
+                  action="service_accounts.write"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setEditing(true)}
+                >
+                  Edit
+                </PermissionButton>
               )}
             </td>
           </tr>
@@ -201,16 +202,15 @@ function InformationSection({ account }: { account: ServiceAccount }) {
               <StatusBadge label={account.enabled ? 'Enabled' : 'Disabled'} />
             </td>
             <td className={styles.actionCell}>
-              {canWrite ? (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  loading={update.isPending}
-                  onClick={() => (account.enabled ? setConfirmDisable(true) : applyEnabled(true, ''))}
-                >
-                  {account.enabled ? 'Disable' : 'Enable'}
-                </Button>
-              ) : null}
+              <PermissionButton
+                action="service_accounts.write"
+                size="sm"
+                variant="secondary"
+                loading={update.isPending}
+                onClick={() => (account.enabled ? setConfirmDisable(true) : applyEnabled(true, ''))}
+              >
+                {account.enabled ? 'Disable' : 'Enable'}
+              </PermissionButton>
             </td>
           </tr>
           <tr>
@@ -324,9 +324,6 @@ function TokensSection({ account }: { account: ServiceAccount }) {
 
   const rows = tokens.data?.tokens ?? [];
 
-  // Without the management grant the token list is not fetched at all: key
-  // prefixes, expiry and last-use are management data, and the endpoint refuses
-  // readers. Say so rather than showing an empty table.
   if (!canWrite) {
     return (
       <div>
@@ -344,11 +341,14 @@ function TokensSection({ account }: { account: ServiceAccount }) {
     <div>
       <div className={styles.sectionHead}>
         <h3 className={styles.pageHeading}>Tokens</h3>
-        {canWrite ? (
-          <Button variant="primary" onClick={() => setCreateOpen(true)} disabled={!account.enabled}>
-            Add service account token
-          </Button>
-        ) : null}
+        <PermissionButton
+          action="service_accounts.write"
+          variant="primary"
+          onClick={() => setCreateOpen(true)}
+          disabled={!account.enabled}
+        >
+          Add service account token
+        </PermissionButton>
       </div>
 
       {!account.enabled ? (
@@ -892,17 +892,12 @@ function SecretModal({ secret, onDismiss }: { secret: string; onDismiss: () => v
 
 function DeleteSection({ account, onDeleted }: { account: ServiceAccount; onDeleted: () => void }) {
   const styles = useStyles2(getStyles);
-  const capabilities = useCapabilities();
   const remove = useDeleteServiceAccount();
   const [confirm, setConfirm] = useState(false);
   const tokenCount = account.token_count ?? 0;
 
-  // Deleting is a management action; a reader has no business seeing the button.
-  if (!capabilities.can('service_accounts.write')) {
-    return null;
-  }
-
   return (
+    <PermissionAction action="service_accounts.write">
     <div>
       <h3 className={styles.pageHeading}>Delete</h3>
       <p className={styles.hint}>
@@ -938,6 +933,7 @@ function DeleteSection({ account, onDeleted }: { account: ServiceAccount; onDele
         }
       />
     </div>
+    </PermissionAction>
   );
 }
 

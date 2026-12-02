@@ -71,7 +71,7 @@ func TestAccountStateIsInstanceScoped(t *testing.T) {
 
 	found := 0
 	for _, g := range guards {
-		if g.Action != permission.ActionAdminUsers {
+		if g.Action != permission.ActionInstanceWrite {
 			continue
 		}
 		found++
@@ -86,7 +86,7 @@ func TestAccountStateIsInstanceScoped(t *testing.T) {
 	// The org ladder must not satisfy it, or an org super_admin could disable a
 	// user in another tenant.
 	orgGrants := permission.DefaultScopesForRole("super_admin")
-	if orgGrants.Grants(permission.ActionAdminUsers, permission.WildcardScope(permission.ScopeInstance)) {
+	if orgGrants.Grants(permission.ActionInstanceWrite, permission.WildcardScope(permission.ScopeInstance)) {
 		t.Error("an org role satisfies admin.users; account state is not deployment authority")
 	}
 }

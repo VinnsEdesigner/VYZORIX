@@ -17,13 +17,13 @@ func (s *Server) setupChannelRoutes(r *gin.RouterGroup) {
 	group.Use(middleware.NewOrganizationMembership(s.memberHandler.MembershipChecker()).Middleware())
 	{
 		group.GET("/status",
-			s.requireScope(permission.ActionAlertRead, permission.WildcardScope(permission.ScopeOrg)),
+			s.requireScope(permission.ActionAlertsRead, permission.WildcardScope(permission.ScopeOrg)),
 			s.channelHandler.Status)
 		group.POST("/subscribe",
-			s.requireScope(permission.ActionAlertRead, permission.WildcardScope(permission.ScopeOrg)),
+			s.requireScope(permission.ActionAlertsRead, permission.WildcardScope(permission.ScopeOrg)),
 			s.channelHandler.Subscribe)
 		group.POST("/unsubscribe",
-			s.requireScope(permission.ActionAlertRead, permission.WildcardScope(permission.ScopeOrg)),
+			s.requireScope(permission.ActionAlertsRead, permission.WildcardScope(permission.ScopeOrg)),
 			s.channelHandler.Unsubscribe)
 	}
 }

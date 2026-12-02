@@ -11,10 +11,10 @@ import (
 // it and the setting would be a lie.
 func TestEverySwitchableCapabilityIsAKnownAction(t *testing.T) {
 	known := map[string]bool{
-		"shell.execute":   true,
-		"usb.attach":      true,
-		"command.execute": true,
-		"device.deploy":   true,
+		"devices.shell.write":        true,
+		"devices.usb.write":          true,
+		"devices.commands.write":     true,
+		"devices.notifications.read": true,
 	}
 
 	for _, cap := range SwitchableCapabilities {
@@ -24,7 +24,7 @@ func TestEverySwitchableCapabilityIsAKnownAction(t *testing.T) {
 	}
 
 	// pty is not an action: the terminal and its recordings are gated on
-	// shell.execute. Including it would create a switch that never fires.
+	// devices.shell.write. Including it would create a switch that never fires.
 	if slices.Contains(SwitchableCapabilities, "pty") {
 		t.Error("pty must not be switchable: it is not a permission action")
 	}

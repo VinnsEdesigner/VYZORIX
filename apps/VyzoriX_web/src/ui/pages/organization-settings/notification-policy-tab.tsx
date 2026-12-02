@@ -80,10 +80,7 @@ export function NotificationPolicyTab() {
   return (
     <>
       {readOnly ? (
-        <InfoBox title="Read only">
-          You can see what this organisation delivers, but changing it requires the settings.write
-          permission.
-        </InfoBox>
+        <InfoBox title="Read only">You can see what this organisation delivers.</InfoBox>
       ) : null}
 
       <section className={styles.panel}>

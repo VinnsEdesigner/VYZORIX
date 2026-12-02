@@ -93,8 +93,7 @@ export function MembershipPolicyTab() {
     <>
       {readOnly ? (
         <InfoBox title="Read only">
-          You can see the rules this organisation applies to its members, but changing them requires
-          the settings.write permission.
+          You can see the rules this organisation applies to its members.
         </InfoBox>
       ) : null}
 

@@ -19,7 +19,7 @@ import (
 // It uses the evaluator requireScope uses, driven through the same request
 // shape the terminal route sees.
 
-// terminalGate mimics requireScope(ActionShell, devices:*) for one user: it
+// terminalGate mimics requireScope(ActionDevicesShellWrite, devices:*) for one user: it
 // runs the scope evaluation and reports the HTTP status the gate would produce.
 func terminalGate(user *user.User, orgID string) int {
 	w := httptest.NewRecorder()
@@ -36,7 +36,7 @@ func terminalGate(user *user.User, orgID string) int {
 	}
 
 	eval := permission.NewEvaluator(string(m.Role), nil)
-	if !eval.Grants(permission.ActionShell, permission.WildcardScope(permission.ScopeDevices)) {
+	if !eval.Grants(permission.ActionDevicesShellWrite, permission.WildcardScope(permission.ScopeDevices)) {
 		return http.StatusForbidden
 	}
 
@@ -98,7 +98,7 @@ func TestRequireScopeSignatureIsStable(t *testing.T) {
 	// requireScope is a method on *Server; we cannot construct one here without
 	// its full dependency set, so we assert the permission action it uses is the
 	// one this file evaluates against.
-	if permission.ActionShell != "shell.execute" {
-		t.Fatalf("ActionShell = %q, want shell.execute", permission.ActionShell)
+	if permission.ActionDevicesShellWrite != "devices.shell.write" {
+		t.Fatalf("ActionDevicesShellWrite = %q, want devices.shell.write", permission.ActionDevicesShellWrite)
 	}
 }

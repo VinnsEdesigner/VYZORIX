@@ -108,12 +108,13 @@ const AuditRetentionFloorDays = 7
 // setting that silently does nothing.
 //
 // pty is deliberately absent: there is no such action. The terminal and its
-// recordings are both gated on shell.execute, so switching that off closes them.
+// recordings are both gated on devices.shell.write, so switching that off closes
+// them.
 var SwitchableCapabilities = []string{
-	"shell.execute",
-	"usb.attach",
-	"command.execute",
-	"device.deploy",
+	"devices.shell.write",
+	"devices.usb.write",
+	"devices.commands.write",
+	"devices.notifications.read",
 }
 
 // Schema is the allowlist of policy keys. It is the single source for

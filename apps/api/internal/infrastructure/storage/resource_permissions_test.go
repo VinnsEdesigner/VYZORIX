@@ -52,7 +52,7 @@ func TestGrantRepository_SaveAndListEffectiveUserGrants(t *testing.T) {
 		OrgID:       "org1",
 		SubjectType: permission.SubjectOperator,
 		SubjectID:   "op-1",
-		Actions:     []permission.Action{permission.ActionDeviceRead, permission.ActionDeviceWrite},
+		Actions:     []permission.Action{permission.ActionDevicesRead, permission.ActionDevicesWrite},
 		Scope:       permission.WildcardScope(permission.ScopeDevices),
 	}
 	if err := r.Save(ctx, p); err != nil {
@@ -60,7 +60,7 @@ func TestGrantRepository_SaveAndListEffectiveUserGrants(t *testing.T) {
 	}
 
 	// Idempotent re-save with expanded actions.
-	p.Actions = []permission.Action{permission.ActionDeviceRead}
+	p.Actions = []permission.Action{permission.ActionDevicesRead}
 	if err := r.Save(ctx, p); err != nil {
 		t.Fatalf("re-Save: %v", err)
 	}
@@ -75,7 +75,7 @@ func TestGrantRepository_SaveAndListEffectiveUserGrants(t *testing.T) {
 	if effective[0].SubjectType != permission.SubjectOperator {
 		t.Errorf("subject = %v, want operator", effective[0].SubjectType)
 	}
-	if len(effective[0].Actions) != 1 || effective[0].Actions[0] != permission.ActionDeviceRead {
+	if len(effective[0].Actions) != 1 || effective[0].Actions[0] != permission.ActionDevicesRead {
 		t.Errorf("actions = %v, want [device.read]", effective[0].Actions)
 	}
 }
@@ -91,7 +91,7 @@ func TestGrantRepository_TeamGrantsJoinedViaMembership(t *testing.T) {
 		OrgID:       "org1",
 		SubjectType: permission.SubjectTeam,
 		SubjectID:   "team-1",
-		Actions:     []permission.Action{permission.ActionCommand},
+		Actions:     []permission.Action{permission.ActionDevicesCommandsWrite},
 		Scope:       permission.WildcardScope(permission.ScopeDevices),
 	}); err != nil {
 		t.Fatalf("Save team grant: %v", err)
@@ -129,8 +129,8 @@ func TestGrantRepository_RevokeAndRevokeForSubject(t *testing.T) {
 	r := NewGrantRepository(db)
 	ctx := context.Background()
 
-	_ = r.Save(ctx, &permission.ResourcePermission{ID: "rp1", OrgID: "org1", SubjectType: permission.SubjectOperator, SubjectID: "op-1", Actions: []permission.Action{permission.ActionDeviceRead}, Scope: "devices:*"})
-	_ = r.Save(ctx, &permission.ResourcePermission{ID: "rp2", OrgID: "org1", SubjectType: permission.SubjectTeam, SubjectID: "team-1", Actions: []permission.Action{permission.ActionCommand}, Scope: "devices:*"})
+	_ = r.Save(ctx, &permission.ResourcePermission{ID: "rp1", OrgID: "org1", SubjectType: permission.SubjectOperator, SubjectID: "op-1", Actions: []permission.Action{permission.ActionDevicesRead}, Scope: "devices:*"})
+	_ = r.Save(ctx, &permission.ResourcePermission{ID: "rp2", OrgID: "org1", SubjectType: permission.SubjectTeam, SubjectID: "team-1", Actions: []permission.Action{permission.ActionDevicesCommandsWrite}, Scope: "devices:*"})
 
 	removed, err := r.Revoke(ctx, "rp1")
 	if err != nil || !removed {
@@ -152,19 +152,19 @@ func TestGrantRepository_RevokeAndRevokeForSubject(t *testing.T) {
 
 func TestExpandActionSets_GrantsAggregateToBase(t *testing.T) {
 	scopes := permission.ScopedPermissions{
-		{Action: permission.ActionSetDeviceManage, Scope: permission.WildcardScope(permission.ScopeDevices)},
+		{Action: permission.Action(permission.ResourceDevices), Scope: permission.WildcardScope(permission.ScopeDevices)},
 	}
 	expanded := permission.ExpandActionSets(scopes)
 	eval := permission.NewEvaluatorWithScopes(expanded)
 
-	// device.manage should satisfy device.read, device.write, device.delete, device.assign.
-	for _, a := range []permission.Action{permission.ActionDeviceRead, permission.ActionDeviceWrite, permission.ActionDeviceDelete, permission.ActionDeviceAssign} {
+	// the devices set should satisfy device.read, device.write and device.delete.
+	for _, a := range []permission.Action{permission.ActionDevicesRead, permission.ActionDevicesWrite, permission.ActionDevicesDelete} {
 		if !eval.Grants(a, permission.WildcardScope(permission.ScopeDevices)) {
-			t.Errorf("device.manage should grant %s, got false", a)
+			t.Errorf("the devices set should grant %s, got false", a)
 		}
 	}
-	// device.manage should NOT grant command.execute.
-	if eval.Grants(permission.ActionCommand, permission.WildcardScope(permission.ScopeDevices)) {
-		t.Error("device.manage should not grant command.execute")
+	// It should not grant the separate capability actions.
+	if eval.Grants(permission.ActionDevicesAssignmentWrite, permission.WildcardScope(permission.ScopeDevices)) || eval.Grants(permission.ActionDevicesCommandsWrite, permission.WildcardScope(permission.ScopeDevices)) {
+		t.Error("the devices set should not grant device.assign or command.execute")
 	}
 }

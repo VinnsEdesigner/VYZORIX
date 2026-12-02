@@ -57,7 +57,7 @@ func TestPolicyUpdateAndClear(t *testing.T) {
 	changes, err := svc.Update(ctx, "org-1", "op-1", map[string]any{
 		policy.KeyMFARequired:             true,
 		policy.KeyAutoSuspendAfter:        3,
-		policy.KeyDisabledCapabilities:    []any{"shell.execute", "device.deploy"},
+		policy.KeyDisabledCapabilities:    []any{"devices.shell.write", "devices.usb.write"},
 		policy.KeyAllowedInvitationDomain: []any{"acme.io"},
 	})
 	if err != nil {
@@ -80,8 +80,8 @@ func TestPolicyUpdateAndClear(t *testing.T) {
 		t.Fatalf("explicit: %v", err)
 	}
 	caps, ok := policy.ToStringSlice(explicit[policy.KeyDisabledCapabilities])
-	if !ok || len(caps) != 2 || caps[0] != "shell.execute" || caps[1] != "device.deploy" {
-		t.Errorf("disabled capabilities = %v, want [shell.execute device.deploy]", caps)
+	if !ok || len(caps) != 2 || caps[0] != "devices.shell.write" || caps[1] != "devices.usb.write" {
+		t.Errorf("disabled capabilities = %v, want [devices.shell.write devices.usb.write]", caps)
 	}
 
 	// Clearing with nil returns the key to its default.

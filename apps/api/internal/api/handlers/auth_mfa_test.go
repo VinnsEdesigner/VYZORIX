@@ -87,7 +87,6 @@ func TestMFAHandler_VerifySetupMFA_InvalidCode(t *testing.T) {
 	}
 }
 
-
 func TestMFAHandler_DisableMFA_NoCookie(t *testing.T) {
 	handler := auth.NewMFAHandler(nil, nil, nil)
 

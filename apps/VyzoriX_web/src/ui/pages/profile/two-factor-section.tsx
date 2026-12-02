@@ -34,20 +34,10 @@ function messageOf(error: unknown): string {
   return (error as { message?: string })?.message ?? '';
 }
 
-/**
- * Self-service two-factor authentication.
- *
- * MFA is optional for a general account: the switch is off until the person
- * turns it on, and only an organisation policy (or instance-admin authority)
- * makes it required. When it is required the "turn off" action is withheld.
- */
 export function TwoFactorSection() {
   const styles = useStyles2(getStyles);
   const { t } = useVyzorTranslation();
 
-  // Cheap read, but it is mounted with the Security tab: do not refetch on every
-  // window focus. The auth endpoints share a small budget and the state only
-  // changes through this section's own mutations, which refetch explicitly.
   const status = useGetAuthMfaStatus({ query: { staleTime: 60_000, refetchOnWindowFocus: false } });
   const enroll = usePostAuthMfaEnroll();
   const verifySetup = usePostAuthMfaVerifySetup();

@@ -57,7 +57,7 @@ func TestProvisioningWriteImpliesFleetDeployAuthority(t *testing.T) {
 // organisation-scoped credential, never an instance or personal one.
 func TestProvisioningIsOrgScoped(t *testing.T) {
 	for _, action := range []Action{ActionProvisioningRead, ActionProvisioningWrite} {
-		if got := actionScope[action]; got != ScopeOrg {
+		if got := RequiredScope(action); got != ScopeOrg {
 			t.Errorf("%s scope = %q, want %q", action, got, ScopeOrg)
 		}
 	}

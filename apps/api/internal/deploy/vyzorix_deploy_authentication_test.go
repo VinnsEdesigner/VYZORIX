@@ -53,7 +53,7 @@ func TestGrantOnTheDeviceAllowsDeploy(t *testing.T) {
 	t.Parallel()
 
 	caller := callerWith(permission.ScopedPermission{
-		Action: permission.ActionDeviceDeploy,
+		Action: permission.ActionDevicesShellWrite,
 		Scope:  "devices:d_1",
 	})
 
@@ -67,7 +67,7 @@ func TestWildcardGrantCoversTheDevice(t *testing.T) {
 	t.Parallel()
 
 	caller := callerWith(permission.ScopedPermission{
-		Action: permission.ActionDeviceDeploy,
+		Action: permission.ActionDevicesShellWrite,
 		Scope:  "devices:*",
 	})
 
@@ -82,7 +82,7 @@ func TestGrantOnAnotherDeviceIsRefused(t *testing.T) {
 	t.Parallel()
 
 	caller := callerWith(permission.ScopedPermission{
-		Action: permission.ActionDeviceDeploy,
+		Action: permission.ActionDevicesShellWrite,
 		Scope:  "devices:d_2",
 	})
 
@@ -91,35 +91,34 @@ func TestGrantOnAnotherDeviceIsRefused(t *testing.T) {
 	}
 }
 
-// TestAppsWriteDoesNotImplyDeploy is the invariant: the permission to
-// observe an app must not let a user install one.
-func TestAppsWriteDoesNotImplyDeploy(t *testing.T) {
+// TestHostedAppReadDoesNotImplyDeploy is the invariant: seeing a hosted app
+// must not let a user install one. Installation is shell authority.
+func TestHostedAppReadDoesNotImplyDeploy(t *testing.T) {
 	t.Parallel()
 
 	caller := callerWith(
-		permission.ScopedPermission{Action: permission.ActionAppsRead, Scope: "devices:*"},
-		permission.ScopedPermission{Action: permission.ActionAppsWrite, Scope: "devices:*"},
+		permission.ScopedPermission{Action: permission.ActionHostedAppsRead, Scope: "devices:*"},
 	)
 
 	if got := denialOf(t, Authorize(caller, registeredDevice("d_1"))); got != DenialNoGrant {
-		t.Fatalf("apps.write must not imply deploy, got %q", got)
+		t.Fatalf("hosted_apps.read must not imply deploy, got %q", got)
 	}
 }
 
-// TestDeviceManageDoesNotImplyDeploy is the action-set invariant: the aggregate
+// TestDeviceSetDoesNotImplyDeploy is the grant-set invariant: the devices set
 // must not have been widened to include deploy.
-func TestDeviceManageDoesNotImplyDeploy(t *testing.T) {
+func TestDeviceSetDoesNotImplyDeploy(t *testing.T) {
 	t.Parallel()
 
-	// device.manage expands to read/write/delete/assign, not deploy.
+	// The devices set expands to read/write/delete, not deploy.
 	expanded := permission.ExpandActionSets(permission.ScopedPermissions{
-		{Action: "device.manage", Scope: "devices:*"},
+		{Action: permission.Action(permission.ResourceDevices), Scope: "devices:*"},
 	})
 
 	caller := callerWith(expanded...)
 
 	if got := denialOf(t, Authorize(caller, registeredDevice("d_1"))); got != DenialNoGrant {
-		t.Fatalf("device.manage must not imply deploy, got %q", got)
+		t.Fatalf("the devices set must not imply deploy, got %q", got)
 	}
 }
 
@@ -131,7 +130,7 @@ func TestAuthorizeRefusesACrossOrgDevice(t *testing.T) {
 	t.Parallel()
 
 	dev := &device.Device{ID: "d_1", OrganizationID: "org_2", Lifecycle: device.LifecycleRegistered}
-	caller := callerWith(permission.ScopedPermission{Action: permission.ActionDeviceDeploy, Scope: "devices:*"})
+	caller := callerWith(permission.ScopedPermission{Action: permission.ActionDevicesShellWrite, Scope: "devices:*"})
 
 	if got := denialOf(t, Authorize(caller, dev)); got != DenialNotInOrg {
 		t.Fatalf("a cross-org device must be DenialNotInOrg, got %q", got)
@@ -155,7 +154,7 @@ func TestAuthorizeRefusesASuperAdminFromAnotherOrg(t *testing.T) {
 func TestUnauthenticatedIsRefused(t *testing.T) {
 	t.Parallel()
 
-	caller := callerWith(permission.ScopedPermission{Action: permission.ActionDeviceDeploy, Scope: "devices:*"})
+	caller := callerWith(permission.ScopedPermission{Action: permission.ActionDevicesShellWrite, Scope: "devices:*"})
 	caller.Authenticated = false
 
 	if got := denialOf(t, Authorize(caller, registeredDevice("d_1"))); got != DenialUnauthenticated {
@@ -177,7 +176,7 @@ func TestPendingDeviceIsRefused(t *testing.T) {
 	t.Parallel()
 
 	dev := &device.Device{ID: "d_1", OrganizationID: "org_1", Lifecycle: device.LifecyclePending}
-	caller := callerWith(permission.ScopedPermission{Action: permission.ActionDeviceDeploy, Scope: "devices:*"})
+	caller := callerWith(permission.ScopedPermission{Action: permission.ActionDevicesShellWrite, Scope: "devices:*"})
 
 	if got := denialOf(t, Authorize(caller, dev)); got != DenialNotRegistered {
 		t.Fatalf("a pending device must be refused, got %q", got)
@@ -189,7 +188,7 @@ func TestDeregisteredDeviceIsRefused(t *testing.T) {
 	t.Parallel()
 
 	dev := &device.Device{ID: "d_1", OrganizationID: "org_1", Lifecycle: device.LifecycleDeregistered}
-	caller := callerWith(permission.ScopedPermission{Action: permission.ActionDeviceDeploy, Scope: "devices:*"})
+	caller := callerWith(permission.ScopedPermission{Action: permission.ActionDevicesShellWrite, Scope: "devices:*"})
 
 	if got := denialOf(t, Authorize(caller, dev)); got != DenialNotRegistered {
 		t.Fatalf("a deregistered device must be refused, got %q", got)
@@ -232,7 +231,7 @@ func TestCrossOrgDeviceIsNotInOrg(t *testing.T) {
 		"d_other": {ID: "d_other", OrganizationID: "org_2", Lifecycle: device.LifecycleRegistered},
 	}}
 
-	caller := callerWith(permission.ScopedPermission{Action: permission.ActionDeviceDeploy, Scope: "devices:*"})
+	caller := callerWith(permission.ScopedPermission{Action: permission.ActionDevicesShellWrite, Scope: "devices:*"})
 
 	_, err := AuthorizeDeploy(context.Background(), lookup, caller, "d_other")
 
@@ -249,7 +248,7 @@ func TestAuthorizeDeployAllowsTheHappyPath(t *testing.T) {
 		"d_1": {ID: "d_1", OrganizationID: "org_1", Lifecycle: device.LifecycleRegistered},
 	}}
 
-	caller := callerWith(permission.ScopedPermission{Action: permission.ActionDeviceDeploy, Scope: "devices:d_1"})
+	caller := callerWith(permission.ScopedPermission{Action: permission.ActionDevicesShellWrite, Scope: "devices:d_1"})
 
 	dev, err := AuthorizeDeploy(context.Background(), lookup, caller, "d_1")
 	if err != nil {
@@ -275,16 +274,17 @@ func TestAuthorizeDeployIsUnauthenticatedBeforeLookup(t *testing.T) {
 	}
 }
 
-// TestDeployIsNotInAnyActionSet pins the decision: no aggregate action may
-// imply deploy, or the observe-implies-install grant reappears one level up.
-func TestDeployIsNotInAnyActionSet(t *testing.T) {
+// TestShellIsTheDeployAuthority pins the decision: shell is arbitrary device
+// access, so it is also the authority that can deploy an application.
+func TestShellIsTheDeployAuthority(t *testing.T) {
 	t.Parallel()
 
-	for set, members := range permission.ActionSets() {
-		for _, member := range members {
-			if member == permission.ActionDeviceDeploy {
-				t.Fatalf("action set %q must not imply %q", set, permission.ActionDeviceDeploy)
-			}
-		}
+	caller := callerWith(permission.ScopedPermission{
+		Action: permission.ActionDevicesShellWrite,
+		Scope:  "devices:*",
+	})
+
+	if err := Authorize(caller, registeredDevice("d_1")); err != nil {
+		t.Fatalf("shell authority must be able to deploy, got %v", err)
 	}
 }

@@ -5,22 +5,24 @@ type LocaleLoader = () => Promise<VyzorLocaleResources>;
 
 const localeLoaders: Record<string, LocaleLoader> = {
   en: async () => {
-    const [common, updates] = await Promise.all([
+    const [common, permissions, updates] = await Promise.all([
       import('./locales/en/vyzor-common-en'),
+      import('./locales/en/vyzor-permissions-en'),
       import('./locales/en/vyzor-updates-en'),
     ]);
     return {
-      common: common.vyzorCommonEn as unknown as Record<string, string>,
+      common: { ...common.vyzorCommonEn, ...permissions.permissionsEn } as unknown as Record<string, string>,
       updates: updates.vyzorUpdatesEn as unknown as Record<string, string>,
     };
   },
   fr: async () => {
-    const [common, updates] = await Promise.all([
+    const [common, permissions, updates] = await Promise.all([
       import('./locales/fr/vyzor-common-fr'),
+      import('./locales/fr/vyzor-permissions-fr'),
       import('./locales/fr/vyzor-updates-fr'),
     ]);
     return {
-      common: common.vyzorCommonFr as unknown as Record<string, string>,
+      common: { ...common.vyzorCommonFr, ...permissions.permissionsFr } as unknown as Record<string, string>,
       updates: updates.vyzorUpdatesFr as unknown as Record<string, string>,
     };
   },

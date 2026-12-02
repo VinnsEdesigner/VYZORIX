@@ -121,7 +121,7 @@ func TestInstanceAdminDoesNotReachOrgResources(t *testing.T) {
 	instance := permission.DefaultScopesForInstanceRole(permission.InstanceAdmin)
 	devicesAll := permission.WildcardScope(permission.ScopeDevices)
 
-	if instance.Grants(permission.ActionDeviceRead, devicesAll) {
+	if instance.Grants(permission.ActionDevicesRead, devicesAll) {
 		t.Error("instance authority must not satisfy an org-scoped device.read")
 	}
 	if !instance.Grants(permission.ActionOrgList, permission.WildcardScope(permission.ScopeInstance)) {
@@ -142,7 +142,7 @@ func TestNewUserCanCreateFirstOrg(t *testing.T) {
 	if !newUser.Grants(permission.ActionOrgList, instanceAll) {
 		t.Error("a new user must be able to list the organizations they belong to")
 	}
-	if newUser.Grants(permission.ActionAdminLockout, instanceAll) {
+	if newUser.Grants(permission.ActionInstanceWrite, instanceAll) {
 		t.Error("admin.lockout must not be granted to a user with no instance role")
 	}
 }
@@ -286,7 +286,7 @@ func TestCapabilitiesOrgNamespaceNeedsOrgContext(t *testing.T) {
 
 	// An admin membership grants device.read on devices:*. Its presence proves the
 	// org context was resolved; without OrganizationContext the list is empty.
-	if !contains(got.Org, "device.read:devices:*") {
+	if !contains(got.Org, "devices.read:devices:*") {
 		t.Fatalf("org namespace is missing the membership's grants; got %v", got.Org)
 	}
 }

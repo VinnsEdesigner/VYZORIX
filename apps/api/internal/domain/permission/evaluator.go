@@ -47,7 +47,7 @@ func NewEvaluatorWithScopes(scopes ScopedPermissions) *Evaluator {
 
 // Grants reports whether the evaluator grants `action` on `scope`. Because
 // action sets are expanded at construction, an aggregate grant (e.g.
-// device.manage) satisfies a check for any of its base actions.
+// devices) satisfies a check for any of its base actions.
 func (e *Evaluator) Grants(action Action, scope string) bool {
 	return e.scopes.Grants(action, scope)
 }

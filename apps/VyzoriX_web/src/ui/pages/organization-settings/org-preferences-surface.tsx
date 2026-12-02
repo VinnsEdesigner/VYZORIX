@@ -4,14 +4,6 @@ import { useOrgPreferences, useUpdateOrgPreferences } from '@/hooks/preferences'
 import { PreferencesForm } from '@/ui/components/preferences';
 import { PolicyLoadError } from './policy-surfaces';
 
-/**
- * The organisation's inheritable preference defaults.
- *
- * There used to be three copies of this panel — the organisation settings tab,
- * a standalone "Organisation defaults" page, and the account-menu entry that
- * pointed at it. They drifted. This is now the only implementation; both routes
- * render it, so a change lands everywhere or nowhere.
- */
 export function OrgPreferencesSurface() {
   const { preferences, isLoading, isError, refetch } = useOrgPreferences();
   const { save, isSaving, isError: isSaveError } = useUpdateOrgPreferences();

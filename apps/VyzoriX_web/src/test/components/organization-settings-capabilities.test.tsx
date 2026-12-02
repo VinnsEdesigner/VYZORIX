@@ -54,16 +54,16 @@ describe('CapabilityPolicyTab', () => {
     await waitFor(() => expect(screen.getByText('Interactive terminal')).toBeInTheDocument());
     expect(screen.getByText('Device commands')).toBeInTheDocument();
     expect(screen.getByText('External device access')).toBeInTheDocument();
-    expect(screen.getByText('Application hosting')).toBeInTheDocument();
+    expect(screen.getByText('Device notifications')).toBeInTheDocument();
 
-    expect(screen.queryByText(/shell\.execute/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/device\.deploy/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/devices\.shell\.write/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/devices\.notifications\.read/)).not.toBeInTheDocument();
   });
 
   it('shows a permanently disabled capability as switched off', async () => {
     server.use(
       capabilitiesHandler(['settings.write:org:*']),
-      policyHandler({ disabled_capabilities: ['shell.execute'] }),
+      policyHandler({ disabled_capabilities: ['devices.shell.write'] }),
     );
 
     renderTab();
@@ -76,7 +76,7 @@ describe('CapabilityPolicyTab', () => {
       capabilitiesHandler(['settings.write:org:*']),
       policyHandler({
         capability_schedules: {
-          'shell.execute': {
+          'devices.shell.write': {
             mode: 'windowed',
             windows: [{ days: [1, 2, 3, 4, 5], startMinute: 1080, endMinute: 360 }],
           },

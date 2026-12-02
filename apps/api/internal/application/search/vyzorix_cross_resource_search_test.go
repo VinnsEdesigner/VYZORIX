@@ -1,10 +1,10 @@
 package search
 
 import (
-	"strings"
 	"context"
 	"database/sql"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -75,6 +75,14 @@ func TestSortResults_UnknownSortBy_NoOp(t *testing.T) {
 	}
 }
 
+var allTypes = map[string]bool{
+	"device":  true,
+	"member":  true,
+	"command": true,
+	"event":   true,
+	"update":  true,
+}
+
 func TestSearch_EmptyDB_ReturnsEmpty(t *testing.T) {
 	db, err := sql.Open("sqlite3", ":memory:")
 	if err != nil {
@@ -82,7 +90,7 @@ func TestSearch_EmptyDB_ReturnsEmpty(t *testing.T) {
 	}
 	defer db.Close()
 	s := NewService(db)
-	results, err := s.Search(context.Background(), "test", "org-1", "all", 20, "", "")
+	results, err := s.Search(context.Background(), "test", "org-1", "all", 20, "", "", allTypes)
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
@@ -118,7 +126,7 @@ func TestSearch_CachesResults(t *testing.T) {
 		t.Fatalf("insert device: %v", err)
 	}
 
-	results1, err := svc.Search(ctx, "dev", "org-1", "", 20, "", "")
+	results1, err := svc.Search(ctx, "dev", "org-1", "", 20, "", "", allTypes)
 	if err != nil {
 		t.Fatalf("Search: %v", err)
 	}
@@ -127,7 +135,7 @@ func TestSearch_CachesResults(t *testing.T) {
 	}
 
 	// Second call with same args: served from cache.
-	results2, err := svc.Search(ctx, "dev", "org-1", "", 20, "", "")
+	results2, err := svc.Search(ctx, "dev", "org-1", "", 20, "", "", allTypes)
 	if err != nil {
 		t.Fatalf("Search (cached): %v", err)
 	}
@@ -136,7 +144,7 @@ func TestSearch_CachesResults(t *testing.T) {
 	}
 
 	// Different query args produce a different cache key and hit the DB again.
-	results3, err := svc.Search(ctx, "other", "org-1", "", 20, "", "")
+	results3, err := svc.Search(ctx, "other", "org-1", "", 20, "", "", allTypes)
 	if err != nil {
 		t.Fatalf("Search different args: %v", err)
 	}
@@ -150,7 +158,7 @@ func TestSearch_NilCacheWorks(t *testing.T) {
 	svc := NewService(s.DB())
 	ctx := context.Background()
 
-	if _, err := svc.Search(ctx, "dev", "org-1", "", 20, "", ""); err != nil {
+	if _, err := svc.Search(ctx, "dev", "org-1", "", 20, "", "", allTypes); err != nil {
 		t.Fatalf("Search without cache: %v", err)
 	}
 }
@@ -185,7 +193,7 @@ func TestSearch_DoesNotLeakAcrossOrganizations(t *testing.T) {
 			"evt-"+org, "dev-"+org, now)
 	}
 
-	results, err := svc.Search(ctx, "org", "org-a", "all", 50, "", "")
+	results, err := svc.Search(ctx, "org", "org-a", "all", 50, "", "", allTypes)
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
@@ -230,7 +238,7 @@ func TestSearch_MemberTarget(t *testing.T) {
 		}
 	}
 
-	results, err := svc.Search(ctx, "grace", "org-a", "member", 20, "", "")
+	results, err := svc.Search(ctx, "grace", "org-a", "member", 20, "", "", allTypes)
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
@@ -238,11 +246,79 @@ func TestSearch_MemberTarget(t *testing.T) {
 		t.Fatalf("org-a must not see org-b members, got %+v", results)
 	}
 
-	results, err = svc.Search(ctx, "ada", "org-a", "member", 20, "", "")
+	results, err = svc.Search(ctx, "ada", "org-a", "member", 20, "", "", allTypes)
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
 	if len(results) != 1 || results[0].Type != "member" || results[0].Title != "Ada Lovelace" {
 		t.Fatalf("expected Ada as a member result, got %+v", results)
+	}
+}
+
+func TestSearch_FiltersTypesTheCallerMayNotSee(t *testing.T) {
+	s := setupSearchTestDB(t)
+	svc := NewService(s.DB())
+	ctx := context.Background()
+	db := s.DB()
+	now := time.Now().UnixMilli()
+
+	if _, err := db.ExecContext(ctx,
+		`INSERT INTO devices (id, firebase_install_id, online, registered_at, last_seen, created_at, updated_at, organization_id)
+ VALUES ('dev-1', 'fcm-1', 1, ?, ?, ?, ?, 'org-a')`, now, now, now, now); err != nil {
+		t.Fatalf("seed device: %v", err)
+	}
+	if _, err := db.ExecContext(ctx,
+		`INSERT INTO users (id, email, name, created_at, updated_at) VALUES ('u-1', 'ada@example.com', 'Ada', ?, ?)`, now, now); err != nil {
+		t.Fatalf("seed user: %v", err)
+	}
+	if _, err := db.ExecContext(ctx,
+		`INSERT INTO organization_members (id, organization_id, user_id, role, joined_at, status)
+ VALUES ('m-1', 'org-a', 'u-1', 'admin', ?, 'active')`, now); err != nil {
+		t.Fatalf("seed membership: %v", err)
+	}
+
+	results, err := svc.Search(ctx, "a", "org-a", "all", 20, "", "", map[string]bool{"device": true})
+	if err != nil {
+		t.Fatalf("search: %v", err)
+	}
+	for _, result := range results {
+		if result.Type != "device" {
+			t.Fatalf("a device-only caller received a %q result", result.Type)
+		}
+	}
+}
+
+func TestSearch_CacheIsKeyedByAllowedTypes(t *testing.T) {
+	s := setupSearchTestDB(t)
+	svc := NewService(s.DB())
+	svc.SetSearchCache(cache.New(30 * time.Second).Section("search"))
+	ctx := context.Background()
+	db := s.DB()
+	now := time.Now().UnixMilli()
+
+	if _, err := db.ExecContext(ctx,
+		`INSERT INTO users (id, email, name, created_at, updated_at) VALUES ('u-1', 'ada@example.com', 'Ada', ?, ?)`, now, now); err != nil {
+		t.Fatalf("seed user: %v", err)
+	}
+	if _, err := db.ExecContext(ctx,
+		`INSERT INTO organization_members (id, organization_id, user_id, role, joined_at, status)
+ VALUES ('m-1', 'org-a', 'u-1', 'admin', ?, 'active')`, now); err != nil {
+		t.Fatalf("seed membership: %v", err)
+	}
+
+	first, err := svc.Search(ctx, "ada", "org-a", "all", 20, "", "", map[string]bool{"device": true})
+	if err != nil {
+		t.Fatalf("first search: %v", err)
+	}
+	if len(first) != 0 {
+		t.Fatalf("device-only search returned %d results", len(first))
+	}
+
+	second, err := svc.Search(ctx, "ada", "org-a", "all", 20, "", "", allTypes)
+	if err != nil {
+		t.Fatalf("second search: %v", err)
+	}
+	if len(second) == 0 {
+		t.Fatal("a caller who may see members got the device-only cached result")
 	}
 }

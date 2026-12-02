@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/infrastructure/cache"
 )
@@ -35,13 +36,31 @@ func (s *Service) SetSearchCache(searchCache *cache.Section) {
 }
 
 // key builds a stable cache key from query args.
-func (s *Service) key(query, orgID, resourceType string, limit int, tagFilter, sortBy string) string {
-	return fmt.Sprintf("%s|%s|%s|%d|%s|%s", orgID, resourceType, query, limit, tagFilter, sortBy)
+func (s *Service) key(query, orgID, resourceType string, limit int, tagFilter, sortBy string, allowed map[string]bool) string {
+	return fmt.Sprintf("%s|%s|%s|%d|%s|%s|%s", orgID, resourceType, query, limit, tagFilter, sortBy, allowedKey(allowed))
+}
+
+// allowedKey sorts the allowed result types so two callers with the same reach
+// share a cache entry and two with different reach never do.
+func allowedKey(allowed map[string]bool) string {
+	types := make([]string, 0, len(allowed))
+	for name, ok := range allowed {
+		if ok {
+			types = append(types, name)
+		}
+	}
+	sort.Strings(types)
+
+	return strings.Join(types, ",")
+}
+
+func typeAllowed(allowed map[string]bool, name string) bool {
+	return allowed != nil && allowed[name]
 }
 
 //nolint:gocyclo
-func (s *Service) Search(ctx context.Context, query, orgID, resourceType string, limit int, tagFilter, sortBy string) ([]Result, error) {
-	key := s.key(query, orgID, resourceType, limit, tagFilter, sortBy)
+func (s *Service) Search(ctx context.Context, query, orgID, resourceType string, limit int, tagFilter, sortBy string, allowed map[string]bool) ([]Result, error) {
+	key := s.key(query, orgID, resourceType, limit, tagFilter, sortBy, allowed)
 	if s.searchCache != nil {
 		if cached, ok := s.searchCache.Get(key); ok {
 			if results, ok := cached.([]Result); ok {
@@ -49,7 +68,7 @@ func (s *Service) Search(ctx context.Context, query, orgID, resourceType string,
 			}
 		}
 	}
-	results, err := s.searchNow(ctx, query, orgID, resourceType, limit, tagFilter, sortBy)
+	results, err := s.searchNow(ctx, query, orgID, resourceType, limit, tagFilter, sortBy, allowed)
 	if err != nil {
 		return nil, err
 	}
@@ -60,26 +79,29 @@ func (s *Service) Search(ctx context.Context, query, orgID, resourceType string,
 }
 
 //nolint:gocyclo,unparam
-func (s *Service) searchNow(ctx context.Context, query, orgID, resourceType string, limit int, tagFilter, sortBy string) ([]Result, error) {
+func (s *Service) searchNow(ctx context.Context, query, orgID, resourceType string, limit int, tagFilter, sortBy string, allowed map[string]bool) ([]Result, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 20
 	}
 	pattern := "%" + query + "%"
 
 	var devices, members, commands, events, updates []Result
-	if resourceType == "" || resourceType == "all" || resourceType == "device" {
+	want := func(name string) bool {
+		return resourceType == "" || resourceType == "all" || resourceType == name
+	}
+	if want("device") && typeAllowed(allowed, "device") {
 		devices = s.searchDevices(ctx, orgID, pattern, tagFilter, limit)
 	}
-	if resourceType == "" || resourceType == "all" || resourceType == "member" {
+	if want("member") && typeAllowed(allowed, "member") {
 		members = s.searchMembers(ctx, orgID, pattern, limit)
 	}
-	if resourceType == "" || resourceType == "all" || resourceType == "command" {
+	if want("command") && typeAllowed(allowed, "command") {
 		commands = s.searchCommands(ctx, orgID, pattern, limit)
 	}
-	if resourceType == "" || resourceType == "all" || resourceType == "event" {
+	if want("event") && typeAllowed(allowed, "event") {
 		events = s.searchEvents(ctx, orgID, pattern, limit)
 	}
-	if resourceType == "" || resourceType == "all" || resourceType == "update" {
+	if want("update") && typeAllowed(allowed, "update") {
 		updates = s.searchUpdates(ctx, pattern, limit)
 	}
 

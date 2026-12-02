@@ -17,8 +17,7 @@ export function useServiceAccounts() {
 
 export function useServiceAccountTokens(id: string | undefined, enabled = true) {
   return useGetServiceAccountsIdTokens(id ?? '', {
-    // Token metadata requires service_accounts.write on the server, so a reader
-    // must not fire the request at all — it would just 403.
+
     query: { enabled: Boolean(id) && enabled },
   });
 }

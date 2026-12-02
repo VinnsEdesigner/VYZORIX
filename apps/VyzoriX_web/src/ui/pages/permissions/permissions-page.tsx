@@ -16,8 +16,6 @@ export function PermissionsPage({ tab }: { tab: PermissionsTab }) {
   const organizationId = useCurrentOrganizationId();
   const { t } = useVyzorTranslation();
 
-  // Keeps the permission catalog, members and elevations warm in the local store so the
-  // permissions surfaces paint instantly on the next visit (and offline).
   usePermissionsLocalSync(organizationId);
 
   return (

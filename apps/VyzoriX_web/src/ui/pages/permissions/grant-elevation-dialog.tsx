@@ -17,7 +17,7 @@ import { useCapabilities } from '@/hooks/_shared/use-capabilities';
 import { useDevices } from '@/hooks/device';
 import { useVyzorTranslation } from '@/hooks/i18n';
 import {
-  actionLabelKey,
+  actionSetLabelKey,
   canManageRole,
   isSelf,
   useGrantablePermissions,
@@ -26,6 +26,7 @@ import {
 } from '@/hooks/permissions';
 import { describeError } from '@/lib/error';
 import { notifySuccess } from '@/stores/toast-store';
+import { scopeDisplayLabel } from './permission-scope';
 
 const TTL_OPTIONS = [
   { value: '15', label: '15 minutes' },
@@ -67,27 +68,45 @@ export function GrantElevationDialog({
     [members, capabilities.myRole, currentUser.id],
   );
 
-  const options = useMemo(
+  const resourceGroups = useMemo(() => {
+    const groups = new Map<string, typeof grantable.permissions>();
+    for (const permission of grantable.permissions) {
+      const resource = resourceOf(permission.action);
+      const list = groups.get(resource) ?? [];
+      list.push(permission);
+      groups.set(resource, list);
+    }
+    return groups;
+  }, [grantable.permissions]);
+
+  const resourceOptions = useMemo(
     () =>
-      grantable.permissions.map((permission) => ({
-        value: `${permission.action}|${permission.scope}`,
-        label: `${t(actionLabelKey(permission.action), { defaultValue: permission.action })} · ${permission.scope}`,
-        action: permission.action,
-        scope: permission.scope,
-        source: permission.source,
-      })),
-    [grantable.permissions, t],
+      [...resourceGroups.keys()]
+        .sort()
+        .map((resource) => ({
+          value: resource,
+          label: t(actionSetLabelKey(resource), { defaultValue: resource }),
+        })),
+    [resourceGroups, t],
   );
 
-  const [selection, setSelection] = useState('');
+  const [resource, setResource] = useState('');
+  const [level, setLevel] = useState('');
   const [scope, setScope] = useState('');
   const [ttl, setTtl] = useState('30');
   const [reason, setReason] = useState('');
   const [delegable, setDelegable] = useState(false);
 
-  const selected = options.find((option) => option.value === selection) ?? options[0];
+  const activeResource = resource || resourceOptions[0]?.value || '';
+  const grantsForResource = resourceGroups.get(activeResource) ?? [];
+  const levelOptions = grantsForResource.map((permission) => ({
+    value: levelOf(permission.action),
+    label: t(`permissions.level.${levelOf(permission.action)}`, { defaultValue: levelOf(permission.action) }),
+  }));
+  const activeLevel = level || levelOptions[0]?.value || '';
+  const selected = grantsForResource.find((permission) => levelOf(permission.action) === activeLevel) ?? grantsForResource[0];
   const scopeFamily = selected?.scope.split(':')[0] ?? '';
-  const deviceScope = scopeFamily === 'devices' && selected?.source !== 'delegation';
+  const deviceScope = selected?.scope.startsWith('devices:') && selected?.source !== 'delegation';
   const effectiveScope = deviceScope
     ? scope.startsWith('devices:')
       ? scope
@@ -122,10 +141,15 @@ export function GrantElevationDialog({
     : manageable[0]?.user_id;
   const [userId, setUserId] = useState(initialMember ?? '');
 
-  const chooseAction = (next: string | null) => {
-    const value = next ?? '';
-    setSelection(value);
-    setScope(options.find((option) => option.value === value)?.scope ?? '');
+  const chooseResource = (next: string | null) => {
+    setResource(next ?? '');
+    setLevel('');
+    setScope('');
+  };
+
+  const chooseLevel = (next: string | null) => {
+    setLevel(next ?? '');
+    setScope('');
   };
 
   const member = manageable.find((candidate) => candidate.user_id === userId);
@@ -133,7 +157,6 @@ export function GrantElevationDialog({
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    console.log('SUBMIT', JSON.stringify({ userId, selected: selected?.value, effectiveScope, manageable: manageable.length, options: options.length }));
     if (!userId || !selected) return;
 
     try {
@@ -153,7 +176,6 @@ export function GrantElevationDialog({
     onDismiss();
   };
 
-  console.log('DIALOG', JSON.stringify({ userId, manageable: manageable.length, options: options.length, selected: selected?.value, disabled: manageable.length === 0 || options.length === 0 || !selected || !userId }));
   return (
     <Modal
       title={t('permissions.elevations.dialog.title', { defaultValue: 'Grant temporary access' })}
@@ -170,7 +192,7 @@ export function GrantElevationDialog({
               defaultValue: 'You have no members you can grant access to.',
             })}
           </Text>
-        ) : options.length === 0 ? (
+        ) : resourceOptions.length === 0 ? (
           <Text color="secondary">
             {t('permissions.elevations.dialog.noPermissions', {
               defaultValue: 'You have no permissions you can grant.',
@@ -191,16 +213,25 @@ export function GrantElevationDialog({
               />
             </Field>
             <Field
-              label={t('permissions.elevations.action', { defaultValue: 'Permission' })}
+              label={t('permissions.elevations.resource', { defaultValue: 'Resource' })}
               description={t('permissions.elevations.actionHint', {
                 defaultValue: 'You can only lend a permission you hold or one that was delegated to you.',
               })}
             >
               <Combobox
-                aria-label={t('permissions.elevations.action', { defaultValue: 'Permission' })}
-                value={selected?.value ?? ''}
-                options={options.map((option) => ({ value: option.value, label: option.label }))}
-                onChange={chooseAction}
+                aria-label={t('permissions.elevations.resource', { defaultValue: 'Resource' })}
+                value={activeResource}
+                options={resourceOptions}
+                onChange={chooseResource}
+                isClearable={false}
+              />
+            </Field>
+            <Field label={t('permissions.elevations.level', { defaultValue: 'Level' })}>
+              <Combobox
+                aria-label={t('permissions.elevations.level', { defaultValue: 'Level' })}
+                value={activeLevel}
+                options={levelOptions}
+                onChange={chooseLevel}
                 isClearable={false}
               />
             </Field>
@@ -217,7 +248,7 @@ export function GrantElevationDialog({
                   isClearable={false}
                 />
               ) : (
-                <div className={styles.scopeValue}>{selected?.scope ?? '—'}</div>
+                <div className={styles.scopeValue}>{scopeDisplayLabel(selected?.scope, t)}</div>
               )}
             </Field>
             <Field label={t('permissions.elevations.duration', { defaultValue: 'Duration' })}>
@@ -265,7 +296,7 @@ export function GrantElevationDialog({
             type="submit"
             variant="primary"
             loading={isPending}
-            disabled={manageable.length === 0 || options.length === 0 || !selected || !userId}
+            disabled={manageable.length === 0 || resourceOptions.length === 0 || !selected || !userId}
           >
             {t('permissions.elevations.dialog.submit', { defaultValue: 'Grant' })}
           </Button>
@@ -273,6 +304,16 @@ export function GrantElevationDialog({
       </form>
     </Modal>
   );
+}
+
+function resourceOf(action: string): string {
+  const index = action.lastIndexOf('.');
+  return index > 0 ? action.slice(0, index) : action;
+}
+
+function levelOf(action: string): string {
+  const index = action.lastIndexOf('.');
+  return index > 0 ? action.slice(index + 1) : 'read';
 }
 
 const getStyles = (theme: VyzorixTheme) => ({

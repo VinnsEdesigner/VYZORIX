@@ -5,109 +5,101 @@ package permission
 // passes membership.Role (or another role string). Custom grants are added on
 // top of these defaults by the user's permission evaluator.
 func DefaultScopesForRole(roleName string) ScopedPermissions {
-	devicesAll := WildcardScope(ScopeDevices)
-	updatesAll := WildcardScope(ScopeUpdates)
-	orgAll := WildcardScope(ScopeOrg)
-	telemetryAll := WildcardScope(ScopeTelemetry)
-	diagnosticsAll := WildcardScope(ScopeDiagnostics)
-	inboxAll := WildcardScope(ScopeInbox)
+	viewer := grantsOf(
+		ActionDevicesRead,
+		ActionDevicesCommandsRead,
+		ActionDevicesLogsRead,
+		ActionDevicesTelemetryRead,
+		ActionDevicesDiagnosticsRead,
+		ActionDevicesNotificationsRead,
+		ActionHostedAppsRead,
+		ActionAlertsRead,
+		ActionServiceAccountsRead,
+		ActionAnnotationsRead,
+		ActionUpdatesRead,
+		ActionSettingsRead,
+	)
 
-	var perms ScopedPermissions
+	operator := grantsOf(
+		ActionDevicesWrite,
+		ActionDevicesCommandsWrite,
+	)
 
-	appendViewer := func() {
-		perms = ScopedPermissions{
-			{ActionDeviceRead, devicesAll},
-			{ActionUpdateRead, updatesAll},
-			{ActionSettingsRead, orgAll},
-			{ActionTelemetryRead, telemetryAll},
-			{ActionDiagnosticsRead, diagnosticsAll},
-			{ActionEventsRead, devicesAll},
-			{ActionLogsRead, devicesAll},
-			{ActionConnectionsRead, devicesAll},
-			{ActionStatsRead, orgAll},
-			{ActionSearchRead, orgAll},
-			{ActionAlertRead, orgAll},
-			{ActionNotificationsRead, orgAll},
-			{ActionServiceAccountsRead, orgAll},
-			{ActionAnnotationsRead, orgAll},
-			{ActionConfigVersionsRead, orgAll},
-			// Visibility into supervised apps; starting/stopping them is an
-			// user action.
-			{ActionAppsRead, devicesAll},
-		}
-	}
-	appendUser := func() {
-		perms = append(perms,
-			ScopedPermission{ActionDeviceWrite, devicesAll},
-			ScopedPermission{ActionCommand, devicesAll},
-			ScopedPermission{ActionUpdateRead, updatesAll},
-			ScopedPermission{ActionTelemetryRead, telemetryAll},
-			ScopedPermission{ActionDiagnosticsRead, diagnosticsAll},
-			ScopedPermission{ActionInboxRead, inboxAll},
-			ScopedPermission{ActionInboxWrite, inboxAll},
-			// App lifecycle is routine operations work. Shell and USB are
-			// deliberately absent: both are arbitrary device access, granted to
-			// admins only.
-			ScopedPermission{ActionAppsWrite, devicesAll},
-		)
-	}
-	appendAdmin := func() {
-		perms = append(perms,
-			ScopedPermission{ActionDeviceDelete, devicesAll},
-			ScopedPermission{ActionDeviceAssign, devicesAll},
-			ScopedPermission{ActionUpdateWrite, updatesAll},
-			ScopedPermission{ActionUpdateDelete, updatesAll},
-			ScopedPermission{ActionSettingsWrite, orgAll},
-			ScopedPermission{ActionKeysManage, orgAll},
-			// Provisioning rewrites device configs, so it sits with the other admin
-			// capabilities, not with the viewer/operator defaults above.
-			ScopedPermission{ActionProvisioningRead, orgAll},
-			ScopedPermission{ActionProvisioningWrite, orgAll},
-			ScopedPermission{ActionAuditRead, orgAll},
-			ScopedPermission{ActionTelemetryWrite, telemetryAll},
-			ScopedPermission{ActionMembersRead, orgAll},
-			ScopedPermission{ActionMembersWrite, orgAll},
-			ScopedPermission{ActionMembersDelete, orgAll},
-			ScopedPermission{ActionAlertWrite, orgAll},
-			ScopedPermission{ActionNotificationsWrite, orgAll},
-			ScopedPermission{ActionServiceAccountsWrite, orgAll},
-			ScopedPermission{ActionAnnotationsWrite, orgAll},
-			ScopedPermission{ActionConfigVersionsWrite, orgAll},
-			// Arbitrary device access. A shell is unbounded code execution and a
-			// USB attach can flash external hardware, so both are admin-only and
-			// never implied by the user defaults above.
-			ScopedPermission{ActionShell, devicesAll},
-			ScopedPermission{ActionUsb, devicesAll},
-		)
-	}
-	// super_admin adds exactly one org-scoped action over admin: deploying
-	// applications. Installing what runs on a device is a capability an
-	// organisation's owner must hold, and withholding it from the owner is a gap
-	// rather than a precaution. Its other extra authority (admin.lockout,
-	// admin.impersonate) is instance-scoped, granted by the user's InstanceRole
-	// rather than an org membership — see DefaultScopesForInstanceRole.
+	admin := grantsOf(
+		ActionDevicesDelete,
+		ActionDevicesAssignmentRead,
+		ActionDevicesAssignmentWrite,
+		ActionDevicesAssignmentDelete,
+		ActionDevicesCommandsDelete,
+		ActionDevicesShellRead,
+		ActionDevicesShellWrite,
+		ActionDevicesShellDelete,
+		ActionDevicesUSBRead,
+		ActionDevicesUSBWrite,
+		ActionDevicesUSBDelete,
+		ActionDevicesLogsWrite,
+		ActionDevicesLogsDelete,
+		ActionDevicesTelemetryWrite,
+		ActionDevicesTelemetryDelete,
+		ActionDevicesDiagnosticsWrite,
+		ActionDevicesDiagnosticsDelete,
+		ActionDevicesNotificationsWrite,
+		ActionDevicesNotificationsDelete,
+		ActionAlertsWrite,
+		ActionAlertsDelete,
+		ActionServiceAccountsWrite,
+		ActionServiceAccountsDelete,
+		ActionAnnotationsWrite,
+		ActionAnnotationsDelete,
+		ActionProvisioningRead,
+		ActionProvisioningWrite,
+		ActionProvisioningDelete,
+		ActionUpdatesWrite,
+		ActionUpdatesDelete,
+		ActionMembersRead,
+		ActionMembersWrite,
+		ActionMembersDelete,
+		ActionAuditRead,
+		ActionSettingsWrite,
+		ActionSettingsDelete,
+	)
 
 	switch roleName {
 	case "viewer":
-		appendViewer()
+		return viewer
 	case "operator":
-		appendViewer()
-		appendUser()
+		return append(copyPermissions(viewer), operator...)
 	case "admin":
-		appendViewer()
-		appendUser()
-		appendAdmin()
+		return append(append(copyPermissions(viewer), operator...), admin...)
 	case "super_admin":
-		appendViewer()
-		appendUser()
-		appendAdmin()
-		perms = append(perms, ScopedPermission{ActionDeviceDeploy, devicesAll})
+		// The org owner holds every org action. Hosted app management and
+		// deployment are deliberately not a separate grant: shell already gives
+		// arbitrary device access.
+		return append(append(copyPermissions(viewer), operator...), admin...)
 	default:
 		// Unknown role: fall back to viewer-only (fail to the least privilege).
-		appendViewer()
+		return viewer
 	}
+}
 
-	return perms
+// grantsOf builds a permission set at each action's own wildcard scope. The
+// scope comes from the resource table, so a grant can never be attached to the
+// wrong resource prefix.
+func grantsOf(actions ...Action) ScopedPermissions {
+	out := make(ScopedPermissions, 0, len(actions))
+	for _, action := range actions {
+		out = append(out, ScopedPermission{
+			Action: action,
+			Scope:  WildcardScope(RequiredScope(action)),
+		})
+	}
+	return out
+}
+
+func copyPermissions(in ScopedPermissions) ScopedPermissions {
+	out := make(ScopedPermissions, len(in))
+	copy(out, in)
+	return out
 }
 
 // DefaultTagsForRole returns the capability tags a role holds by default. It is

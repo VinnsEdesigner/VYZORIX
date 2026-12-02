@@ -2,6 +2,7 @@ package organization
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/adapters/response"
 	"github.com/VinnsEdesigner/vyzorix/apps/api/internal/api/middleware"
@@ -71,11 +72,15 @@ func (h *InvitationHandler) Create(c *gin.Context) {
 		OrganizationID string `json:"organizationId"`
 		Email          string `json:"email" binding:"required"`
 		Role           string `json:"role" binding:"required"`
-		Notes          string `json:"notes"`
+		Notes          string `json:"notes" binding:"required"`
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
 		h.presenter.BadRequest(c, "Invalid request body")
+		return
+	}
+	if strings.TrimSpace(req.Notes) == "" {
+		h.presenter.BadRequest(c, "notes is required")
 		return
 	}
 

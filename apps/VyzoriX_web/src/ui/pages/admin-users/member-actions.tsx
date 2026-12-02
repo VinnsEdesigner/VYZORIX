@@ -156,8 +156,6 @@ export function MemberActionPage({ userId, memberId, action, status, memberLabel
   const trimmed = reason.trim();
   const busy = suspend.isPending || reinstate.isPending || remove.isPending;
 
-  // userId, not memberId: the detail route keys on the account id, and the membership
-  // id would make it look up a person who does not exist ("not a member").
   const goBack = () => void navigate({ to: '/admin/users/$userId', params: { userId } as never });
 
   const run = async () => {
@@ -210,7 +208,7 @@ export function MemberActionPage({ userId, memberId, action, status, memberLabel
 
         {!canAct ? (
           <Alert severity="warning" title="Read only">
-            Changing a member requires the members.write permission.
+            You can see this member, but you cannot change them.
           </Alert>
         ) : null}
 

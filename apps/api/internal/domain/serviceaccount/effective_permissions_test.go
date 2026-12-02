@@ -25,7 +25,7 @@ func TestEffectivePermissions_RolesAreTheOnlySource(t *testing.T) {
 	if perms.Grants(permission.ActionSettingsWrite, org) {
 		t.Error("an admin scope must not grant settings.write")
 	}
-	if perms.Grants(permission.ActionDeviceRead, devices) {
+	if perms.Grants(permission.ActionDevicesRead, devices) {
 		t.Error("an admin scope must not grant device.read")
 	}
 
@@ -33,7 +33,7 @@ func TestEffectivePermissions_RolesAreTheOnlySource(t *testing.T) {
 		Scopes: []string{"read"},
 		Roles:  []permission.FixedRoleGrant{{Role: "devices:writer", Scope: permission.ScopeOrgFixed}},
 	}
-	if !withRole.EffectivePermissions().Grants(permission.ActionCommand, devices) {
+	if !withRole.EffectivePermissions().Grants(permission.ActionDevicesCommandsWrite, devices) {
 		t.Error("devices:writer must grant command.execute")
 	}
 
@@ -54,13 +54,13 @@ func TestEffectivePermissions_ReaderIsSubsetOfWriter(t *testing.T) {
 	reader := &Token{Roles: []permission.FixedRoleGrant{{Role: "devices:reader", Scope: permission.ScopeOrgFixed}}}
 	writer := &Token{Roles: []permission.FixedRoleGrant{{Role: "devices:writer", Scope: permission.ScopeOrgFixed}}}
 
-	if !reader.EffectivePermissions().Grants(permission.ActionDeviceRead, devices) {
+	if !reader.EffectivePermissions().Grants(permission.ActionDevicesRead, devices) {
 		t.Fatal("devices:reader must grant device.read")
 	}
-	if !writer.EffectivePermissions().Grants(permission.ActionDeviceRead, devices) {
+	if !writer.EffectivePermissions().Grants(permission.ActionDevicesRead, devices) {
 		t.Error("devices:writer must also grant device.read")
 	}
-	if reader.EffectivePermissions().Grants(permission.ActionCommand, devices) {
+	if reader.EffectivePermissions().Grants(permission.ActionDevicesCommandsWrite, devices) {
 		t.Error("devices:reader must not grant command.execute")
 	}
 }

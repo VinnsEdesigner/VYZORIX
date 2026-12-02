@@ -65,10 +65,10 @@ func TestFixedRoleGrantExpansion(t *testing.T) {
 	if len(perms) == 0 {
 		t.Fatal("devices:writer expanded to nothing")
 	}
-	if !perms.Grants(ActionCommand, WildcardScope(ScopeDevices)) {
+	if !perms.Grants(ActionDevicesCommandsWrite, WildcardScope(ScopeDevices)) {
 		t.Error("devices:writer should grant command.execute on devices")
 	}
-	if perms.Grants(ActionCommand, WildcardScope(ScopeOrg)) {
+	if perms.Grants(ActionDevicesCommandsWrite, WildcardScope(ScopeOrg)) {
 		t.Error("a devices action must not be granted at org scope")
 	}
 
@@ -105,8 +105,8 @@ func TestEveryFixedRoleActionHasScope(t *testing.T) {
 			if RequiredScope(action) == "" {
 				t.Errorf("role %s grants %s, which has no scope mapping", role.ID, action)
 			}
-			if _, ok := actionAccess[action]; !ok {
-				t.Errorf("role %s grants %s, which has no access level", role.ID, action)
+			if _, ok := LevelForAction(action); !ok {
+				t.Errorf("role %s grants %s, which is not a resource action", role.ID, action)
 			}
 		}
 	}

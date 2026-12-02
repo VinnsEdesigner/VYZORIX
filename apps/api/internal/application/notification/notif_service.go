@@ -68,26 +68,42 @@ type SeverityFloorSource interface {
 	NotificationSeverityFloor(ctx context.Context, orgID string) (string, error)
 }
 
+// DeviceNotificationAuthorizer decides whether a member may receive device
+// lifecycle notifications (online/offline/command failed/registration) for one
+// organisation. It is separate from the notification service so delivery does
+// not import the membership and grant stores.
+type DeviceNotificationAuthorizer interface {
+	CanReceiveDeviceNotification(ctx context.Context, orgID, userID string) (bool, error)
+}
+
 // Service handles sending notifications based on user preferences.
 type Service struct {
-	pushRepo        push.Repository
-	severityFloor   SeverityFloorSource
-	userRepo        user.Repository
-	emailService    *email.Service
-	webhookClient   *webhook.Client
-	auditRepo       *infranotification.Repository
-	logger          *slog.Logger
-	httpClient      *http.Client
-	slackWebhookURL string
-	vapidPublicKey  string
-	vapidPrivateKey string
-	vapidSubject    string
-	baseURL         string
+	pushRepo         push.Repository
+	severityFloor    SeverityFloorSource
+	deviceNotifyAuth DeviceNotificationAuthorizer
+	userRepo         user.Repository
+	emailService     *email.Service
+	webhookClient    *webhook.Client
+	auditRepo        *infranotification.Repository
+	logger           *slog.Logger
+	httpClient       *http.Client
+	slackWebhookURL  string
+	vapidPublicKey   string
+	vapidPrivateKey  string
+	vapidSubject     string
+	baseURL          string
 }
 
 // SetSeverityFloorSource wires the organisation notification floor reader.
 func (s *Service) SetSeverityFloorSource(source SeverityFloorSource) {
 	s.severityFloor = source
+}
+
+// SetDeviceNotificationAuthorizer wires the organisation permission check for
+// device lifecycle notifications. Without it, device events are delivered as
+// before; that is only the case for a Service built without the constructor.
+func (s *Service) SetDeviceNotificationAuthorizer(authorizer DeviceNotificationAuthorizer) {
+	s.deviceNotifyAuth = authorizer
 }
 
 // passesSeverityFloor reports whether the event clears the organisation's floor.
@@ -223,6 +239,24 @@ func (s *Service) SendNotification(ctx context.Context, data EventData) error {
 		return nil
 	}
 
+	// Device lifecycle notifications belong to the organisation, so the recipient
+	// must hold devices.notifications.read there. The organisation policy may also
+	// switch the capability off for everyone. Check both before any channel is
+	// chosen: a channel added later must not bypass the permission.
+	if isDeviceNotification(data.EventType) && data.OrganizationID != "" && s.deviceNotifyAuth != nil {
+		allowed, err := s.deviceNotifyAuth.CanReceiveDeviceNotification(ctx, data.OrganizationID, data.UserID)
+		if err != nil {
+			s.logger.Warn("failed to check device notification permission; skipping delivery",
+				"userID", data.UserID, "orgID", data.OrganizationID, "error", err)
+			return nil
+		}
+		if !allowed {
+			s.logger.Debug("device notification suppressed by permission",
+				"userID", data.UserID, "orgID", data.OrganizationID, "eventType", data.EventType)
+			return nil
+		}
+	}
+
 	// The organisation's severity floor is applied before any channel is chosen, so
 	// it suppresses email, Slack, push and webhook alike. Applying it per channel
 	// would let a channel added later forget the check — which is exactly the kind
@@ -293,6 +327,17 @@ func notificationRecipient(data EventData, settings *user.NotificationSettings) 
 		return settings.EmailAddress
 	}
 	return data.UserEmail
+}
+
+// isDeviceNotification reports whether the event belongs to the device
+// notification resource: the four events the Device notifications page owns.
+func isDeviceNotification(eventType EventType) bool {
+	switch eventType {
+	case EventTypeDeviceOnline, EventTypeDeviceOffline, EventTypeCommandFailed, EventTypeRegistrationRequest:
+		return true
+	default:
+		return false
+	}
 }
 
 // eventEnabled reports whether the per-event toggle allows this event type.

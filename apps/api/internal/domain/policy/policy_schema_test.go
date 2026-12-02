@@ -71,13 +71,13 @@ func TestValidateIntBounds(t *testing.T) {
 // organisation may only switch off the capabilities in the declared set, so it
 // cannot invent a denial the guard does not understand.
 func TestValidateListRejectsUnswitchableCapability(t *testing.T) {
-	if err := Validate(KeyDisabledCapabilities, []any{"shell.execute"}); err != nil {
+	if err := Validate(KeyDisabledCapabilities, []any{"devices.shell.write"}); err != nil {
 		t.Fatalf("a switchable capability should be valid: %v", err)
 	}
 	if err := Validate(KeyDisabledCapabilities, []any{"devices.delete"}); !errors.Is(err, ErrValidation) {
 		t.Fatalf("a non-switchable capability must be rejected, got %v", err)
 	}
-	if err := Validate(KeyDisabledCapabilities, "shell.execute"); !errors.Is(err, ErrValidation) {
+	if err := Validate(KeyDisabledCapabilities, "devices.shell.write"); !errors.Is(err, ErrValidation) {
 		t.Fatalf("a bare string must not satisfy a list policy, got %v", err)
 	}
 }
@@ -102,7 +102,7 @@ func TestDecodeRoundTrips(t *testing.T) {
 		t.Fatalf("decoded %v (%T), want 3", value, value)
 	}
 
-	if _, err := Decode(KeyDisabledCapabilities, `["shell.execute"]`); err != nil {
+	if _, err := Decode(KeyDisabledCapabilities, `["devices.shell.write"]`); err != nil {
 		t.Fatalf("decode list: %v", err)
 	}
 

@@ -60,7 +60,7 @@ func TestCapabilityDisabledReadsThePolicy(t *testing.T) {
 	ctx := context.Background()
 
 	if _, err := srv.policyService.Update(ctx, "org-1", "op-1", map[string]any{
-		policy.KeyDisabledCapabilities: []any{"shell.execute"},
+		policy.KeyDisabledCapabilities: []any{string(permission.ActionDevicesShellWrite)},
 	}); err != nil {
 		t.Fatalf("set policy: %v", err)
 	}
@@ -71,21 +71,21 @@ func TestCapabilityDisabledReadsThePolicy(t *testing.T) {
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
 	c.Request = httptest.NewRequest(http.MethodGet, "/", nil)
 
-	disabled, err := srv.capabilityDisabled(c, "org-1", permission.ActionShell)
+	disabled, err := srv.capabilityDisabled(c, "org-1", permission.ActionDevicesShellWrite)
 	if err != nil {
 		t.Fatalf("capabilityDisabled: %v", err)
 	}
 	if !disabled {
-		t.Error("shell.execute should be reported disabled")
+		t.Error("devices.shell.write should be reported disabled")
 	}
 
 	// A capability the organisation did not switch off stays available.
-	other, err := srv.capabilityDisabled(c, "org-1", permission.ActionDeviceRead)
+	other, err := srv.capabilityDisabled(c, "org-1", permission.ActionDevicesRead)
 	if err != nil {
 		t.Fatalf("capabilityDisabled: %v", err)
 	}
 	if other {
-		t.Error("device.read must not be disabled by a shell.execute switch")
+		t.Error("devices.read must not be disabled by a devices.shell.write switch")
 	}
 }
 
@@ -98,7 +98,7 @@ func TestCapabilityDisabledWithNoPolicy(t *testing.T) {
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
 	c.Request = httptest.NewRequest(http.MethodGet, "/", nil)
 
-	disabled, err := srv.capabilityDisabled(c, "org-1", permission.ActionShell)
+	disabled, err := srv.capabilityDisabled(c, "org-1", permission.ActionDevicesShellWrite)
 	if err != nil {
 		t.Fatalf("capabilityDisabled: %v", err)
 	}
@@ -115,21 +115,21 @@ func TestFilterDisabledCapabilitiesRemovesOnlySwitchedOff(t *testing.T) {
 	ctx := context.Background()
 
 	if _, err := srv.policyService.Update(ctx, "org-1", "op-1", map[string]any{
-		policy.KeyDisabledCapabilities: []any{"shell.execute"},
+		policy.KeyDisabledCapabilities: []any{string(permission.ActionDevicesShellWrite)},
 	}); err != nil {
 		t.Fatalf("set policy: %v", err)
 	}
 
 	perms := permission.ScopedPermissions{
-		{Action: permission.ActionShell, Scope: "devices:*"},
-		{Action: permission.ActionCommand, Scope: "devices:*"},
-		{Action: permission.ActionDeviceRead, Scope: "devices:*"},
+		{Action: permission.ActionDevicesShellWrite, Scope: "devices:*"},
+		{Action: permission.ActionDevicesCommandsWrite, Scope: "devices:*"},
+		{Action: permission.ActionDevicesRead, Scope: "devices:*"},
 	}
 
 	got := srv.filterDisabledCapabilities(policyTestContext(), "org-1", perms)
 
 	for _, p := range got {
-		if p.Action == permission.ActionShell {
+		if p.Action == permission.ActionDevicesShellWrite {
 			t.Error("shell.execute should have been filtered out of the capability report")
 		}
 	}
@@ -147,7 +147,7 @@ func TestKillSwitchNeverGrants(t *testing.T) {
 	ctx := context.Background()
 
 	if _, err := srv.policyService.Update(ctx, "org-1", "op-1", map[string]any{
-		policy.KeyDisabledCapabilities: []any{"shell.execute", "command.execute"},
+		policy.KeyDisabledCapabilities: []any{"devices.shell.write", "devices.commands.write"},
 	}); err != nil {
 		t.Fatalf("set policy: %v", err)
 	}
@@ -179,7 +179,7 @@ func TestCapabilityDisabledIsPerRequestCached(t *testing.T) {
 	c.Request = httptest.NewRequest(http.MethodGet, "/", nil)
 
 	// Prime the cache with a policy that disables nothing.
-	if _, err := srv.capabilityDisabled(c, "org-1", permission.ActionShell); err != nil {
+	if _, err := srv.capabilityDisabled(c, "org-1", permission.ActionDevicesShellWrite); err != nil {
 		t.Fatalf("first read: %v", err)
 	}
 
@@ -187,11 +187,11 @@ func TestCapabilityDisabledIsPerRequestCached(t *testing.T) {
 	// the value it already resolved, which is what "per request" means.
 	if _, err := db.DB().ExecContext(ctx,
 		`INSERT INTO organization_policy (organization_id, key, value, updated_by, updated_at) VALUES (?, ?, ?, ?, ?)`,
-		"org-1", policy.KeyDisabledCapabilities, `["shell.execute"]`, "op-1", 1); err != nil {
+		"org-1", policy.KeyDisabledCapabilities, `["devices.shell.write"]`, "op-1", 1); err != nil {
 		t.Fatalf("insert policy: %v", err)
 	}
 
-	disabled, err := srv.capabilityDisabled(c, "org-1", permission.ActionShell)
+	disabled, err := srv.capabilityDisabled(c, "org-1", permission.ActionDevicesShellWrite)
 	if err != nil {
 		t.Fatalf("second read: %v", err)
 	}
@@ -203,7 +203,7 @@ func TestCapabilityDisabledIsPerRequestCached(t *testing.T) {
 	// process.
 	c2, _ := gin.CreateTestContext(httptest.NewRecorder())
 	c2.Request = httptest.NewRequest(http.MethodGet, "/", nil)
-	disabled2, err := srv.capabilityDisabled(c2, "org-1", permission.ActionShell)
+	disabled2, err := srv.capabilityDisabled(c2, "org-1", permission.ActionDevicesShellWrite)
 	if err != nil {
 		t.Fatalf("third read: %v", err)
 	}

@@ -38,32 +38,33 @@ func TestShellAndUsbAreAdminOnly(t *testing.T) {
 		t.Run(tc.role, func(t *testing.T) {
 			perms := permission.DefaultScopesForRole(tc.role)
 
-			if got := perms.Grants(permission.ActionShell, devicesAll); got != tc.shell {
+			if got := perms.Grants(permission.ActionDevicesShellWrite, devicesAll); got != tc.shell {
 				t.Errorf("shell.execute for %s = %v, want %v", tc.role, got, tc.shell)
 			}
-			if got := perms.Grants(permission.ActionUsb, devicesAll); got != tc.usb {
+			if got := perms.Grants(permission.ActionDevicesUSBWrite, devicesAll); got != tc.usb {
 				t.Errorf("usb.attach for %s = %v, want %v", tc.role, got, tc.usb)
 			}
 		})
 	}
 }
 
-// TestAppPermissionsByRole pins the app lifecycle split: users may start and
-// stop supervised apps, viewers may only see them.
-func TestAppPermissionsByRole(t *testing.T) {
+// TestHostedAppAccessByRole pins the app split: hosted application access is
+// read-only for now. Management is shell authority, because a member with a shell
+// can start, stop or replace anything on the device anyway.
+func TestHostedAppAccessByRole(t *testing.T) {
 	devicesAll := permission.WildcardScope(permission.ScopeDevices)
 
-	viewer := permission.DefaultScopesForRole("viewer")
-	if !viewer.Grants(permission.ActionAppsRead, devicesAll) {
-		t.Error("a viewer must be able to list apps")
-	}
-	if viewer.Grants(permission.ActionAppsWrite, devicesAll) {
-		t.Error("a viewer must not be able to start or stop apps")
+	for _, role := range []string{"viewer", "operator", "admin", "super_admin"} {
+		if !permission.DefaultScopesForRole(role).Grants(permission.ActionHostedAppsRead, devicesAll) {
+			t.Errorf("%s must be able to list hosted apps", role)
+		}
 	}
 
-	user := permission.DefaultScopesForRole("operator")
-	if !user.Grants(permission.ActionAppsWrite, devicesAll) {
-		t.Error("an operator must be able to start and stop apps")
+	if permission.DefaultScopesForRole("operator").Grants(permission.ActionDevicesShellWrite, devicesAll) {
+		t.Error("an operator must not hold shell authority")
+	}
+	if !permission.DefaultScopesForRole("admin").Grants(permission.ActionDevicesShellWrite, devicesAll) {
+		t.Error("an admin must hold shell authority")
 	}
 }
 
@@ -73,10 +74,10 @@ func TestShellNotImpliedByCommand(t *testing.T) {
 	devicesAll := permission.WildcardScope(permission.ScopeDevices)
 	user := permission.DefaultScopesForRole("operator")
 
-	if !user.Grants(permission.ActionCommand, devicesAll) {
+	if !user.Grants(permission.ActionDevicesCommandsWrite, devicesAll) {
 		t.Fatal("an operator must be able to execute commands")
 	}
-	if user.Grants(permission.ActionShell, devicesAll) {
+	if user.Grants(permission.ActionDevicesShellWrite, devicesAll) {
 		t.Fatal("command.execute must not imply shell.execute")
 	}
 }
@@ -341,18 +342,18 @@ func grantableActions(t *testing.T) []string {
 	// telemetry, diagnostics and inbox scopes are granted the same way, so the
 	// completeness check must span them too.
 	for _, action := range []permission.Action{
-		permission.ActionDeviceRead, permission.ActionDeviceWrite,
-		permission.ActionDeviceDelete, permission.ActionDeviceAssign,
-		permission.ActionCommand, permission.ActionShell, permission.ActionUsb,
-		permission.ActionDeviceDeploy,
-		permission.ActionAppsRead, permission.ActionAppsWrite,
-		permission.ActionTelemetryRead, permission.ActionTelemetryWrite,
-		permission.ActionDiagnosticsRead,
-		permission.ActionEventsRead, permission.ActionLogsRead,
-		permission.ActionConnectionsRead,
-		permission.ActionInboxRead, permission.ActionInboxWrite,
-		permission.ActionUpdateRead, permission.ActionUpdateWrite,
-		permission.ActionUpdateDelete,
+		permission.ActionDevicesRead, permission.ActionDevicesWrite,
+		permission.ActionDevicesDelete, permission.ActionDevicesAssignmentWrite,
+		permission.ActionDevicesCommandsWrite, permission.ActionDevicesShellWrite, permission.ActionDevicesUSBWrite,
+		permission.ActionDevicesShellWrite,
+		permission.ActionHostedAppsRead, permission.ActionDevicesShellWrite,
+		permission.ActionDevicesTelemetryRead, permission.ActionDevicesTelemetryWrite,
+		permission.ActionDevicesDiagnosticsRead,
+		permission.ActionDevicesLogsRead, permission.ActionDevicesLogsRead,
+		permission.ActionDevicesRead,
+		permission.ActionDevicesRead, permission.ActionDevicesWrite,
+		permission.ActionUpdatesRead, permission.ActionUpdatesWrite,
+		permission.ActionUpdatesDelete,
 	} {
 		out = append(out, string(action))
 	}
@@ -381,19 +382,19 @@ func TestSuperAdminHoldsEveryGrantableAction(t *testing.T) {
 	}
 }
 
-// TestDeployIsSuperAdminOnly pins the one action that separates super_admin from
-// admin. Deploying applications is the organisation owner's capability; an admin
-// does not get it merely by being an admin.
-func TestDeployIsSuperAdminOnly(t *testing.T) {
-	devicesAll := permission.WildcardScope(permission.ScopeDevices)
-
+// TestSuperAdminHoldsTheSameOrgActionsAsAdmin records the deliberate flattening:
+// application deployment is not a separate org action any more. Shell is the
+// arbitrary-device-access gate, and it is already admin-level.
+func TestSuperAdminHoldsTheSameOrgActionsAsAdmin(t *testing.T) {
 	admin := permission.DefaultScopesForRole("admin")
-	if admin.Grants(permission.ActionDeviceDeploy, devicesAll) {
-		t.Error("admin must not hold device.deploy; it is super_admin's")
-	}
-
 	superAdmin := permission.DefaultScopesForRole("super_admin")
-	if !superAdmin.Grants(permission.ActionDeviceDeploy, devicesAll) {
-		t.Error("super_admin must hold device.deploy on devices:*")
+
+	if len(admin) != len(superAdmin) {
+		t.Fatalf("admin has %d org grants, super_admin has %d", len(admin), len(superAdmin))
+	}
+	for _, grant := range admin {
+		if !superAdmin.Grants(grant.Action, grant.Scope) {
+			t.Errorf("super_admin is missing admin grant %s@%s", grant.Action, grant.Scope)
+		}
 	}
 }

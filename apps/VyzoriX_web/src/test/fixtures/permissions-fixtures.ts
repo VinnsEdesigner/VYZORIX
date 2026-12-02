@@ -144,39 +144,37 @@ export function buildInvitations(): InvitationFixture[] {
 
 export function buildCatalog(): CatalogFixture {
   const viewerGrants: GrantFixture[] = [
-    { action: 'device.read', scope: 'devices:*' },
+    { action: 'devices.read', scope: 'devices:*' },
+    { action: 'devices.telemetry.read', scope: 'telemetry:*' },
     { action: 'settings.read', scope: 'org:*' },
-    { action: 'stats.read', scope: 'org:*' },
   ];
   const operatorGrants: GrantFixture[] = [
     ...viewerGrants,
-    { action: 'device.write', scope: 'devices:*' },
-    { action: 'command.execute', scope: 'devices:*' },
-    { action: 'apps.write', scope: 'devices:*' },
+    { action: 'devices.write', scope: 'devices:*' },
+    { action: 'devices.commands.write', scope: 'devices:*' },
   ];
   const adminGrants: GrantFixture[] = [
     ...operatorGrants,
-    { action: 'device.delete', scope: 'devices:*' },
+    { action: 'devices.delete', scope: 'devices:*' },
+    { action: 'devices.shell.write', scope: 'devices:*' },
     { action: 'members.read', scope: 'org:*' },
     { action: 'members.write', scope: 'org:*' },
     { action: 'members.delete', scope: 'org:*' },
     { action: 'audit.read', scope: 'org:*' },
     { action: 'settings.write', scope: 'org:*' },
-    { action: 'shell.execute', scope: 'devices:*' },
   ];
 
   return {
     roles: ['viewer', 'operator', 'admin', 'super_admin'],
     actions: [
-      { action: 'device.read', scope: 'devices', access: 'read' },
-      { action: 'device.write', scope: 'devices', access: 'write' },
-      { action: 'device.delete', scope: 'devices', access: 'admin' },
-      { action: 'command.execute', scope: 'devices', access: 'write' },
-      { action: 'apps.write', scope: 'devices', access: 'write' },
-      { action: 'shell.execute', scope: 'devices', access: 'admin' },
+      { action: 'devices.read', scope: 'devices', access: 'read' },
+      { action: 'devices.write', scope: 'devices', access: 'write' },
+      { action: 'devices.delete', scope: 'devices', access: 'admin' },
+      { action: 'devices.commands.write', scope: 'devices', access: 'write' },
+      { action: 'devices.shell.write', scope: 'devices', access: 'admin' },
+      { action: 'devices.telemetry.read', scope: 'telemetry', access: 'read' },
       { action: 'settings.read', scope: 'org', access: 'read' },
       { action: 'settings.write', scope: 'org', access: 'admin' },
-      { action: 'stats.read', scope: 'org', access: 'read' },
       { action: 'members.read', scope: 'org', access: 'read' },
       { action: 'members.write', scope: 'org', access: 'write' },
       { action: 'members.delete', scope: 'org', access: 'admin' },
@@ -184,12 +182,12 @@ export function buildCatalog(): CatalogFixture {
     ],
     action_sets: [
       {
-        action: 'device.manage',
-        members: ['device.read', 'device.write', 'device.delete', 'device.assign'],
+        action: 'devices',
+        members: ['devices.read', 'devices.write', 'devices.delete'],
         roles: ['admin', 'super_admin'],
       },
       {
-        action: 'members.manage',
+        action: 'members',
         members: ['members.read', 'members.write', 'members.delete'],
         roles: ['admin', 'super_admin'],
       },

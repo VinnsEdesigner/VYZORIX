@@ -338,8 +338,17 @@ func (h *Handler) CreateToken(c *gin.Context) {
 		_ = c.Error(apperrors.NewServerError(apperrors.CodeValidationFailed, "invalid request body: "+err.Error()))
 		return
 	}
-	if req.ServiceID == "" {
-		req.ServiceID = c.Param("id")
+	// The path names the account. A body that names a different one is refused,
+	// so a caller cannot mint a token against another organisation's account.
+	if req.ServiceID != "" && req.ServiceID != c.Param("id") {
+		_ = c.Error(apperrors.NewServerError(apperrors.CodeValidationFailed, "service_id does not match the path"))
+		return
+	}
+	req.ServiceID = c.Param("id")
+	orgID := middleware.GetOrganizationID(c)
+	if _, err := h.service.Get(c.Request.Context(), orgID, req.ServiceID); err != nil {
+		h.writeServiceError(c, err)
+		return
 	}
 	if err := assertGrantable(c, req.BasicRole, toFixedRoleGrants(req.Roles)); err != nil {
 		_ = c.Error(apperrors.NewServerError(apperrors.CodeAuthzInsufficientPermissions, err.Error()))
@@ -436,8 +445,21 @@ func (h *Handler) ListFixedRoles(c *gin.Context) {
 	c.JSON(http.StatusOK, openapi.FixedRoleCatalogResult{
 		Roles:    roles,
 		OrgRoles: orgRoles,
-		Scopes:   []string{string(permission.ScopeOrgFixed), string(permission.ScopeAllFixed)},
+		Scopes:   grantableFixedRoleScopes(c),
 	})
+}
+
+// grantableFixedRoleScopes returns the breadths the caller may attach to a
+// fixed-role grant. An organisation member holds org-scoped authority, so
+// "organization" is the only breadth they can delegate. "all" survives acting
+// in another organisation and is therefore reserved for deployment authority.
+func grantableFixedRoleScopes(c *gin.Context) []string {
+	scopes := []string{string(permission.ScopeOrgFixed)}
+	if user := middleware.GetUserFromContext(c); user != nil && user.InstanceRole == permission.InstanceAdmin {
+		scopes = append(scopes, string(permission.ScopeAllFixed))
+	}
+
+	return scopes
 }
 
 // UpdateTokenRoles handles PATCH /v1/service-accounts/:id/tokens/:token_id.
@@ -513,6 +535,13 @@ func (h *Handler) RotateToken(c *gin.Context) {
 		_ = c.Error(apperrors.NewServerError(apperrors.CodeValidationFailed, "invalid request body: "+err.Error()))
 		return
 	}
+	// Rotation mints a new token, so it must enforce the same ceiling as creation:
+	// without this a caller could rotate an existing token up to a role they do
+	// not hold.
+	if err := assertGrantable(c, req.BasicRole, toFixedRoleGrants(req.Roles)); err != nil {
+		_ = c.Error(apperrors.NewServerError(apperrors.CodeAuthzInsufficientPermissions, err.Error()))
+		return
+	}
 	_, fullKey, err := h.service.RotateToken(c.Request.Context(), c.Param("token_id"), &svcapp.TokenInput{
 		ServiceID: c.Param("id"),
 		Name:      req.Name,
@@ -565,13 +594,27 @@ func assertGrantable(c *gin.Context, basicRole string, roles []permission.FixedR
 		}
 	}
 
+	allowedScopes := grantableFixedRoleScopes(c)
 	for _, grant := range roles {
 		if !evaluator.CanGrantFixedRole(grant.Role) {
 			return fmt.Errorf("you cannot grant %q to a token", grant.Role)
 		}
+		if !containsScope(allowedScopes, string(grant.Scope)) {
+			return fmt.Errorf("you cannot grant %q at that breadth", grant.Role)
+		}
 	}
 
 	return nil
+}
+
+func containsScope(allowed []string, scope string) bool {
+	for _, candidate := range allowed {
+		if candidate == scope {
+			return true
+		}
+	}
+
+	return false
 }
 
 func (h *Handler) writeServiceError(c *gin.Context, err error) {

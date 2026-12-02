@@ -281,6 +281,16 @@ func ProvideNotificationService(
 	return svc
 }
 
+// ProvideDeviceNotificationAuthorizer builds the permission check for device
+// lifecycle notifications.
+func ProvideDeviceNotificationAuthorizer(
+	members *storage.MemberStorage,
+	grants *storage.GrantRepository,
+	policy *orgapplication.PolicyService,
+) *DeviceNotificationAuthorizer {
+	return NewDeviceNotificationAuthorizer(members, grants, policy)
+}
+
 // WireNotificationServiceToProcessor wires the notification service to the event processor.
 func WireNotificationServiceToProcessor(
 	processor *eventapp.Processor,

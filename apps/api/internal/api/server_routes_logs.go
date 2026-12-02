@@ -48,7 +48,7 @@ func (s *Server) setupLogsRoutes(r *gin.RouterGroup) {
 func (s *Server) requireLogScope() gin.HandlerFunc {
 	orgAction := permission.ActionAuditRead
 	orgScope := permission.WildcardScope(permission.ScopeOrg)
-	instanceAction := permission.ActionAuditReadInstance
+	instanceAction := permission.ActionInstanceRead
 	instanceScope := permission.WildcardScope(permission.ScopeInstance)
 
 	// The route can reach either store depending on `scope`; record both so the

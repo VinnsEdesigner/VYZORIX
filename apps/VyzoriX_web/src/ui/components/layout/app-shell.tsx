@@ -377,9 +377,7 @@ const getStyles = (theme: VyzorixTheme, chromeHeight: number) => ({
     '& img': { width: 46, height: 'auto' },
     '&:focus-visible': getFocusStyles(theme),
   }),
-  // The search field already grows to fill the row, so on narrow screens the
-  // spacer is dead weight: it would split the leftover space with the field and
-  // squeeze the organisation picker down to nothing.
+
   spacer: css({
     flex: 1,
     [theme.breakpoints.down('sm')]: {

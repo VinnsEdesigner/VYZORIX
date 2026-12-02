@@ -85,7 +85,7 @@ func Authorize(caller *Caller, dev *device.Device) error {
 
 	// The scope is the device's own id, so a grant on "devices:*" covers it and
 	// one on "devices:D" covers only D (permission.MatchScope).
-	if caller.Permissions.Grants(permission.ActionDeviceDeploy, permission.BuildScope(permission.ScopeDevices, dev.ID)) {
+	if caller.Permissions.Grants(permission.ActionDevicesShellWrite, permission.BuildScope(permission.ScopeDevices, dev.ID)) {
 		return nil
 	}
 

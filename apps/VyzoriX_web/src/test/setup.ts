@@ -45,7 +45,6 @@ beforeEach(() => {
   getDefaultVyzorI18n();
 });
 
-// Recharts' ResponsiveContainer observes its box; jsdom has no ResizeObserver.
 if (typeof globalThis.ResizeObserver === 'undefined') {
   class ResizeObserverStub {
     observe() {}

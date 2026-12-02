@@ -17,6 +17,7 @@ import { describeError } from '@/lib/error';
 import { notifyError, notifySuccess } from '@/stores/toast-store';
 import { filterTableStyles } from '@/ui/components/shared/table';
 import { EmptySurface, StatusSurface } from '@/ui/components/shared/surface-state';
+import { scopeDisplayLabel } from './permission-scope';
 
 export interface TemporaryAccessCardProps {
   organizationId: string;
@@ -141,9 +142,7 @@ export function TemporaryAccessCard({ organizationId, members, onGrant }: Tempor
                         </span>
                       ) : null}
                     </td>
-                    <td className={table.cell}>
-                      <span className={styles.mono}>{elevation.scope}</span>
-                    </td>
+                    <td className={table.cell}>{scopeDisplayLabel(elevation.scope, t)}</td>
                     <td className={table.cell}>
                       {t('permissions.elevations.expiresIn', {
                         defaultValue: 'in {{time}}',
@@ -202,11 +201,6 @@ const getStyles = (theme: VyzorixTheme) => ({
     gap: theme.spacing(2),
     marginBottom: theme.spacing(1.5),
     flexWrap: 'wrap',
-  }),
-  mono: css({
-    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-    fontSize: theme.typography.sm.fontSize,
-    color: theme.colors.text.secondary,
   }),
   delegable: css({
     marginLeft: theme.spacing(1),

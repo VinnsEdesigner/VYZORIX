@@ -77,10 +77,6 @@ describe('OrgPicker row actions', () => {
     fireEvent.click(await screen.findByTestId('org-picker'));
     fireEvent.click(await screen.findByRole('button', { name: 'Actions for Perms Org' }));
 
-    // The action is rendered in the combobox footer, not as a popover nested in a
-    // row: the menu is a modal sheet here, so a nested popover would render behind
-    // it and take the sheet down. The footer only exists while the menu is open, so
-    // finding the button *and* the options proves the sheet survived the click.
     const action = await screen.findByRole('button', { name: /Leave Perms Org/i });
     expect(action).toBeInTheDocument();
     expect(screen.getAllByRole('option').length).toBeGreaterThanOrEqual(2);

@@ -1,68 +1,84 @@
 export const PERMISSION_ROLES = ['viewer', 'operator', 'admin', 'super_admin'] as const;
 export type PermissionRole = (typeof PERMISSION_ROLES)[number];
 
-export const PERMISSION_SCOPES = ['devices', 'org', 'updates', 'telemetry', 'diagnostics', 'inbox'] as const;
+export const PERMISSION_SCOPES = ['devices', 'org', 'updates', 'telemetry', 'diagnostics'] as const;
 export type PermissionScope = (typeof PERMISSION_SCOPES)[number];
 
 export const PERMISSION_ACTIONS = [
-  'alert.read',
-  'alert.write',
+  'alerts.delete',
+  'alerts.read',
+  'alerts.write',
+  'annotations.delete',
   'annotations.read',
   'annotations.write',
-  'apps.read',
-  'apps.write',
   'audit.read',
-  'command.execute',
-  'config_versions.read',
-  'config_versions.write',
-  'connections.read',
-  'device.assign',
-  'device.delete',
-  'device.deploy',
-  'device.read',
-  'device.write',
-  'diagnostics.read',
-  'events.read',
-  'inbox.read',
-  'inbox.write',
-  'keys.manage',
-  'logs.read',
+  'devices.assignment.delete',
+  'devices.assignment.read',
+  'devices.assignment.write',
+  'devices.commands.delete',
+  'devices.commands.read',
+  'devices.commands.write',
+  'devices.delete',
+  'devices.diagnostics.delete',
+  'devices.diagnostics.read',
+  'devices.diagnostics.write',
+  'devices.logs.delete',
+  'devices.logs.read',
+  'devices.logs.write',
+  'devices.notifications.delete',
+  'devices.notifications.read',
+  'devices.notifications.write',
+  'devices.read',
+  'devices.shell.delete',
+  'devices.shell.read',
+  'devices.shell.write',
+  'devices.telemetry.delete',
+  'devices.telemetry.read',
+  'devices.telemetry.write',
+  'devices.usb.delete',
+  'devices.usb.read',
+  'devices.usb.write',
+  'devices.write',
+  'hosted_apps.read',
   'members.delete',
   'members.read',
   'members.write',
-  'notifications.read',
-  'notifications.write',
+  'provisioning.delete',
   'provisioning.read',
   'provisioning.write',
-  'search.read',
+  'service_accounts.delete',
   'service_accounts.read',
   'service_accounts.write',
+  'settings.delete',
   'settings.read',
   'settings.write',
-  'shell.execute',
-  'stats.read',
-  'telemetry.read',
-  'telemetry.write',
-  'update.delete',
-  'update.read',
-  'update.write',
-  'usb.attach',
+  'updates.delete',
+  'updates.read',
+  'updates.write',
 ] as const;
 export type PermissionActionName = (typeof PERMISSION_ACTIONS)[number];
 
+// Grant sets are resource families, not verbs. A set is exactly the levels the
+// resource has — read, write, delete — so there is no `.manage` entry.
 export const ACTION_SETS = [
-  'apps.manage',
-  'command.manage',
-  'device.manage',
-  'inbox.manage',
-  'members.manage',
-  'observability',
-  'org.admin',
-  'settings.manage',
-  'shell.manage',
-  'telemetry.manage',
-  'update.manage',
-  'usb.manage',
+  'alerts',
+  'annotations',
+  'audit',
+  'devices',
+  'devices.assignment',
+  'devices.commands',
+  'devices.diagnostics',
+  'devices.logs',
+  'devices.notifications',
+  'devices.shell',
+  'devices.telemetry',
+  'devices.usb',
+  'hosted_apps',
+  'members',
+  'provisioning',
+  'service_accounts',
+  'settings',
+  'updates',
 ] as const;
 export type PermissionActionSetName = (typeof ACTION_SETS)[number];
 
@@ -79,14 +95,7 @@ export const ACCESS_AUDIT_ACTIONS = [
 ] as const;
 export type AccessAuditActionName = (typeof ACCESS_AUDIT_ACTIONS)[number];
 
-export const PERMISSION_ACTION_GROUPS = [
-  'devices',
-  'org',
-  'telemetry',
-  'diagnostics',
-  'updates',
-  'inbox',
-] as const;
+export const PERMISSION_ACTION_GROUPS = ['devices', 'org', 'updates', 'telemetry', 'diagnostics'] as const;
 
 export function roleLabelKey(role: string): string {
   return `permissions.role.${role}`;

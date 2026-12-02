@@ -62,6 +62,13 @@ function invalidate(queryClient: ReturnType<typeof useQueryClient>, organization
   void queryClient.invalidateQueries({
     queryKey: getGetOrganizationsIdElevationsQueryKey(organizationId, undefined),
   });
+
+  void queryClient.invalidateQueries({
+    predicate: (query) =>
+      query.queryKey.some(
+        (part) => typeof part === 'string' && part.includes(`/organizations/${organizationId}/grantable`),
+      ),
+  });
 }
 
 export function useGrantElevation(organizationId: string | null | undefined) {

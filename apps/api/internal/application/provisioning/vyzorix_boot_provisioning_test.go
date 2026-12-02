@@ -249,7 +249,7 @@ func TestLoadAndApply_CreatesGrant(t *testing.T) {
 	json := `{
 		"organizations": [{"name": "Test Org"}],
 		"users": [{"email": "op1@test.local", "name": "Op1", "password": "p", "org_name": "Test Org", "role": "admin"}],
-		"permission_grants": [{"subject_type": "operator", "subject_id": "op1@test.local", "org_name": "Test Org", "scope": "devices:*", "actions": ["device.read"]}]
+		"permission_grants": [{"subject_type": "operator", "subject_id": "op1@test.local", "org_name": "Test Org", "scope": "devices:*", "actions": ["devices.read"]}]
 	}`
 	path := writeProvisioningFile(t, json)
 	grantRepo := &fakeGrantRepo{}
@@ -268,7 +268,7 @@ func TestLoadAndApply_CreatesGrant(t *testing.T) {
 	if g.Scope != "devices:*" {
 		t.Errorf("expected scope 'devices:*', got %s", g.Scope)
 	}
-	if len(g.Actions) != 1 || g.Actions[0] != permission.ActionDeviceRead {
+	if len(g.Actions) != 1 || g.Actions[0] != permission.ActionDevicesRead {
 		t.Errorf("expected 1 action device.read, got %v", g.Actions)
 	}
 }

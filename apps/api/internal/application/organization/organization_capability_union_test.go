@@ -12,10 +12,10 @@ import (
 // so, or when its schedule is active at the given instant.
 func TestDisabledCapabilitiesFromIsAUnion(t *testing.T) {
 	resolved := map[string]Resolved{
-		policy.KeyDisabledCapabilities: {Value: []any{"command.execute"}},
+		policy.KeyDisabledCapabilities: {Value: []any{"devices.commands.write"}},
 		policy.KeyCapabilitySchedules: {Value: map[string]any{
-			"usb.attach": map[string]any{"mode": "forever"},
-			"shell.execute": map[string]any{
+			"devices.usb.write": map[string]any{"mode": "forever"},
+			"devices.shell.write": map[string]any{
 				"mode": "windowed",
 				"windows": []any{
 					map[string]any{"days": []any{1}, "startMinute": 180, "endMinute": 240},
@@ -28,20 +28,20 @@ func TestDisabledCapabilitiesFromIsAUnion(t *testing.T) {
 	mondayAtNoon := time.Date(2026, 3, 2, 12, 0, 0, 0, time.UTC)
 
 	at3 := DisabledCapabilitiesFrom(resolved, mondayAt3)
-	for _, want := range []string{"command.execute", "usb.attach", "shell.execute"} {
+	for _, want := range []string{"devices.commands.write", "devices.usb.write", "devices.shell.write"} {
 		if !hasAction(at3, want) {
 			t.Errorf("at 03:30 Monday, %s should be off; got %v", want, at3)
 		}
 	}
 
 	atNoon := DisabledCapabilitiesFrom(resolved, mondayAtNoon)
-	if hasAction(atNoon, "shell.execute") {
-		t.Errorf("shell.execute should be available at noon; got %v", atNoon)
+	if hasAction(atNoon, "devices.shell.write") {
+		t.Errorf("devices.shell.write should be available at noon; got %v", atNoon)
 	}
-	if !hasAction(atNoon, "usb.attach") {
+	if !hasAction(atNoon, "devices.usb.write") {
 		t.Errorf("a forever schedule must stay off; got %v", atNoon)
 	}
-	if !hasAction(atNoon, "command.execute") {
+	if !hasAction(atNoon, "devices.commands.write") {
 		t.Errorf("the permanent list must stay off; got %v", atNoon)
 	}
 }

@@ -116,9 +116,7 @@ export const appNav: NavSection[] = [
         text: 'General',
         url: '/admin/provisioning',
         icon: 'settings',
-        // Organisation defaults used to live here as well, which made three
-        // copies of the same panel. The settings page is the canonical one; the
-        // account menu still opens the standalone route for a quick jump.
+
         children: [{ id: 'provisioning', text: 'Provisioning', url: '/admin/provisioning' }],
       },
       {

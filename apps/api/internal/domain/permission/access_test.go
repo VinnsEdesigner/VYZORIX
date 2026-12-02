@@ -2,35 +2,18 @@ package permission
 
 import "testing"
 
-// TestActionAccessClassifiesEveryAction guards the table's completeness: an
-// action missing from actionAccess falls back to AccessAdmin, which would
-// silently deny it. This test fails when a new Action constant is added without
-// a classification, forcing a deliberate decision.
+// TestActionAccessClassifiesEveryAction guards the table's completeness: every
+// catalog action and every personal/bootstrap action must have a classification,
+// so a new action cannot silently fall back to AccessAdmin.
 func TestActionAccessClassifiesEveryAction(t *testing.T) {
-	all := []Action{
-		ActionDeviceRead, ActionDeviceWrite, ActionDeviceDelete, ActionDeviceAssign,
-		ActionCommand, ActionShell, ActionUsb, ActionDeviceDeploy,
-		ActionAppsRead, ActionAppsWrite,
-		ActionTelemetryRead, ActionTelemetryWrite, ActionDiagnosticsRead,
-		ActionEventsRead, ActionLogsRead, ActionConnectionsRead,
-		ActionStatsRead, ActionSearchRead, ActionAlertRead, ActionAlertWrite,
-		ActionNotificationsRead, ActionNotificationsWrite,
-		ActionServiceAccountsRead, ActionServiceAccountsWrite,
-		ActionAnnotationsRead, ActionAnnotationsWrite,
-		ActionConfigVersionsRead, ActionConfigVersionsWrite,
-		ActionInboxRead, ActionInboxWrite,
-		ActionUpdateRead, ActionUpdateWrite, ActionUpdateDelete,
-		ActionSettingsRead, ActionSettingsWrite,
-		ActionMembersRead, ActionMembersWrite, ActionMembersDelete,
-		ActionAuditRead, ActionKeysManage,
-		ActionProvisioningRead, ActionProvisioningWrite,
-		ActionAdminLockout, ActionAdminImpersonate, ActionAdminUsers, ActionOrgList, ActionOrgCreate,
-		ActionAccountRead, ActionAccountWrite, ActionInvitationRead,
-	}
+	all := append(AllActions(), ActionOrgList, ActionOrgCreate,
+		ActionAccountRead, ActionAccountWrite, ActionInvitationRead)
 
 	for _, a := range all {
-		if _, ok := actionAccess[a]; !ok {
-			t.Errorf("action %q has no access classification (would fall back to admin)", a)
+		if _, ok := LevelForAction(a); !ok {
+			if _, ok := nonResourceAccess[a]; !ok {
+				t.Errorf("action %q has no access classification", a)
+			}
 		}
 	}
 }
@@ -52,40 +35,40 @@ func TestScopesSatisfy(t *testing.T) {
 		want   bool
 	}{
 		// Read.
-		{"read may read devices", []string{"read"}, ActionDeviceRead, true},
-		{"read may not write devices", []string{"read"}, ActionDeviceWrite, false},
-		{"read may not delete devices", []string{"read"}, ActionDeviceDelete, false},
+		{"read may read devices", []string{"read"}, ActionDevicesRead, true},
+		{"read may not write devices", []string{"read"}, ActionDevicesWrite, false},
+		{"read may not delete devices", []string{"read"}, ActionDevicesDelete, false},
 
 		// Write.
-		{"write may read", []string{"write"}, ActionDeviceRead, true},
-		{"write may write", []string{"write"}, ActionDeviceWrite, true},
-		{"write may not delete", []string{"write"}, ActionDeviceDelete, false},
+		{"write may read", []string{"write"}, ActionDevicesRead, true},
+		{"write may write", []string{"write"}, ActionDevicesWrite, true},
+		{"write may not delete", []string{"write"}, ActionDevicesDelete, false},
 
 		// Admin.
-		{"admin may read", []string{"admin"}, ActionDeviceRead, true},
-		{"admin may write", []string{"admin"}, ActionDeviceWrite, true},
-		{"admin may delete", []string{"admin"}, ActionDeviceDelete, true},
+		{"admin may read", []string{"admin"}, ActionDevicesRead, true},
+		{"admin may write", []string{"admin"}, ActionDevicesWrite, true},
+		{"admin may delete", []string{"admin"}, ActionDevicesDelete, true},
 
 		// The bug this table fixes: verbs other than .read/.write were never
 		// grantable by the old suffix check.
-		{"write may execute a command", []string{"write"}, ActionCommand, true},
-		{"write may not attach usb", []string{"write"}, ActionUsb, false},
-		{"admin may attach usb", []string{"admin"}, ActionUsb, true},
-		{"admin may open a shell", []string{"admin"}, ActionShell, true},
-		{"write may not open a shell", []string{"write"}, ActionShell, false},
-		{"admin may manage keys", []string{"admin"}, ActionKeysManage, true},
-		{"write may not manage keys", []string{"write"}, ActionKeysManage, false},
-		{"admin may assign devices", []string{"admin"}, ActionDeviceAssign, true},
-		{"write may not assign devices", []string{"write"}, ActionDeviceAssign, false},
+		{"write may execute a command", []string{"write"}, ActionDevicesCommandsWrite, true},
+		{"write may not attach usb", []string{"write"}, ActionDevicesUSBWrite, false},
+		{"admin may attach usb", []string{"admin"}, ActionDevicesUSBWrite, true},
+		{"admin may open a shell", []string{"admin"}, ActionDevicesShellWrite, true},
+		{"write may not open a shell", []string{"write"}, ActionDevicesShellWrite, false},
+		{"admin may manage keys", []string{"admin"}, ActionSettingsWrite, true},
+		{"write may not manage keys", []string{"write"}, ActionSettingsWrite, false},
+		{"admin may assign devices", []string{"admin"}, ActionDevicesAssignmentWrite, true},
+		{"write may not assign devices", []string{"write"}, ActionDevicesAssignmentWrite, false},
 
 		// Multiple scopes: the strongest decides.
-		{"read+admin is admin", []string{"read", "admin"}, ActionDeviceDelete, true},
-		{"read+write is write", []string{"read", "write"}, ActionCommand, true},
+		{"read+admin is admin", []string{"read", "admin"}, ActionDevicesDelete, true},
+		{"read+write is write", []string{"read", "write"}, ActionDevicesCommandsWrite, true},
 
 		// Unknown or empty scopes grant nothing.
-		{"unknown scope grants nothing", []string{"superuser"}, ActionDeviceRead, false},
-		{"no scopes grants nothing", nil, ActionDeviceRead, false},
-		{"empty scope grants nothing", []string{""}, ActionDeviceRead, false},
+		{"unknown scope grants nothing", []string{"superuser"}, ActionDevicesRead, false},
+		{"no scopes grants nothing", nil, ActionDevicesRead, false},
+		{"empty scope grants nothing", []string{""}, ActionDevicesRead, false},
 	}
 
 	for _, tc := range cases {

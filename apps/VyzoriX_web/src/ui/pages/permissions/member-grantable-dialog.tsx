@@ -10,6 +10,7 @@ import {
 import { describeError } from '@/lib/error';
 import { EmptySurface, StatusSurface } from '@/ui/components/shared/surface-state';
 import { filterTableStyles } from '@/ui/components/shared/table';
+import { scopeDisplayLabel } from './permission-scope';
 
 export interface MemberGrantableDialogProps {
   organizationId: string;
@@ -85,9 +86,7 @@ export function MemberGrantableDialog({ organizationId, member, onDismiss }: Mem
                     <td className={table.cell}>
                       {t(actionLabelKey(permission.action), { defaultValue: permission.action })}
                     </td>
-                    <td className={table.cell}>
-                      <span className={styles.mono}>{permission.scope}</span>
-                    </td>
+                    <td className={table.cell}>{scopeDisplayLabel(permission.scope, t)}</td>
                     <td className={table.cell}>{sourceLabel(permission.source)}</td>
                     <td className={table.cell}>
                       {permission.expiresAt ? formatTimestamp(permission.expiresAt) : '—'}
@@ -105,9 +104,4 @@ export function MemberGrantableDialog({ organizationId, member, onDismiss }: Mem
 
 const getStyles = (theme: VyzorixTheme) => ({
   body: css({ display: 'flex', flexDirection: 'column', gap: theme.spacing(2) }),
-  mono: css({
-    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-    fontSize: theme.typography.sm.fontSize,
-    color: theme.colors.text.secondary,
-  }),
 });

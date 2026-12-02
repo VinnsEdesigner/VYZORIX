@@ -6,16 +6,15 @@ import {
   Combobox,
   ConfirmModal,
   EmptyState,
-  Field,
-  Input,
   LoadingPlaceholder,
-  Modal,
   Tabs,
   useStyles2,
   type VyzorixTheme,
 } from '@vyzorix/ui';
 import type { OrgUser } from '@/hooks/admin';
 import { Page } from '@/ui/components/layout';
+import { PermissionButton } from '@/ui/components/shared/permission-action';
+import { InviteMemberModal } from '@/ui/components/shared/invite-member-modal';
 import { SearchInput } from '@/ui/components/shared/search-input';
 import { StatusBadge } from '@/ui/components/shared/status-badge';
 import { UserAvatar } from '@/ui/components/shared/user-avatar';
@@ -24,7 +23,7 @@ import { useDebounce } from '@/hooks/_shared/use-debounce';
 import { useCapabilities } from '@/hooks/_shared/use-capabilities';
 import { useCurrentOrganizationId, useCurrentUser } from '@/hooks/_shared';
 import { useAdminUsers, useAdminUserStats } from '@/hooks/admin';
-import { useInviteMember, useReinstateMember, useRemoveMember } from '@/hooks/organization';
+import { useReinstateMember, useRemoveMember } from '@/hooks/organization';
 import { RowActionsMenu } from '@/ui/pages/admin-provisioning/row-actions-menu';
 import { notifyError, notifySuccess } from '@/stores/toast-store';
 import { formatDate, formatDateTime } from '@/ui/pages/profile/profile-page';
@@ -104,11 +103,9 @@ export function AdminUsersPage() {
       title="Users"
       subTitle="Members of this organisation"
       actions={
-        capabilities.can('members.write') ? (
-          <Button variant="primary" onClick={() => setInviteOpen(true)}>
-            Invite member
-          </Button>
-        ) : null
+        <PermissionButton action="members.write" variant="primary" onClick={() => setInviteOpen(true)}>
+          Invite member
+        </PermissionButton>
       }
     >
       <Tabs
@@ -215,7 +212,7 @@ export function AdminUsersPage() {
       ) : null}
 
       {inviteOpen && organizationId ? (
-        <InviteModal organizationId={organizationId} onDismiss={() => setInviteOpen(false)} />
+        <InviteMemberModal organizationId={organizationId} onDismiss={() => setInviteOpen(false)} />
       ) : null}
     </Page>
   );
@@ -352,66 +349,6 @@ function UserRow({
     });
   }
 }
-
-function InviteModal({ organizationId, onDismiss }: { organizationId: string; onDismiss: () => void }) {
-  const invite = useInviteMember();
-  const [email, setEmail] = useState('');
-  const [role, setRole] = useState('operator');
-
-  const close = () => {
-    setEmail('');
-    setRole('operator');
-    onDismiss();
-  };
-
-  const submit = (event: React.FormEvent) => {
-    event.preventDefault();
-    invite.mutate(
-      { data: { organizationId, email, role } },
-      {
-        onSuccess: () => {
-          notifySuccess('Invitation sent', email);
-          close();
-        },
-        onError: () => notifyError('Could not send invitation', 'Check the address and try again.'),
-      },
-    );
-  };
-
-  return (
-    <Modal title="Invite member" isOpen onDismiss={close} hideCloseButton>
-      <form onSubmit={submit} className={formStyle}>
-        <Field label="Email" required description="They join this organisation only after accepting.">
-          <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
-        </Field>
-        <Field label="Role">
-          <Combobox
-            aria-label="Role"
-            value={role}
-            options={[
-              { value: 'operator', label: 'Operator' },
-              { value: 'viewer', label: 'Viewer' },
-              { value: 'admin', label: 'Administrator' },
-            ]}
-            onChange={(next) => setRole(next ?? 'operator')}
-            isClearable={false}
-          />
-        </Field>
-        <div className={formActionsStyle}>
-          <Button type="button" variant="secondary" onClick={close}>
-            Cancel
-          </Button>
-          <Button type="submit" variant="primary" loading={invite.isPending}>
-            Send invitation
-          </Button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
-const formStyle = css({ display: 'flex', flexDirection: 'column', gap: 16 });
-const formActionsStyle = css({ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 });
 
 const getStyles = (theme: VyzorixTheme) => ({
   tabs: css({ marginBottom: theme.spacing(2) }),

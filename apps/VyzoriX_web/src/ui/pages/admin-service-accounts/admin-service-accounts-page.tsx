@@ -15,6 +15,7 @@ import {
 import type { ServiceAccount } from '@/hooks/service-accounts';
 import { Page } from '@/ui/components/layout';
 import { EmptySurface } from '@/ui/components/shared/surface-state';
+import { PermissionButton } from '@/ui/components/shared/permission-action';
 import { SearchInput } from '@/ui/components/shared/search-input';
 import { StatusBadge } from '@/ui/components/shared/status-badge';
 import { filterTableStyles } from '@/ui/components/shared/table';
@@ -40,9 +41,9 @@ export function AdminServiceAccountsPage() {
       title="Service accounts"
       subTitle="Non-human identities for automation and CI"
       actions={
-        <Button variant="primary" onClick={() => setCreateOpen(true)}>
+        <PermissionButton action="service_accounts.write" variant="primary" onClick={() => setCreateOpen(true)}>
           Add service account
-        </Button>
+        </PermissionButton>
       }
     >
       <div className={table.actionBar}>
@@ -65,9 +66,9 @@ export function AdminServiceAccountsPage() {
           title="No service accounts yet"
           detail="A service account is a non-human identity for automation and CI. It holds its own tokens, so a pipeline never uses a person's credentials."
           actions={
-            <Button variant="primary" onClick={() => setCreateOpen(true)}>
+            <PermissionButton action="service_accounts.write" variant="primary" onClick={() => setCreateOpen(true)}>
               Add service account
-            </Button>
+            </PermissionButton>
           }
         />
       ) : null}
@@ -141,9 +142,7 @@ function ServiceAccountRow({ account, onOpen }: { account: ServiceAccount; onOpe
       </td>
       <td className={table.cell}>
         <div className={table.actions}>
-          {/* The identifier and creation time live here rather than in their own
-              columns: two extra columns pushed the row past a phone's width, and
-              neither value is something you scan for. */}
+
           <Menu
             items={[
               { label: 'ID', value: shortId(account.id) },

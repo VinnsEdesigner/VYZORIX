@@ -90,10 +90,7 @@ export function RetentionPolicyTab() {
   return (
     <>
       {readOnly ? (
-        <InfoBox title="Read only">
-          You can see how long this organisation keeps its data, but changing it requires the
-          settings.write permission.
-        </InfoBox>
+        <InfoBox title="Read only">You can see how long this organisation keeps its data.</InfoBox>
       ) : null}
 
       <section className={styles.panel}>

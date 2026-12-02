@@ -9,8 +9,8 @@ type ActionInfo struct {
 	Access AccessLevel
 }
 
-// ActionSetInfo describes one aggregate action and the roles whose defaults
-// cover every member action.
+// ActionSetInfo describes one grant set and the roles whose defaults cover
+// every member action.
 type ActionSetInfo struct {
 	Action  Action
 	Members []Action
@@ -41,22 +41,18 @@ func RoleLadder() []string {
 	return out
 }
 
-// AllActions returns every base org-scoped action, sorted by name. Instance and
-// personal actions are excluded because they are not org permissions.
+// AllActions returns every org-visible concrete action, sorted by name.
+// Instance and personal actions are excluded because they are not org
+// permissions.
 func AllActions() []Action {
-	out := make([]Action, 0, len(actionScope))
-	for action := range actionScope {
-		out = append(out, action)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
-	return out
-}
-
-// AllActionSets returns every aggregate action, sorted by name.
-func AllActionSets() []Action {
-	out := make([]Action, 0, len(actionSets))
-	for action := range actionSets {
-		out = append(out, action)
+	out := make([]Action, 0, 48)
+	for _, spec := range ResourceSpecs() {
+		if spec.Scope == ScopeInstance || spec.Scope == ScopePersonal {
+			continue
+		}
+		for _, level := range spec.Levels {
+			out = append(out, Action(string(spec.Resource)+"."+string(level)))
+		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
 	return out
@@ -67,7 +63,7 @@ func AllActionSets() []Action {
 func BuildCatalog() Catalog {
 	roles := RoleLadder()
 
-	actions := make([]ActionInfo, 0, len(actionScope))
+	actions := make([]ActionInfo, 0, len(AllActions()))
 	for _, action := range AllActions() {
 		actions = append(actions, ActionInfo{
 			Action: action,

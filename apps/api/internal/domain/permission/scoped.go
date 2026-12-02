@@ -8,128 +8,18 @@ package permission
 
 import "strings"
 
-// Action is a resource-scoped operation, for example "device.command".
+// Action is a resource-scoped operation, for example "devices.read". Resource
+// actions are declared in resources.go; the constants here are the three axes
+// that are not organisation resources.
 type Action string
 
 const (
-	// Device resource actions.
-	ActionDeviceRead   Action = "device.read"
-	ActionDeviceWrite  Action = "device.write"
-	ActionDeviceDelete Action = "device.delete"
-	ActionDeviceAssign Action = "device.assign"
+	// Org bootstrap: held by every authenticated account so a new user can list
+	// and create their first organisation. Deployment-scoped, never an org grant.
+	ActionOrgList   Action = "org.list"
+	ActionOrgCreate Action = "org.create"
 
-	// Command execution on a device.
-	ActionCommand Action = "command.execute"
-
-	// Interactive shell access to a device. Deliberately separate from
-	// ActionCommand: a shell is arbitrary, stateful code execution, so it is
-	// granted on its own and never implied by command.execute.
-	ActionShell Action = "shell.execute"
-
-	// USB session access: read, write and flash an external device over OTG.
-	// Separate from shell.execute because the two are different capabilities;
-	// holding one must not imply the other.
-	ActionUsb Action = "usb.attach"
-
-	// Supervised applications on a device: list them, and start/stop them.
-	ActionAppsRead  Action = "apps.read"
-	ActionAppsWrite Action = "apps.write"
-
-	// Declarative deployment of what runs on a device. Deliberately separate
-	// from apps.read/apps.write and in no action set: deploy changes what code
-	// runs, so the grant that lets a user observe an app must not also let
-	// them install one. Granted explicitly, or not at all.
-	ActionDeviceDeploy Action = "device.deploy"
-
-	// Telemetry: query device telemetry history, latest, stats, export.
-	ActionTelemetryRead  Action = "telemetry.read"
-	ActionTelemetryWrite Action = "telemetry.write"
-
-	// Diagnostics: inspect device state and view diagnostic timelines.
-	ActionDiagnosticsRead Action = "diagnostics.read"
-
-	// Device events and logs: view the event/log timeline for a device.
-	ActionEventsRead Action = "events.read"
-	ActionLogsRead   Action = "logs.read"
-
-	// Connection status: view device WebSocket/FCM connection state and metrics.
-	ActionConnectionsRead Action = "connections.read"
-
-	// Cluster stats: aggregate dashboard/cluster health and utilization metrics.
-	ActionStatsRead  Action = "stats.read"
-	ActionSearchRead Action = "search.read"
-
-	// Alerting: view and manage org-scoped alert rules.
-	ActionAlertRead  Action = "alert.read"
-	ActionAlertWrite Action = "alert.write"
-
-	// Notifications: manage contact points and view delivery log.
-	ActionNotificationsRead  Action = "notifications.read"
-	ActionNotificationsWrite Action = "notifications.write"
-
-	// Service accounts: manage automation identities and their tokens.
-	ActionServiceAccountsRead  Action = "service_accounts.read"
-	ActionServiceAccountsWrite Action = "service_accounts.write"
-
-	// Annotations: mark fleet timeline events.
-	ActionAnnotationsRead  Action = "annotations.read"
-	ActionAnnotationsWrite Action = "annotations.write"
-
-	// Config versions: view and restore org config history.
-	ActionConfigVersionsRead  Action = "config_versions.read"
-	ActionConfigVersionsWrite Action = "config_versions.write"
-
-	// Device inbox: view/approve device registration inbox entries.
-	ActionInboxRead  Action = "inbox.read"
-	ActionInboxWrite Action = "inbox.write"
-
-	// Update management actions.
-	ActionUpdateRead   Action = "update.read"
-	ActionUpdateWrite  Action = "update.write"
-	ActionUpdateDelete Action = "update.delete"
-
-	// Settings, keys, members, audit, and admin actions.
-	ActionSettingsRead  Action = "settings.read"
-	ActionSettingsWrite Action = "settings.write"
-	ActionMembersRead   Action = "members.read"
-	ActionMembersWrite  Action = "members.write"
-	ActionMembersDelete Action = "members.delete"
-	ActionAuditRead     Action = "audit.read"
-	ActionKeysManage    Action = "keys.manage"
-
-	// Provisioning: view and manage the git repositories that converge device
-	// configs. Write access can rewrite any device's config, so it is admin
-	// authority — the same blast radius as fleet-wide deploy.
-	ActionProvisioningRead  Action = "provisioning.read"
-	ActionProvisioningWrite Action = "provisioning.write"
-
-	// Instance-scoped actions. Their resource is the deployment, not an
-	// organisation, so they are granted on ScopeInstance and never satisfy an
-	// org-scoped check. admin.lockout locks a user out of the deployment;
-	// admin.impersonate assumes a user's full membership set, which crosses orgs.
-	// The org-local sibling is members.write (suspend/reinstate a member of this org).
-	ActionAdminLockout     Action = "admin.lockout"
-	ActionAdminImpersonate Action = "admin.impersonate"
-	ActionOrgList          Action = "org.list"
-	ActionOrgCreate        Action = "org.create"
-
-	// ActionAdminUsers governs the account itself: disabling, re-enabling or
-	// deleting a person. An account outlives any single organisation, so this is
-	// deployment authority, not org authority. The org-local siblings are
-	// members.write (suspend/reinstate a membership) and members.delete (remove a
-	// membership), which act on the membership and leave the account intact.
-	ActionAdminUsers Action = "admin.users"
-
-	// ActionAuditReadInstance governs reading the deployment's activity log, which spans
-	// organisations. It is the one action an instance *viewer* holds: seeing what happened
-	// across the deployment is a legitimate read that does not imply the power to change it.
-	// The org-scoped sibling is audit.read, which reads one organisation.
-	ActionAuditReadInstance Action = "audit.read.instance"
-
-	// Personal-scoped actions. Their resource is the caller's own account, so
-	// they are granted on ScopePersonal and never satisfy an org-scoped check.
-	// The same action name may appear at org scope (settings.write on org:*);
-	// the scope is what tells the two stores apart.
+	// Personal: the caller's own account. Identity-derived, never an org grant.
 	ActionAccountRead    Action = "account.read"
 	ActionAccountWrite   Action = "account.write"
 	ActionInvitationRead Action = "invitation.read"

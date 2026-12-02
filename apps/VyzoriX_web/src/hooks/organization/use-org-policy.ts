@@ -29,7 +29,7 @@ export interface CapabilitySchedule {
 
 export const CAPABILITY_UI = [
   {
-    action: 'shell.execute',
+    action: 'devices.shell.write',
     slug: 'terminal',
     title: 'Interactive terminal',
     summary: 'A live shell on a device, and the recordings of those sessions.',
@@ -37,7 +37,7 @@ export const CAPABILITY_UI = [
       'An interactive terminal is a live, stateful shell on the device. Anything typed runs with the device’s own permissions, the output streams back as it happens, and the session is recorded. Switching it off closes the terminal and removes access to past recordings, for every member whatever their role.',
   },
   {
-    action: 'command.execute',
+    action: 'devices.commands.write',
     slug: 'commands',
     title: 'Device commands',
     summary: 'Sending one-off instructions to a device and reading their results.',
@@ -45,7 +45,7 @@ export const CAPABILITY_UI = [
       'A command is a single instruction handed to a device and answered once: read its status, wake it, or run one shell command and return the output. It is not a live session — the instruction is authorised, signed and delivered, then the device reports back. Switching commands off stops every member sending new ones. Commands already dispatched are not recalled.',
   },
   {
-    action: 'usb.attach',
+    action: 'devices.usb.write',
     slug: 'usb',
     title: 'External device access',
     summary: 'Reading, writing and flashing hardware attached to a device.',
@@ -53,12 +53,12 @@ export const CAPABILITY_UI = [
       'This covers the USB session on a device’s OTG bus: whatever is plugged in can be read, written and flashed from the console. It is the capability that crosses from the device’s own filesystem onto external hardware, so it is the one to close where attached devices are not permitted. Switching it off withdraws the session; a device already attested is not detached.',
   },
   {
-    action: 'device.deploy',
-    slug: 'app-hosting',
-    title: 'Application hosting',
-    summary: 'Installing and running applications on a device, and updating them.',
+    action: 'devices.notifications.read',
+    slug: 'device-notifications',
+    title: 'Device notifications',
+    summary: 'Online, offline, registration and command-failure notifications.',
     description:
-      'Deploying installs an application on the device’s container and starts it: which app, the command that runs it, the port it listens on, and whether it starts on its own. An update replaces the running version. Switching this off stops new applications and updates reaching devices. Applications already installed keep running unchanged.',
+      'These are the device lifecycle messages the console shows for a device: it came online or went offline, a registration is waiting for approval, or a command failed. Switching them off suppresses delivery for every member in the organisation, whatever their role. The device keeps reporting; only the notification is withheld.',
   },
 ] as const;
 

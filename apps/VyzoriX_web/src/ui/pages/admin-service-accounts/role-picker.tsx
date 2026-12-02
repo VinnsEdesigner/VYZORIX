@@ -6,6 +6,11 @@ import { useServiceAccountRoleCatalog } from '@/hooks/service-accounts';
 
 export type FixedRoleScope = 'organization' | 'all';
 
+const SCOPE_LABELS: Record<string, string> = {
+  organization: 'Organization',
+  all: 'All organizations',
+};
+
 export interface RolePickerProps {
   basicRole: string;
   onBasicRoleChange: (role: string) => void;
@@ -35,6 +40,12 @@ export function RolePicker({ basicRole, onBasicRoleChange, roles, onRolesChange 
       </div>
     );
   }
+
+  const scopes = useMemo<FixedRoleScope[]>(() => {
+    const offered = (catalog.data?.scopes ?? []) as FixedRoleScope[];
+    const granted = roles.map((grant) => grant.scope as FixedRoleScope);
+    return [...new Set([...offered, ...granted])].filter((scope): scope is FixedRoleScope => Boolean(scope));
+  }, [catalog.data, roles]);
 
   const has = (role: string, scope: FixedRoleScope) =>
     roles.some((grant) => grant.role === role && grant.scope === scope);
@@ -78,16 +89,14 @@ export function RolePicker({ basicRole, onBasicRoleChange, roles, onRolesChange 
                   {entry.id.split(':')[1]?.replace(/^\w/, (c) => c.toUpperCase())} · {entry.access}
                 </span>
                 <div className={styles.scopeRow}>
-                  <Checkbox
-                    label="Organization"
-                    checked={has(entry.id, 'organization')}
-                    onChange={(event) => toggle(entry.id, 'organization', event.currentTarget.checked)}
-                  />
-                  <Checkbox
-                    label="All"
-                    checked={has(entry.id, 'all')}
-                    onChange={(event) => toggle(entry.id, 'all', event.currentTarget.checked)}
-                  />
+                  {scopes.map((scope) => (
+                    <Checkbox
+                      key={scope}
+                      label={SCOPE_LABELS[scope] ?? scope}
+                      checked={has(entry.id, scope)}
+                      onChange={(event) => toggle(entry.id, scope, event.currentTarget.checked)}
+                    />
+                  ))}
                 </div>
               </div>
             ))}

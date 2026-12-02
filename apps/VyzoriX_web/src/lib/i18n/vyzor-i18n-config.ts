@@ -1,6 +1,7 @@
 import { createInstance, type i18n as I18nInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { vyzorCommonEn } from './locales/en/vyzor-common-en';
+import { permissionsEn } from './locales/en/vyzor-permissions-en';
 import { vyzorUpdatesEn } from './locales/en/vyzor-updates-en';
 import { loadLocaleInto } from './vyzor-i18n-loader';
 import { VYZOR_I18N_NAMESPACES } from './vyzor-i18n-types';
@@ -20,7 +21,8 @@ export function createVyzorI18n(): I18nInstance {
   instance.use(initReactI18next).init({
     resources: {
       en: {
-        common: vyzorCommonEn as unknown as Record<string, string>,
+
+        common: { ...vyzorCommonEn, ...permissionsEn } as unknown as Record<string, string>,
         updates: vyzorUpdatesEn as unknown as Record<string, string>,
       },
     },

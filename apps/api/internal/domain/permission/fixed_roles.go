@@ -37,38 +37,44 @@ type FixedRole struct {
 var fixedRoleCatalog = []FixedRole{
 	{
 		ID: "devices:reader", Group: "Devices", Access: AccessRead,
-		Actions: []Action{ActionDeviceRead, ActionAppsRead, ActionEventsRead, ActionLogsRead, ActionConnectionsRead},
+		Actions: []Action{
+			ActionDevicesRead, ActionDevicesLogsRead, ActionDevicesTelemetryRead,
+			ActionDevicesDiagnosticsRead, ActionDevicesCommandsRead,
+			ActionDevicesNotificationsRead, ActionHostedAppsRead,
+		},
 	},
 	{
 		ID: "devices:writer", Group: "Devices", Access: AccessWrite,
 		Actions: []Action{
-			ActionDeviceRead, ActionAppsRead, ActionEventsRead, ActionLogsRead, ActionConnectionsRead,
-			ActionDeviceWrite, ActionAppsWrite, ActionCommand, ActionInboxRead, ActionInboxWrite,
+			ActionDevicesRead, ActionDevicesLogsRead, ActionDevicesTelemetryRead,
+			ActionDevicesDiagnosticsRead, ActionDevicesCommandsRead,
+			ActionDevicesNotificationsRead, ActionHostedAppsRead,
+			ActionDevicesWrite, ActionDevicesCommandsWrite,
 		},
 	},
 	{
 		ID: "telemetry:reader", Group: "Telemetry", Access: AccessRead,
-		Actions: []Action{ActionTelemetryRead, ActionDiagnosticsRead, ActionStatsRead},
+		Actions: []Action{ActionDevicesTelemetryRead, ActionDevicesDiagnosticsRead},
 	},
 	{
 		ID: "telemetry:writer", Group: "Telemetry", Access: AccessWrite,
-		Actions: []Action{ActionTelemetryRead, ActionDiagnosticsRead, ActionStatsRead, ActionTelemetryWrite},
+		Actions: []Action{ActionDevicesTelemetryRead, ActionDevicesDiagnosticsRead, ActionDevicesTelemetryWrite},
 	},
 	{
 		ID: "alerting:reader", Group: "Alerting", Access: AccessRead,
-		Actions: []Action{ActionAlertRead},
+		Actions: []Action{ActionAlertsRead},
 	},
 	{
 		ID: "alerting:writer", Group: "Alerting", Access: AccessWrite,
-		Actions: []Action{ActionAlertRead, ActionAlertWrite},
+		Actions: []Action{ActionAlertsRead, ActionAlertsWrite},
 	},
 	{
 		ID: "updates:reader", Group: "Updates", Access: AccessRead,
-		Actions: []Action{ActionUpdateRead},
+		Actions: []Action{ActionUpdatesRead},
 	},
 	{
 		ID: "updates:writer", Group: "Updates", Access: AccessWrite,
-		Actions: []Action{ActionUpdateRead, ActionUpdateWrite},
+		Actions: []Action{ActionUpdatesRead, ActionUpdatesWrite},
 	},
 	{
 		ID: "annotations:reader", Group: "Annotations", Access: AccessRead,
@@ -80,11 +86,11 @@ var fixedRoleCatalog = []FixedRole{
 	},
 	{
 		ID: "settings:reader", Group: "Settings", Access: AccessRead,
-		Actions: []Action{ActionSettingsRead, ActionConfigVersionsRead},
+		Actions: []Action{ActionSettingsRead, ActionProvisioningRead},
 	},
 	{
 		ID: "settings:writer", Group: "Settings", Access: AccessWrite,
-		Actions: []Action{ActionSettingsRead, ActionConfigVersionsRead, ActionSettingsWrite, ActionConfigVersionsWrite},
+		Actions: []Action{ActionSettingsRead, ActionProvisioningRead, ActionSettingsWrite, ActionProvisioningWrite},
 	},
 	{
 		ID: "members:reader", Group: "User administration", Access: AccessRead,
@@ -96,11 +102,11 @@ var fixedRoleCatalog = []FixedRole{
 	},
 	{
 		ID: "notifications:reader", Group: "Notifications", Access: AccessRead,
-		Actions: []Action{ActionNotificationsRead},
+		Actions: []Action{ActionDevicesNotificationsRead},
 	},
 	{
 		ID: "notifications:writer", Group: "Notifications", Access: AccessWrite,
-		Actions: []Action{ActionNotificationsRead, ActionNotificationsWrite},
+		Actions: []Action{ActionDevicesNotificationsRead, ActionDevicesNotificationsWrite},
 	},
 }
 

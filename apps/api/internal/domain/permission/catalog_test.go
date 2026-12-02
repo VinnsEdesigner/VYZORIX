@@ -6,13 +6,26 @@ import (
 	"testing"
 )
 
-// TestAllActionsMatchesScopeTable is the completeness guard: the catalog is
-// derived from actionScope, so an action with no scope is not an org permission
-// and must not appear, while every scoped action must appear exactly once.
-func TestAllActionsMatchesScopeTable(t *testing.T) {
-	want := make([]string, 0, len(actionScope))
-	for action := range actionScope {
-		want = append(want, string(action))
+func catalogActions() map[Action]struct{} {
+	out := make(map[Action]struct{}, len(AllActions()))
+	for _, action := range AllActions() {
+		out[action] = struct{}{}
+	}
+	return out
+}
+
+// TestAllActionsMatchesResourceSpecs is the completeness guard: every org-level
+// action declared by a resource appears in the catalog exactly once, and no
+// instance/personal action leaks into it.
+func TestAllActionsMatchesResourceSpecs(t *testing.T) {
+	want := make([]string, 0, 48)
+	for _, spec := range ResourceSpecs() {
+		if spec.Scope == ScopeInstance || spec.Scope == ScopePersonal {
+			continue
+		}
+		for _, level := range spec.Levels {
+			want = append(want, string(spec.Resource)+"."+string(level))
+		}
 	}
 	sort.Strings(want)
 
@@ -28,8 +41,8 @@ func TestAllActionsMatchesScopeTable(t *testing.T) {
 
 func TestEveryCatalogActionIsClassified(t *testing.T) {
 	for _, action := range AllActions() {
-		if _, ok := actionAccess[action]; !ok {
-			t.Errorf("%s has no access classification", action)
+		if _, ok := LevelForAction(action); !ok {
+			t.Errorf("%s is not a resource action", action)
 		}
 		if RequiredScope(action) == "" {
 			t.Errorf("%s has no scope", action)
@@ -41,14 +54,11 @@ func TestEveryCatalogActionIsClassified(t *testing.T) {
 }
 
 func TestRoleDefaultsReferenceCatalogActions(t *testing.T) {
-	catalogActions := make(map[Action]struct{}, len(actionScope))
-	for _, action := range AllActions() {
-		catalogActions[action] = struct{}{}
-	}
+	actions := catalogActions()
 
 	for _, defaults := range BuildCatalog().RoleDefaults {
 		for _, grant := range defaults.Grants {
-			if _, ok := catalogActions[grant.Action]; !ok {
+			if _, ok := actions[grant.Action]; !ok {
 				t.Errorf("role %s grants %s, which is not an org-scoped catalog action", defaults.Role, grant.Action)
 			}
 			if !ValidScope(grant.Scope) {
@@ -63,40 +73,68 @@ func TestRoleDefaultsReferenceCatalogActions(t *testing.T) {
 }
 
 func TestActionSetsReferenceCatalogActions(t *testing.T) {
-	catalogActions := make(map[Action]struct{}, len(actionScope))
-	for _, action := range AllActions() {
-		catalogActions[action] = struct{}{}
-	}
+	actions := catalogActions()
 
 	for _, set := range BuildCatalog().ActionSets {
 		if len(set.Members) == 0 {
-			t.Errorf("action set %s has no members", set.Action)
+			t.Errorf("resource %s has no levels", set.Action)
 		}
 		for _, member := range set.Members {
-			if _, ok := catalogActions[member]; !ok {
-				t.Errorf("action set %s contains %s, which is not a catalog action", set.Action, member)
+			if _, ok := actions[member]; !ok {
+				t.Errorf("resource %s contains %s, which is not a catalog action", set.Action, member)
 			}
+		}
+	}
+}
+
+// TestActionSetsAreDisjoint is the "no duplicate logic" guard: an action may
+// belong to only one resource row.
+func TestActionSetsAreDisjoint(t *testing.T) {
+	owner := map[Action]Action{}
+	for _, set := range BuildCatalog().ActionSets {
+		for _, member := range set.Members {
+			if previous, ok := owner[member]; ok {
+				t.Errorf("%s appears in both %s and %s", member, previous, set.Action)
+			}
+			owner[member] = set.Action
+		}
+	}
+}
+
+// TestRoleDefaultsHaveNoDuplicateGrants keeps every role's default set free of
+// repeated (action, scope) rows.
+func TestRoleDefaultsHaveNoDuplicateGrants(t *testing.T) {
+	for _, role := range RoleLadder() {
+		seen := map[ScopedPermission]struct{}{}
+		for _, grant := range DefaultScopesForRole(role) {
+			if _, ok := seen[grant]; ok {
+				t.Errorf("%s grants %s@%s more than once", role, grant.Action, grant.Scope)
+			}
+			seen[grant] = struct{}{}
 		}
 	}
 }
 
 func TestActionSetCoverage(t *testing.T) {
 	cases := map[Action][]string{
-		ActionSetDeviceManage:  {"admin", "super_admin"},
-		ActionSetUpdateManage:  {"admin", "super_admin"},
-		ActionSetMembersManage: {"admin", "super_admin"},
-		ActionSetSettingsManage: {
-			"admin", "super_admin",
-		},
-		ActionSetCommandManage: {"operator", "admin", "super_admin"},
-		ActionSetShellManage:   {"admin", "super_admin"},
-		ActionSetUsbManage:     {"admin", "super_admin"},
-		ActionSetAppsManage:    {"operator", "admin", "super_admin"},
-		ActionSetTelemetryManage: {
-			"admin", "super_admin",
-		},
-		ActionSetObservability: {"viewer", "operator", "admin", "super_admin"},
-		ActionSetInboxManage:   {"operator", "admin", "super_admin"},
+		Action(ResourceDevices):              {"admin", "super_admin"},
+		Action(ResourceDevicesAssignment):    {"admin", "super_admin"},
+		Action(ResourceDevicesCommands):      {"admin", "super_admin"},
+		Action(ResourceDevicesShell):         {"admin", "super_admin"},
+		Action(ResourceDevicesUSB):           {"admin", "super_admin"},
+		Action(ResourceDevicesTelemetry):     {"admin", "super_admin"},
+		Action(ResourceDevicesDiagnostics):   {"admin", "super_admin"},
+		Action(ResourceDevicesLogs):          {"admin", "super_admin"},
+		Action(ResourceDevicesNotifications): {"admin", "super_admin"},
+		Action(ResourceHostedApps):           {"viewer", "operator", "admin", "super_admin"},
+		Action(ResourceAlerts):               {"admin", "super_admin"},
+		Action(ResourceServiceAccounts):      {"admin", "super_admin"},
+		Action(ResourceAnnotations):          {"admin", "super_admin"},
+		Action(ResourceProvisioning):         {"admin", "super_admin"},
+		Action(ResourceUpdates):              {"admin", "super_admin"},
+		Action(ResourceMembers):              {"admin", "super_admin"},
+		Action(ResourceAudit):                {"admin", "super_admin"},
+		Action(ResourceSettings):             {"admin", "super_admin"},
 	}
 
 	got := make(map[Action][]string, len(cases))

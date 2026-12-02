@@ -119,7 +119,7 @@ func deployCaller() *Caller {
 		Authenticated: true,
 		OrgID:         "org_01H",
 		Permissions: permission.ScopedPermissions{
-			{Action: permission.ActionDeviceDeploy, Scope: "devices:d_01H"},
+			{Action: permission.ActionDevicesShellWrite, Scope: "devices:d_01H"},
 		},
 	}
 }
