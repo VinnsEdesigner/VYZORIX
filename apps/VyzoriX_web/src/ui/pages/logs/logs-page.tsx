@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react';
 import { css } from '@emotion/css';
 import { Button, Combobox, Icon, LoadingPlaceholder, Tabs, useStyles2, type VyzorixTheme, type TabItem } from '@vyzorix/ui';
 import { Page } from '@/ui/components/layout';
-import { EmptySurface, StatusSurface } from '@/ui/components/shared/surface-state';
-import { describeError } from '@/lib/error';
+import { ApiErrorSurface } from '@/ui/components/shared/api-error-surface';
+import { EmptySurface } from '@/ui/components/shared/surface-state';
 import { useCurrentOrganizationId } from '@/hooks/_shared';
 import { useCapabilities } from '@/hooks/_shared/use-capabilities';
 import {
@@ -145,12 +145,10 @@ export function LogsPage({ tab = 'entries' }: { tab?: LogsTab }) {
       ) : log.isPending ? (
         <LoadingPlaceholder text="Reading the activity log…" />
       ) : log.isError ? (
-        <StatusSurface
-          icon="alert-triangle"
-          tone="error"
+        <ApiErrorSurface
           title="Could not read the activity log"
-          detail={describeError(log.error)}
-          actions={<Button variant="secondary" size="sm" icon="refresh-cw" onClick={() => void log.refetch()}>Try again</Button>}
+          error={log.error}
+          onRetry={() => void log.refetch()}
         />
       ) : visible.length === 0 ? (
         <EmptySurface

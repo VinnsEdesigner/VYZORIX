@@ -71,7 +71,7 @@ export function NotificationDetailPage({ settingKey }: NotificationDetailPagePro
   if (!entry) return <UnknownSettingSurface subject="notification setting" />;
   if (policy.isLoading) return <LoadingPlaceholder text="Loading the notification policy…" />;
   if (policy.isError)
-    return <PolicyLoadError subject="notification policy" onRetry={() => void policy.refetch()} />;
+    return <PolicyLoadError subject="notification policy" error={policy.error} onRetry={() => void policy.refetch()} />;
 
   const save = async () => {
     try {

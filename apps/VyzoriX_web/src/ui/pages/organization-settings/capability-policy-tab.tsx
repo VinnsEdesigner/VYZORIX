@@ -1,7 +1,6 @@
 import { css } from '@emotion/css';
 import { Link } from '@tanstack/react-router';
 import {
-  Alert,
   Icon,
   InfoBox,
   LoadingPlaceholder,
@@ -11,6 +10,7 @@ import {
 } from '@vyzorix/ui';
 import { useCapabilities } from '@/hooks/_shared/use-capabilities';
 import { CAPABILITY_UI, useOrgPolicy, type CapabilitySchedule } from '@/hooks/organization';
+import { PolicyLoadError } from './policy-surfaces';
 
 export function describeSchedule(schedule: CapabilitySchedule | undefined): string {
   if (!schedule) return 'Allowed';
@@ -82,7 +82,7 @@ function getStyles(theme: VyzorixTheme) {
 
 export function CapabilityPolicyTab() {
   const styles = useStyles2(getStyles);
-  const { disabledCapabilities, schedules, isLoading, isError } = useOrgPolicy();
+  const { disabledCapabilities, schedules, isLoading, isError, error, refetch } = useOrgPolicy();
   const { can, isLoading: capsLoading } = useCapabilities();
 
   const canWrite = can('settings.write', 'org:*');
@@ -96,7 +96,7 @@ export function CapabilityPolicyTab() {
   };
 
   if (isLoading) return <LoadingPlaceholder text="Loading the organisation policy…" />;
-  if (isError) return <Alert title="Could not load the organisation policy" severity="error" />;
+  if (isError) return <PolicyLoadError subject="organisation policy" error={error} onRetry={() => void refetch()} />;
 
   return (
     <>

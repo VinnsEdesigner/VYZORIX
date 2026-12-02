@@ -3,7 +3,6 @@ import { css } from '@emotion/css';
 import { Link } from '@tanstack/react-router';
 import {
   Button,
-  EmptyState,
   Icon,
   LoadingPlaceholder,
   Tag,
@@ -13,6 +12,7 @@ import {
 } from '@vyzorix/ui';
 import { eventsOf, useEventsByType, useRecentEvents, type DeviceEventLike } from '@/hooks/events';
 import { useDeviceNotificationHistory } from '@/hooks/settings';
+import { ApiErrorSurface } from '@/ui/components/shared/api-error-surface';
 import { useDevices } from '@/hooks/device';
 import { formatTimestamp } from '@/lib/preferences/format';
 import { NotificationEmpty } from '@/ui/pages/notifications/notification-empty';
@@ -203,7 +203,10 @@ export function DeviceNotificationsPage() {
   const visible = filter === 'all' ? rows : rows.filter((row) => row.type === filter);
 
   if (isLoading) return <LoadingPlaceholder text="Loading device notifications…" />;
-  if (isError) return <EmptyState icon="alert-triangle" message="Could not load device notifications." />;
+  if (isError) {
+    const failure = lifecycleQueries.find((q) => q.error)?.error;
+    return <ApiErrorSurface title="Could not load device notifications" error={failure} />;
+  }
 
   return (
     <div className={styles.wrap}>

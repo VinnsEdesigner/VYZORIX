@@ -31,7 +31,8 @@ import { PermissionButton } from '@/ui/components/shared/permission-action';
 import { InviteMemberModal } from '@/ui/components/shared/invite-member-modal';
 import { filterTableStyles } from '@/ui/components/shared/table';
 import { UserAvatar } from '@/ui/components/shared/user-avatar';
-import { EmptySurface, StatusSurface } from '@/ui/components/shared/surface-state';
+import { EmptySurface } from '@/ui/components/shared/surface-state';
+import { ApiErrorSurface } from '@/ui/components/shared/api-error-surface';
 import { ChangeRoleDialog } from './change-role-dialog';
 import { GrantElevationDialog } from './grant-elevation-dialog';
 import { MemberGrantableDialog } from './member-grantable-dialog';
@@ -157,15 +158,10 @@ export function MembersTab({ organizationId }: { organizationId: string }) {
           <LoadingPlaceholder text={t('permissions.members.loading', { defaultValue: 'Loading members…' })} />
         ) : null}
         {membersQuery.isError ? (
-          <StatusSurface
-            icon="alert-triangle"
-            tone="error"
-            title={t('permissions.members.error', { defaultValue: 'Could not load members.' })}
-            actions={
-              <Button variant="secondary" size="sm" onClick={() => void membersQuery.refetch()}>
-                {t('permissions.retry', { defaultValue: 'Retry' })}
-              </Button>
-            }
+          <ApiErrorSurface
+            title={t('permissions.members.error', { defaultValue: 'Could not load members' })}
+            error={membersQuery.error}
+            onRetry={() => void membersQuery.refetch()}
           />
         ) : null}
         {!membersQuery.isLoading && !membersQuery.isError && filtered.length === 0 ? (

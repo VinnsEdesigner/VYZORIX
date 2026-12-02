@@ -17,8 +17,8 @@ import {
   type ActivityVolume,
   type VolumeDimension,
 } from '@/hooks/logs';
-import { EmptySurface, StatusSurface } from '@/ui/components/shared/surface-state';
-import { describeError } from '@/lib/error';
+import { EmptySurface } from '@/ui/components/shared/surface-state';
+import { ApiErrorSurface } from '@/ui/components/shared/api-error-surface';
 import { formatShortDate, formatTimeOfDay } from '@/lib/preferences';
 import { usePreferencesFormat } from '@/hooks/preferences/use-display-preference';
 import type { TimeFormat } from '@/stores/preferences-store';
@@ -133,16 +133,10 @@ export function LogsVolumeView({
     return (
       <>
         {toolbar}
-        <StatusSurface
-          icon="alert-triangle"
-          tone="error"
+        <ApiErrorSurface
           title="Could not read the activity volume"
-          detail={describeError(error)}
-          actions={
-            <Button variant="secondary" size="sm" icon="refresh-cw" onClick={onRefetch}>
-              Try again
-            </Button>
-          }
+          error={error}
+          onRetry={onRefetch}
         />
       </>
     );

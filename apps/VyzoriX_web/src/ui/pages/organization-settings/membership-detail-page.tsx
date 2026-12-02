@@ -82,7 +82,7 @@ export function MembershipDetailPage({ settingKey }: MembershipDetailPageProps) 
   if (!entry) return <UnknownSettingSurface subject="membership setting" />;
   if (policy.isLoading) return <LoadingPlaceholder text="Loading the membership policy…" />;
   if (policy.isError)
-    return <PolicyLoadError subject="membership policy" onRetry={() => void policy.refetch()} />;
+    return <PolicyLoadError subject="membership policy" error={policy.error} onRetry={() => void policy.refetch()} />;
 
   const parseCount = (raw: string, min: number, max: number): number | null => {
     const n = Number(raw);

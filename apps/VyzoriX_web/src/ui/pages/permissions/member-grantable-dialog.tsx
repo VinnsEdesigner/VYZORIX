@@ -7,8 +7,8 @@ import {
   useGrantablePermissions,
   type OrganizationMember,
 } from '@/hooks/permissions';
-import { describeError } from '@/lib/error';
-import { EmptySurface, StatusSurface } from '@/ui/components/shared/surface-state';
+import { EmptySurface } from '@/ui/components/shared/surface-state';
+import { ApiErrorSurface } from '@/ui/components/shared/api-error-surface';
 import { filterTableStyles } from '@/ui/components/shared/table';
 import { scopeDisplayLabel } from './permission-scope';
 
@@ -55,11 +55,9 @@ export function MemberGrantableDialog({ organizationId, member, onDismiss }: Mem
         {isLoading ? (
           <LoadingPlaceholder text={t('permissions.grantable.loading', { defaultValue: 'Loading permissions…' })} />
         ) : isError ? (
-          <StatusSurface
-            icon="alert-triangle"
-            tone="error"
-            title={t('permissions.grantable.error', { defaultValue: 'Could not load grantable permissions.' })}
-            detail={describeError(error)}
+          <ApiErrorSurface
+            title={t('permissions.grantable.error', { defaultValue: 'Could not load grantable permissions' })}
+            error={error}
           />
         ) : permissions.length === 0 ? (
           <EmptySurface

@@ -14,6 +14,7 @@ import {
 import type { OrgUser } from '@/hooks/admin';
 import { Page } from '@/ui/components/layout';
 import { PermissionButton } from '@/ui/components/shared/permission-action';
+import { ApiErrorSurface } from '@/ui/components/shared/api-error-surface';
 import { InviteMemberModal } from '@/ui/components/shared/invite-member-modal';
 import { SearchInput } from '@/ui/components/shared/search-input';
 import { StatusBadge } from '@/ui/components/shared/status-badge';
@@ -153,7 +154,11 @@ export function AdminUsersPage() {
       {query.isLoading ? <LoadingPlaceholder text="Loading users…" /> : null}
 
       {query.isError ? (
-        <EmptyState icon="alert-triangle" message="Could not load users. Check your permissions and try again." />
+        <ApiErrorSurface
+          title="Could not load users"
+          error={query.error}
+          onRetry={() => void query.refetch()}
+        />
       ) : null}
 
       {!query.isLoading && !query.isError && users.length === 0 ? (

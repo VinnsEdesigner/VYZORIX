@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { css } from '@emotion/css';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useRouterState } from '@tanstack/react-router';
 import {
   Combobox,
   ConfirmModal,
@@ -11,6 +11,7 @@ import {
   type VyzorixTheme,
 } from '@vyzorix/ui';
 import { useLeaveOrganization, useOrganizations } from '@/hooks/organization';
+import { getAuthMfaStatus } from '@/generated-rq/mfa/mfa-management';
 import { useSelectOrganization } from '@/hooks/auth';
 import { useVyzorTranslation } from '@/hooks/i18n';
 import { notifyError, notifySuccess } from '@/stores/toast-store';
@@ -23,6 +24,7 @@ export function OrgPicker() {
   const organizationId = useAuthStore((s) => s.organizationId);
   const userId = useAuthStore((s) => s.user?.id);
   const setOrganization = useAuthStore((s) => s.setOrganization);
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { data, isLoading, isError } = useOrganizations();
   const selectOrganization = useSelectOrganization();
   const leave = useLeaveOrganization();
@@ -100,7 +102,24 @@ export function OrgPicker() {
 
         const next = remaining[0]?.id;
         if (next) {
-          selectOrganization.mutate({ data: { organization_id: next } });
+          selectOrganization.mutate(
+            { data: { organization_id: next } },
+            {
+              onSuccess: async () => {
+                try {
+                  const status = await getAuthMfaStatus();
+                  if (status.required_by_org && !status.mfa_enabled) {
+                    void navigate({ to: '/organizations/mfa-required' as never });
+                  } else if (pathname === '/organizations/mfa-required') {
+                    void navigate({ to: '/' });
+                  }
+                } catch {
+                  // The organisation gate will show the policy surface if the
+                  // status check itself cannot be read.
+                }
+              },
+            },
+          );
         } else {
           setOrganization(null);
           void navigate({ to: '/' });
@@ -124,7 +143,24 @@ export function OrgPicker() {
         onChange={(next) => {
           if (!next || next === organizationId) return;
 
-          selectOrganization.mutate({ data: { organization_id: next } });
+          selectOrganization.mutate(
+            { data: { organization_id: next } },
+            {
+              onSuccess: async () => {
+                try {
+                  const status = await getAuthMfaStatus();
+                  if (status.required_by_org && !status.mfa_enabled) {
+                    void navigate({ to: '/organizations/mfa-required' as never });
+                  } else if (pathname === '/organizations/mfa-required') {
+                    void navigate({ to: '/' });
+                  }
+                } catch {
+                  // The organisation gate will show the policy surface if the
+                  // status check itself cannot be read.
+                }
+              },
+            },
+          );
         }}
         isClearable={false}
         disabled={selectOrganization.isPending}

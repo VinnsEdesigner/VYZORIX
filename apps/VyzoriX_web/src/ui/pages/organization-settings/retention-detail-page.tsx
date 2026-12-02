@@ -91,7 +91,7 @@ export function RetentionDetailPage({ settingKey }: RetentionDetailPageProps) {
 
   if (!entry) return <UnknownSettingSurface subject="retention setting" />;
   if (policy.isLoading) return <LoadingPlaceholder text="Loading the retention policy…" />;
-  if (policy.isError) return <PolicyLoadError subject="retention policy" onRetry={() => void policy.refetch()} />;
+  if (policy.isError) return <PolicyLoadError subject="retention policy" error={policy.error} onRetry={() => void policy.refetch()} />;
 
   const floor = settingKey === 'audit_retention_days' ? AUDIT_RETENTION_FLOOR_DAYS : 1;
   const parsed = Number(days);

@@ -26,6 +26,7 @@ import {
 } from '@/hooks/apikey';
 import { notifyError, notifySuccess } from '@/stores/toast-store';
 import { Page } from '@/ui/components/layout';
+import { ApiErrorSurface } from '@/ui/components/shared/api-error-surface';
 import { EmptySurface } from '@/ui/components/shared/surface-state';
 import { StatusBadge } from '@/ui/components/shared/status-badge';
 import { filterTableStyles } from '@/ui/components/shared/table';
@@ -83,10 +84,10 @@ function ApiKeysTab() {
       {keys.isLoading ? <LoadingPlaceholder text="Loading API keys…" /> : null}
 
       {keys.isError ? (
-        <EmptySurface
-          illustration="credentials"
+        <ApiErrorSurface
           title="Could not load API keys"
-          detail="The account is reachable but the key list could not be read. Try again."
+          error={keys.error}
+          onRetry={() => void keys.refetch()}
         />
       ) : null}
 

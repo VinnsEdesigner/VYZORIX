@@ -53,6 +53,28 @@ describe('service accounts page actions', () => {
     expect(screen.queryByRole('button', { name: 'Add service account' })).not.toBeInTheDocument();
   });
 
+  it('shows the MFA policy surface when the organisation requires it', async () => {
+    server.use(
+      capabilitiesHandler(['service_accounts.read:org:*']),
+      http.get(/\/service-accounts(\?|$)/, () =>
+        HttpResponse.json(
+          {
+            error: {
+              code: 'AUTH_MFA_REQUIRED',
+              message: 'multi-factor authentication must be enrolled for this organisation',
+            },
+          },
+          { status: 403 },
+        ),
+      ),
+    );
+
+    renderPage();
+
+    expect(await screen.findByText('Two-factor authentication required')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Set up two-factor authentication' })).toBeInTheDocument();
+  });
+
   it('shows create when the member may write service accounts', async () => {
     server.use(capabilitiesHandler(['service_accounts.write:org:*']), emptyAccountsHandler());
 

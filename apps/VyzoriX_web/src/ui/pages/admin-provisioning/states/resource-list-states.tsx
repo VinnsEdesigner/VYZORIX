@@ -1,6 +1,6 @@
 import { Button, LoadingPlaceholder } from '@vyzorix/ui';
-import { EmptySurface, StatusSurface } from './surface-state';
-import { describeError } from '@/lib/error';
+import { EmptySurface } from './surface-state';
+import { ApiErrorSurface } from '@/ui/components/shared/api-error-surface';
 
 export function ResourceListLoading() {
   return <LoadingPlaceholder text="Loading resources…" />;
@@ -8,17 +8,7 @@ export function ResourceListLoading() {
 
 export function ResourceListError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   return (
-    <StatusSurface
-      icon="alert-triangle"
-      tone="error"
-      title="Could not load resources"
-      detail={describeError(error)}
-      actions={
-        <Button variant="secondary" size="sm" icon="refresh-cw" onClick={onRetry}>
-          Try again
-        </Button>
-      }
-    />
+    <ApiErrorSurface title="Could not load resources" error={error} onRetry={onRetry} />
   );
 }
 

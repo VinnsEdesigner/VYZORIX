@@ -16,6 +16,7 @@ import { Route as AppsIndexRouteImport } from './routes/apps/index'
 import { Route as DevicesIndexRouteImport } from './routes/devices/index'
 import { Route as LogsIndexRouteImport } from './routes/logs/index'
 import { Route as NotificationsIndexRouteImport } from './routes/notifications/index'
+import { Route as OrganizationsMfaRequiredRouteImport } from './routes/organizations/mfa-required'
 import { Route as OrganizationsNewRouteImport } from './routes/organizations/new'
 import { Route as PermissionsIndexRouteImport } from './routes/permissions/index'
 import { Route as ProfileIndexRouteImport } from './routes/profile/index'
@@ -83,6 +84,12 @@ const NotificationsIndexRoute = NotificationsIndexRouteImport.update({
   path: '/notifications/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OrganizationsMfaRequiredRoute =
+  OrganizationsMfaRequiredRouteImport.update({
+    id: '/organizations/mfa-required',
+    path: '/organizations/mfa-required',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const OrganizationsNewRoute = OrganizationsNewRouteImport.update({
   id: '/organizations/new',
   path: '/organizations/new',
@@ -257,6 +264,7 @@ const AdminUsersUserIdActionsActionRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/organizations/mfa-required': typeof OrganizationsMfaRequiredRoute
   '/organizations/new': typeof OrganizationsNewRoute
   '/profile/avatar': typeof ProfileAvatarRoute
   '/alerts/': typeof AlertsIndexRoute
@@ -297,6 +305,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/organizations/mfa-required': typeof OrganizationsMfaRequiredRoute
   '/organizations/new': typeof OrganizationsNewRoute
   '/profile/avatar': typeof ProfileAvatarRoute
   '/alerts': typeof AlertsIndexRoute
@@ -338,6 +347,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/organizations/mfa-required': typeof OrganizationsMfaRequiredRoute
   '/organizations/new': typeof OrganizationsNewRoute
   '/profile/avatar': typeof ProfileAvatarRoute
   '/alerts/': typeof AlertsIndexRoute
@@ -380,6 +390,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/organizations/mfa-required'
     | '/organizations/new'
     | '/profile/avatar'
     | '/alerts/'
@@ -420,6 +431,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/organizations/mfa-required'
     | '/organizations/new'
     | '/profile/avatar'
     | '/alerts'
@@ -460,6 +472,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/organizations/mfa-required'
     | '/organizations/new'
     | '/profile/avatar'
     | '/alerts/'
@@ -501,6 +514,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  OrganizationsMfaRequiredRoute: typeof OrganizationsMfaRequiredRoute
   OrganizationsNewRoute: typeof OrganizationsNewRoute
   ProfileAvatarRoute: typeof ProfileAvatarRoute
   AlertsIndexRoute: typeof AlertsIndexRoute
@@ -589,6 +603,13 @@ declare module '@tanstack/react-router' {
       path: '/notifications'
       fullPath: '/notifications/'
       preLoaderRoute: typeof NotificationsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/organizations/mfa-required': {
+      id: '/organizations/mfa-required'
+      path: '/organizations/mfa-required'
+      fullPath: '/organizations/mfa-required'
+      preLoaderRoute: typeof OrganizationsMfaRequiredRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/organizations/new': {
@@ -813,6 +834,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  OrganizationsMfaRequiredRoute: OrganizationsMfaRequiredRoute,
   OrganizationsNewRoute: OrganizationsNewRoute,
   ProfileAvatarRoute: ProfileAvatarRoute,
   AlertsIndexRoute: AlertsIndexRoute,

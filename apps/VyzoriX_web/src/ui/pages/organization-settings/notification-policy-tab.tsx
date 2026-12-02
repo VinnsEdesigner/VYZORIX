@@ -1,7 +1,6 @@
 import { css } from '@emotion/css';
 import { Link } from '@tanstack/react-router';
 import {
-  Alert,
   Icon,
   InfoBox,
   LoadingPlaceholder,
@@ -15,6 +14,7 @@ import {
   SEVERITY_FLOOR_OPTIONS,
   useNotificationPolicy,
 } from '@/hooks/organization';
+import { PolicyLoadError } from './policy-surfaces';
 
 function floorLabel(floor: string): string {
   return SEVERITY_FLOOR_OPTIONS.find((option) => option.value === floor)?.label ?? 'Info';
@@ -75,7 +75,7 @@ export function NotificationPolicyTab() {
 
   if (policy.isLoading) return <LoadingPlaceholder text="Loading the notification policy…" />;
   if (policy.isError)
-    return <Alert title="Could not load the notification policy" severity="error" />;
+    return <PolicyLoadError subject="notification policy" error={policy.error} onRetry={() => void policy.refetch()} />;
 
   return (
     <>

@@ -71,6 +71,20 @@ function parseRateLimitHeaders(headers: Record<string, string>): RateLimitInfo |
 }
 
 export function parseApiError(error: unknown): ApiError {
+  if (error instanceof ApiError) {
+    return error;
+  }
+
+  if (
+    error &&
+    typeof error === 'object' &&
+    typeof (error as { code?: unknown }).code === 'string' &&
+    typeof (error as { statusCode?: unknown }).statusCode === 'number'
+  ) {
+    const record = error as { code: string; statusCode: number; message?: string; details?: Record<string, unknown> };
+    return new ApiError(record.message ?? 'An unexpected error occurred', record.code, record.statusCode, record.details);
+  }
+
   if (axios.isAxiosError(error)) {
     const axiosError = error as AxiosError<{
       error?: string | { code?: string; message?: string };

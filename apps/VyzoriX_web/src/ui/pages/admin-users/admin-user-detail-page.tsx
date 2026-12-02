@@ -8,6 +8,8 @@ import {
 } from '@vyzorix/ui';
 import { Page } from '@/ui/components/layout';
 import { StatusBadge } from '@/ui/components/shared/status-badge';
+import { ApiErrorSurface, isMfaRequiredError } from '@/ui/components/shared/api-error-surface';
+import { MfaRequiredSurface } from '@/ui/components/shared/mfa-required-surface';
 import { UserAvatar } from '@/ui/components/shared/user-avatar';
 import { useCapabilities } from '@/hooks/_shared/use-capabilities';
 import { useAdminUser } from '@/hooks/admin';
@@ -32,7 +34,23 @@ export function AdminUserDetailPage({ userId, onBack }: AdminUserDetailPageProps
     );
   }
 
-  if (user.isError || !user.data) {
+  if (user.isError) {
+    return (
+      <Page title="Member" subTitle="Their membership in this organisation">
+        {isMfaRequiredError(user.error) ? (
+          <MfaRequiredSurface />
+        ) : (
+          <ApiErrorSurface
+            title="Could not load this member"
+            error={user.error}
+            onRetry={() => void user.refetch()}
+          />
+        )}
+      </Page>
+    );
+  }
+
+  if (!user.data) {
     return (
       <Page title="Member" subTitle="Their membership in this organisation">
         <EmptyState icon="alert-triangle" message="This person is not a member of this organisation.">

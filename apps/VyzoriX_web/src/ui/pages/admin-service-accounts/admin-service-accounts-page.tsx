@@ -3,7 +3,6 @@ import { css, cx } from '@emotion/css';
 import { useNavigate } from '@tanstack/react-router';
 import {
   Button,
-  EmptyState,
   Field,
   Input,
   LoadingPlaceholder,
@@ -15,6 +14,7 @@ import {
 import type { ServiceAccount } from '@/hooks/service-accounts';
 import { Page } from '@/ui/components/layout';
 import { EmptySurface } from '@/ui/components/shared/surface-state';
+import { ApiErrorSurface } from '@/ui/components/shared/api-error-surface';
 import { PermissionButton } from '@/ui/components/shared/permission-action';
 import { SearchInput } from '@/ui/components/shared/search-input';
 import { StatusBadge } from '@/ui/components/shared/status-badge';
@@ -57,7 +57,11 @@ export function AdminServiceAccountsPage() {
       {accounts.isLoading ? <LoadingPlaceholder text="Loading service accounts…" /> : null}
 
       {accounts.isError ? (
-        <EmptyState icon="alert-triangle" message="Could not load service accounts." />
+        <ApiErrorSurface
+          title="Could not load service accounts"
+          error={accounts.error}
+          onRetry={() => void accounts.refetch()}
+        />
       ) : null}
 
       {!accounts.isLoading && !accounts.isError && rows.length === 0 ? (

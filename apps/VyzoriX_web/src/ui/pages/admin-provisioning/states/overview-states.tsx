@@ -1,6 +1,6 @@
 import { Button, LoadingPlaceholder } from '@vyzorix/ui';
-import { EmptySurface, StatusSurface } from './surface-state';
-import { describeError } from '@/lib/error';
+import { EmptySurface } from './surface-state';
+import { ApiErrorSurface } from '@/ui/components/shared/api-error-surface';
 
 export function ActivityLoading() {
   return <LoadingPlaceholder text="Loading activity…" />;
@@ -8,17 +8,7 @@ export function ActivityLoading() {
 
 export function ActivityError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   return (
-    <StatusSurface
-      icon="alert-triangle"
-      tone="error"
-      title="Could not load activity"
-      detail={describeError(error)}
-      actions={
-        <Button variant="secondary" size="sm" icon="refresh-cw" onClick={onRetry}>
-          Try again
-        </Button>
-      }
-    />
+    <ApiErrorSurface title="Could not load activity" error={error} onRetry={onRetry} />
   );
 }
 
@@ -38,17 +28,7 @@ export function OverviewLoading() {
 
 export function OverviewError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   return (
-    <StatusSurface
-      icon="alert-triangle"
-      tone="error"
-      title="Could not load the overview"
-      detail={describeError(error)}
-      actions={
-        <Button variant="secondary" size="sm" icon="refresh-cw" onClick={onRetry}>
-          Try again
-        </Button>
-      }
-    />
+    <ApiErrorSurface title="Could not load activity" error={error} onRetry={onRetry} />
   );
 }
 

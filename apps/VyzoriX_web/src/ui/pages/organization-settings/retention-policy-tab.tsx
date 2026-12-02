@@ -1,7 +1,6 @@
 import { css } from '@emotion/css';
 import { Link } from '@tanstack/react-router';
 import {
-  Alert,
   Icon,
   InfoBox,
   LoadingPlaceholder,
@@ -11,6 +10,7 @@ import {
 } from '@vyzorix/ui';
 import { useCapabilities } from '@/hooks/_shared/use-capabilities';
 import { RETENTION_UI, useRetentionPolicy } from '@/hooks/organization';
+import { PolicyLoadError } from './policy-surfaces';
 
 function describeDays(days: number): string {
   if (days === 0) return 'Keep forever';
@@ -72,7 +72,7 @@ export function RetentionPolicyTab() {
   const readOnly = !capsLoading && !canWrite;
 
   if (policy.isLoading) return <LoadingPlaceholder text="Loading the retention policy…" />;
-  if (policy.isError) return <Alert title="Could not load the retention policy" severity="error" />;
+  if (policy.isError) return <PolicyLoadError subject="retention policy" error={policy.error} onRetry={() => void policy.refetch()} />;
 
   const valueFor = (key: string): number => {
     switch (key) {

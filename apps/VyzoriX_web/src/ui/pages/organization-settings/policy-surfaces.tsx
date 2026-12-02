@@ -1,27 +1,20 @@
-import { Button } from '@vyzorix/ui';
 import { StatusSurface } from '@/ui/components/shared/surface-state';
+import { ApiErrorSurface } from '@/ui/components/shared/api-error-surface';
 
 export function PolicyLoadError({
   subject,
+  error,
   onRetry,
 }: {
-
   subject: string;
+  error?: unknown;
   onRetry?: () => void;
 }) {
   return (
-    <StatusSurface
-      icon="alert-triangle"
-      tone="error"
+    <ApiErrorSurface
       title={`Could not read the ${subject}`}
-      detail={`The ${subject} did not come back from the server. Nothing was changed. Check your connection and try again — if it keeps failing, the API logs will say why.`}
-      actions={
-        onRetry ? (
-          <Button variant="secondary" size="sm" icon="refresh-cw" onClick={onRetry}>
-            Try again
-          </Button>
-        ) : undefined
-      }
+      error={error ?? new Error(`The ${subject} could not be loaded.`)}
+      onRetry={onRetry}
     />
   );
 }

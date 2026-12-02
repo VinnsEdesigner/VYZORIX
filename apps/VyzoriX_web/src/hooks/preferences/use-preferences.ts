@@ -130,6 +130,7 @@ export function useOrgPreferences() {
     enforced: query.data?.enforced ?? [],
     isLoading: !organizationId || query.isLoading,
     isError: query.isError,
+    error: query.error,
     refetch: query.refetch,
   };
 }

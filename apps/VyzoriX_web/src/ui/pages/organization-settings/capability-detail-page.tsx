@@ -132,7 +132,7 @@ export interface CapabilityDetailPageProps {
 export function CapabilityDetailPage({ action }: CapabilityDetailPageProps) {
   const styles = useStyles2(getStyles);
   const capability = capabilityByAction(action);
-  const { disabledCapabilities, schedules, isLoading, isError, refetch } = useOrgPolicy();
+  const { disabledCapabilities, schedules, isLoading, isError, error, refetch } = useOrgPolicy();
   const { saveCapability, isSaving } = useUpdateOrgCapabilities();
   const { can, isLoading: capsLoading } = useCapabilities();
   // The schedule is read in the time zone the person actually works in, which the
@@ -172,7 +172,7 @@ export function CapabilityDetailPage({ action }: CapabilityDetailPageProps) {
   }
 
   if (isLoading) return <LoadingPlaceholder text="Loading the capability…" />;
-  if (isError) return <PolicyLoadError subject="organisation policy" onRetry={() => void refetch()} />;
+  if (isError) return <PolicyLoadError subject="organisation policy" error={error} onRetry={() => void refetch()} />;
 
   const windowed = (): ScheduleWindow | null => {
     const startMinute = parseTime(start);

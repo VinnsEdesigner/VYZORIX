@@ -1,7 +1,6 @@
 import { css } from '@emotion/css';
 import { Link } from '@tanstack/react-router';
 import {
-  Alert,
   Icon,
   InfoBox,
   LoadingPlaceholder,
@@ -11,6 +10,7 @@ import {
 } from '@vyzorix/ui';
 import { useCapabilities } from '@/hooks/_shared/use-capabilities';
 import { MEMBERSHIP_UI, useMembershipPolicy } from '@/hooks/organization';
+import { PolicyLoadError } from './policy-surfaces';
 
 function describe(key: string, value: ReturnType<typeof useMembershipPolicy>): string {
   switch (key) {
@@ -87,7 +87,7 @@ export function MembershipPolicyTab() {
 
   if (policy.isLoading) return <LoadingPlaceholder text="Loading the membership policy…" />;
   if (policy.isError)
-    return <Alert title="Could not load the membership policy" severity="error" />;
+    return <PolicyLoadError subject="membership policy" error={policy.error} onRetry={() => void policy.refetch()} />;
 
   return (
     <>

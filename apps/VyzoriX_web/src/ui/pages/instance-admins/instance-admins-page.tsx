@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { css } from '@emotion/css';
 import { Badge, Button, Icon, LoadingPlaceholder, useStyles2, type VyzorixTheme } from '@vyzorix/ui';
 import { Page } from '@/ui/components/layout';
-import { EmptySurface, StatusSurface } from '@/ui/components/shared/surface-state';
+import { EmptySurface } from '@/ui/components/shared/surface-state';
+import { ApiErrorSurface } from '@/ui/components/shared/api-error-surface';
 import { describeError } from '@/lib/error';
 import { useCapabilities, useCurrentUser } from '@/hooks/_shared';
 import {
@@ -110,16 +111,10 @@ export function InstanceAdminsPage() {
       {admins.isPending ? (
         <LoadingPlaceholder text="Reading instance administrators…" />
       ) : admins.isError ? (
-        <StatusSurface
-          icon="alert-triangle"
-          tone="error"
+        <ApiErrorSurface
           title="Could not read the instance administrators"
-          detail={describeError(admins.error)}
-          actions={
-            <Button variant="secondary" size="sm" icon="refresh-cw" onClick={() => void admins.refetch()}>
-              Try again
-            </Button>
-          }
+          error={admins.error}
+          onRetry={() => void admins.refetch()}
         />
       ) : admins.users.length === 0 ? (
         <EmptySurface

@@ -1,7 +1,6 @@
 import { css } from '@emotion/css';
 import { useNavigate } from '@tanstack/react-router';
 import {
-  Alert,
   Button,
   Icon,
   InfoBox,
@@ -11,6 +10,7 @@ import {
 } from '@vyzorix/ui';
 import { useGetAuthMfaStatus } from '@/generated-rq/mfa/mfa-management';
 import { formatDateTime } from '../profile-page';
+import { ApiErrorSurface } from '@/ui/components/shared/api-error-surface';
 
 export function MfaCard() {
   const styles = useStyles2(getStyles);
@@ -66,9 +66,11 @@ export function MfaCard() {
 
       {status.isLoading ? <LoadingPlaceholder text="Reading your MFA state…" /> : null}
       {status.isError ? (
-        <Alert severity="error" title="Could not read your MFA state">
-          {(status.error as { message?: string })?.message ?? 'Try again in a moment.'}
-        </Alert>
+        <ApiErrorSurface
+          title="Could not read your MFA state"
+          error={status.error}
+          onRetry={() => void status.refetch()}
+        />
       ) : null}
 
       {data ? (

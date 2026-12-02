@@ -13,10 +13,10 @@ import {
   type ElevationView,
   type OrganizationMember,
 } from '@/hooks/permissions';
-import { describeError } from '@/lib/error';
 import { notifyError, notifySuccess } from '@/stores/toast-store';
 import { filterTableStyles } from '@/ui/components/shared/table';
-import { EmptySurface, StatusSurface } from '@/ui/components/shared/surface-state';
+import { EmptySurface } from '@/ui/components/shared/surface-state';
+import { ApiErrorSurface } from '@/ui/components/shared/api-error-surface';
 import { scopeDisplayLabel } from './permission-scope';
 
 export interface TemporaryAccessCardProps {
@@ -84,16 +84,10 @@ export function TemporaryAccessCard({ organizationId, members, onGrant }: Tempor
       {isLoading ? (
         <LoadingPlaceholder text={t('permissions.elevations.loading', { defaultValue: 'Loading temporary access…' })} />
       ) : isError ? (
-        <StatusSurface
-          icon="alert-triangle"
-          tone="error"
-          title={t('permissions.elevations.error', { defaultValue: 'Could not load temporary access.' })}
-          detail={describeError(error)}
-          actions={
-            <Button variant="secondary" size="sm" onClick={() => void refetch()}>
-              {t('permissions.retry', { defaultValue: 'Retry' })}
-            </Button>
-          }
+        <ApiErrorSurface
+          title={t('permissions.elevations.error', { defaultValue: 'Could not load temporary access' })}
+          error={error}
+          onRetry={() => void refetch()}
         />
       ) : active.length === 0 ? (
         <EmptySurface

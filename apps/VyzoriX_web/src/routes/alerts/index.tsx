@@ -14,6 +14,7 @@ import {
 } from '@/hooks/alerts/use-alerts';
 import { Page } from '@/ui/components/layout';
 import { PermissionAction } from '@/ui/components/shared/permission-action';
+import { ApiErrorSurface } from '@/ui/components/shared/api-error-surface';
 
 const getStyles = (theme: VyzorixTheme) => ({
   h2: css({ marginBottom: theme.spacing(2), fontWeight: theme.typography.fontWeightMedium }),
@@ -201,7 +202,7 @@ function AlertsPage() {
       </PermissionAction>
 
       {rules.isLoading && <p>Loading rules…</p>}
-      {rules.isError && <p className={styles.error}>Failed to load rules.</p>}
+      {rules.isError ? <ApiErrorSurface title="Could not load alert rules" error={rules.error} onRetry={() => void rules.refetch()} /> : null}
 
       <div className={styles.stack}>
         {(rules.data?.rules ?? []).map((rule) => (

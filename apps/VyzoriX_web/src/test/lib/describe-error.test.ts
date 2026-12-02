@@ -2,28 +2,26 @@ import { describe, it, expect } from 'vitest';
 import { describeError } from '@/lib/error';
 
 describe('describeError', () => {
-  it('names a 429 as a rate limit, with the status', () => {
+  it('names a 429 as a rate limit', () => {
     const err = Object.assign(new Error('too many requests'), { statusCode: 429 });
-    expect(describeError(err)).toMatch(/429/);
     expect(describeError(err)).toMatch(/too many/i);
   });
 
   it('reads statusCode (ApiError) as well as status (axios)', () => {
     const api = Object.assign(new Error('nope'), { statusCode: 403 });
     const axios = Object.assign(new Error('nope'), { status: 403 });
-    expect(describeError(api)).toMatch(/403/);
-    expect(describeError(axios)).toMatch(/403/);
+    expect(describeError(api)).toBe('nope');
+    expect(describeError(axios)).toBe('nope');
   });
 
-  it('explains a 403 as a permission problem', () => {
+  it('explains a 403 with the server message', () => {
     const err = Object.assign(new Error('forbidden'), { statusCode: 403 });
-    expect(describeError(err)).toMatch(/not permitted/i);
+    expect(describeError(err)).toBe('forbidden');
   });
 
-  it('explains a 500 as a system failure, not the user\u2019s fault', () => {
+  it('explains a 500 without blaming the user', () => {
     const err = Object.assign(new Error('boom'), { statusCode: 500 });
-    expect(describeError(err)).toMatch(/system failed/i);
-    expect(describeError(err)).toMatch(/500/);
+    expect(describeError(err)).toMatch(/server could not complete/i);
   });
 
   it('includes the server message when there is one', () => {

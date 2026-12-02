@@ -5,7 +5,7 @@ import { PreferencesForm } from '@/ui/components/preferences';
 import { PolicyLoadError } from './policy-surfaces';
 
 export function OrgPreferencesSurface() {
-  const { preferences, isLoading, isError, refetch } = useOrgPreferences();
+  const { preferences, isLoading, isError, error, refetch } = useOrgPreferences();
   const { save, isSaving, isError: isSaveError } = useUpdateOrgPreferences();
   const { can, isLoading: capsLoading } = useCapabilities();
 
@@ -13,7 +13,7 @@ export function OrgPreferencesSurface() {
   const readOnly = !capsLoading && !canWrite;
 
   if (isLoading) return <LoadingPlaceholder text="Loading the organisation defaults…" />;
-  if (isError) return <PolicyLoadError subject="organisation defaults" onRetry={() => void refetch()} />;
+  if (isError) return <PolicyLoadError subject="organisation defaults" error={error} onRetry={() => void refetch()} />;
 
   return (
     <>
