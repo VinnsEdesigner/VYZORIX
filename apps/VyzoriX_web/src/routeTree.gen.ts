@@ -41,6 +41,11 @@ import { Route as SettingsRetentionKeyRouteImport } from './routes/settings/rete
 import { Route as AdminProvisioningGuidesGuideIdRouteImport } from './routes/admin/provisioning/guides/$guideId'
 import { Route as AdminProvisioningProvidersProviderIdRouteImport } from './routes/admin/provisioning/providers/$providerId'
 import { Route as AdminUsersUserIdIndexRouteImport } from './routes/admin/users/$userId/index'
+import { Route as ProfileSecurityMfaBackupCodesRouteImport } from './routes/profile/security/mfa/backup-codes'
+import { Route as ProfileSecurityMfaDisableRouteImport } from './routes/profile/security/mfa/disable'
+import { Route as ProfileSecurityMfaRegenerateRouteImport } from './routes/profile/security/mfa/regenerate'
+import { Route as ProfileSecurityMfaSetupRouteImport } from './routes/profile/security/mfa/setup'
+import { Route as ProfileSecurityMfaVerifyRouteImport } from './routes/profile/security/mfa/verify'
 import { Route as AdminUsersUserIdActionsActionRouteImport } from './routes/admin/users/$userId/actions/$action'
 
 const IndexRoute = IndexRouteImport.update({
@@ -214,6 +219,35 @@ const AdminUsersUserIdIndexRoute = AdminUsersUserIdIndexRouteImport.update({
   path: '/admin/users/$userId/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProfileSecurityMfaBackupCodesRoute =
+  ProfileSecurityMfaBackupCodesRouteImport.update({
+    id: '/profile/security/mfa/backup-codes',
+    path: '/profile/security/mfa/backup-codes',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ProfileSecurityMfaDisableRoute =
+  ProfileSecurityMfaDisableRouteImport.update({
+    id: '/profile/security/mfa/disable',
+    path: '/profile/security/mfa/disable',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ProfileSecurityMfaRegenerateRoute =
+  ProfileSecurityMfaRegenerateRouteImport.update({
+    id: '/profile/security/mfa/regenerate',
+    path: '/profile/security/mfa/regenerate',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ProfileSecurityMfaSetupRoute = ProfileSecurityMfaSetupRouteImport.update({
+  id: '/profile/security/mfa/setup',
+  path: '/profile/security/mfa/setup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfileSecurityMfaVerifyRoute =
+  ProfileSecurityMfaVerifyRouteImport.update({
+    id: '/profile/security/mfa/verify',
+    path: '/profile/security/mfa/verify',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AdminUsersUserIdActionsActionRoute =
   AdminUsersUserIdActionsActionRouteImport.update({
     id: '/admin/users/$userId/actions/$action',
@@ -253,6 +287,11 @@ export interface FileRoutesByFullPath {
   '/notifications/devices/': typeof NotificationsDevicesIndexRoute
   '/admin/provisioning/guides/$guideId': typeof AdminProvisioningGuidesGuideIdRoute
   '/admin/provisioning/providers/$providerId': typeof AdminProvisioningProvidersProviderIdRoute
+  '/profile/security/mfa/backup-codes': typeof ProfileSecurityMfaBackupCodesRoute
+  '/profile/security/mfa/disable': typeof ProfileSecurityMfaDisableRoute
+  '/profile/security/mfa/regenerate': typeof ProfileSecurityMfaRegenerateRoute
+  '/profile/security/mfa/setup': typeof ProfileSecurityMfaSetupRoute
+  '/profile/security/mfa/verify': typeof ProfileSecurityMfaVerifyRoute
   '/admin/users/$userId/': typeof AdminUsersUserIdIndexRoute
   '/admin/users/$userId/actions/$action': typeof AdminUsersUserIdActionsActionRoute
 }
@@ -288,6 +327,11 @@ export interface FileRoutesByTo {
   '/notifications/devices': typeof NotificationsDevicesIndexRoute
   '/admin/provisioning/guides/$guideId': typeof AdminProvisioningGuidesGuideIdRoute
   '/admin/provisioning/providers/$providerId': typeof AdminProvisioningProvidersProviderIdRoute
+  '/profile/security/mfa/backup-codes': typeof ProfileSecurityMfaBackupCodesRoute
+  '/profile/security/mfa/disable': typeof ProfileSecurityMfaDisableRoute
+  '/profile/security/mfa/regenerate': typeof ProfileSecurityMfaRegenerateRoute
+  '/profile/security/mfa/setup': typeof ProfileSecurityMfaSetupRoute
+  '/profile/security/mfa/verify': typeof ProfileSecurityMfaVerifyRoute
   '/admin/users/$userId': typeof AdminUsersUserIdIndexRoute
   '/admin/users/$userId/actions/$action': typeof AdminUsersUserIdActionsActionRoute
 }
@@ -324,6 +368,11 @@ export interface FileRoutesById {
   '/notifications/devices/': typeof NotificationsDevicesIndexRoute
   '/admin/provisioning/guides/$guideId': typeof AdminProvisioningGuidesGuideIdRoute
   '/admin/provisioning/providers/$providerId': typeof AdminProvisioningProvidersProviderIdRoute
+  '/profile/security/mfa/backup-codes': typeof ProfileSecurityMfaBackupCodesRoute
+  '/profile/security/mfa/disable': typeof ProfileSecurityMfaDisableRoute
+  '/profile/security/mfa/regenerate': typeof ProfileSecurityMfaRegenerateRoute
+  '/profile/security/mfa/setup': typeof ProfileSecurityMfaSetupRoute
+  '/profile/security/mfa/verify': typeof ProfileSecurityMfaVerifyRoute
   '/admin/users/$userId/': typeof AdminUsersUserIdIndexRoute
   '/admin/users/$userId/actions/$action': typeof AdminUsersUserIdActionsActionRoute
 }
@@ -361,6 +410,11 @@ export interface FileRouteTypes {
     | '/notifications/devices/'
     | '/admin/provisioning/guides/$guideId'
     | '/admin/provisioning/providers/$providerId'
+    | '/profile/security/mfa/backup-codes'
+    | '/profile/security/mfa/disable'
+    | '/profile/security/mfa/regenerate'
+    | '/profile/security/mfa/setup'
+    | '/profile/security/mfa/verify'
     | '/admin/users/$userId/'
     | '/admin/users/$userId/actions/$action'
   fileRoutesByTo: FileRoutesByTo
@@ -396,6 +450,11 @@ export interface FileRouteTypes {
     | '/notifications/devices'
     | '/admin/provisioning/guides/$guideId'
     | '/admin/provisioning/providers/$providerId'
+    | '/profile/security/mfa/backup-codes'
+    | '/profile/security/mfa/disable'
+    | '/profile/security/mfa/regenerate'
+    | '/profile/security/mfa/setup'
+    | '/profile/security/mfa/verify'
     | '/admin/users/$userId'
     | '/admin/users/$userId/actions/$action'
   id:
@@ -431,6 +490,11 @@ export interface FileRouteTypes {
     | '/notifications/devices/'
     | '/admin/provisioning/guides/$guideId'
     | '/admin/provisioning/providers/$providerId'
+    | '/profile/security/mfa/backup-codes'
+    | '/profile/security/mfa/disable'
+    | '/profile/security/mfa/regenerate'
+    | '/profile/security/mfa/setup'
+    | '/profile/security/mfa/verify'
     | '/admin/users/$userId/'
     | '/admin/users/$userId/actions/$action'
   fileRoutesById: FileRoutesById
@@ -467,6 +531,11 @@ export interface RootRouteChildren {
   NotificationsDevicesIndexRoute: typeof NotificationsDevicesIndexRoute
   AdminProvisioningGuidesGuideIdRoute: typeof AdminProvisioningGuidesGuideIdRoute
   AdminProvisioningProvidersProviderIdRoute: typeof AdminProvisioningProvidersProviderIdRoute
+  ProfileSecurityMfaBackupCodesRoute: typeof ProfileSecurityMfaBackupCodesRoute
+  ProfileSecurityMfaDisableRoute: typeof ProfileSecurityMfaDisableRoute
+  ProfileSecurityMfaRegenerateRoute: typeof ProfileSecurityMfaRegenerateRoute
+  ProfileSecurityMfaSetupRoute: typeof ProfileSecurityMfaSetupRoute
+  ProfileSecurityMfaVerifyRoute: typeof ProfileSecurityMfaVerifyRoute
   AdminUsersUserIdIndexRoute: typeof AdminUsersUserIdIndexRoute
   AdminUsersUserIdActionsActionRoute: typeof AdminUsersUserIdActionsActionRoute
 }
@@ -697,6 +766,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminUsersUserIdIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/profile/security/mfa/backup-codes': {
+      id: '/profile/security/mfa/backup-codes'
+      path: '/profile/security/mfa/backup-codes'
+      fullPath: '/profile/security/mfa/backup-codes'
+      preLoaderRoute: typeof ProfileSecurityMfaBackupCodesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profile/security/mfa/disable': {
+      id: '/profile/security/mfa/disable'
+      path: '/profile/security/mfa/disable'
+      fullPath: '/profile/security/mfa/disable'
+      preLoaderRoute: typeof ProfileSecurityMfaDisableRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profile/security/mfa/regenerate': {
+      id: '/profile/security/mfa/regenerate'
+      path: '/profile/security/mfa/regenerate'
+      fullPath: '/profile/security/mfa/regenerate'
+      preLoaderRoute: typeof ProfileSecurityMfaRegenerateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profile/security/mfa/setup': {
+      id: '/profile/security/mfa/setup'
+      path: '/profile/security/mfa/setup'
+      fullPath: '/profile/security/mfa/setup'
+      preLoaderRoute: typeof ProfileSecurityMfaSetupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profile/security/mfa/verify': {
+      id: '/profile/security/mfa/verify'
+      path: '/profile/security/mfa/verify'
+      fullPath: '/profile/security/mfa/verify'
+      preLoaderRoute: typeof ProfileSecurityMfaVerifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/users/$userId/actions/$action': {
       id: '/admin/users/$userId/actions/$action'
       path: '/admin/users/$userId/actions/$action'
@@ -740,6 +844,11 @@ const rootRouteChildren: RootRouteChildren = {
   AdminProvisioningGuidesGuideIdRoute: AdminProvisioningGuidesGuideIdRoute,
   AdminProvisioningProvidersProviderIdRoute:
     AdminProvisioningProvidersProviderIdRoute,
+  ProfileSecurityMfaBackupCodesRoute: ProfileSecurityMfaBackupCodesRoute,
+  ProfileSecurityMfaDisableRoute: ProfileSecurityMfaDisableRoute,
+  ProfileSecurityMfaRegenerateRoute: ProfileSecurityMfaRegenerateRoute,
+  ProfileSecurityMfaSetupRoute: ProfileSecurityMfaSetupRoute,
+  ProfileSecurityMfaVerifyRoute: ProfileSecurityMfaVerifyRoute,
   AdminUsersUserIdIndexRoute: AdminUsersUserIdIndexRoute,
   AdminUsersUserIdActionsActionRoute: AdminUsersUserIdActionsActionRoute,
 }

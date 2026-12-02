@@ -100,3 +100,10 @@ export {
   useVyzorConsentStore,
   type VyzorConsentStoreState,
 } from './vyzor-consent-store';
+
+export {
+  useMfaSetupStore,
+  type MfaEnrollmentDraft,
+  type MfaFlowMode,
+  type MfaSetupState,
+} from './mfa-setup-store';
