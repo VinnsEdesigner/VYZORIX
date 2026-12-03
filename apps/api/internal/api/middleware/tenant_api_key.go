@@ -34,23 +34,28 @@ var PathBoundaries = map[string]PathType{
 	"/health":   PathTypePublic,
 	"/v1/auth/": PathTypePublic,
 	// DEPRECATED: "/v1/device/register":  PathTypePublic // Use /v1/device/inbox,.
+	// The inbox and the public status route are registered on the *public* group, so
+	// their auth does not depend on this map; the exact inbox entry stays for
+	// clarity. Everything else under /v1/device/ that reaches the tenant group is a
+	// user route (device management, the docker toggle) and must accept an API key,
+	// so the prefix is TENANT.
 	"/v1/device/inbox": PathTypePublic,
-	"/v1/device/":      PathTypePublic, // /v1/device/:imei/status - device status check.
+	"/v1/device/":      PathTypeTenant,
 	"/metrics":         PathTypePublic, // Prometheus scraping.
 
 	// INFRASTRUCTURE - ServerAPIToken (env var) - handled at route level.
 	// /admin/*, /internal/*, /healthz.
 
 	// SESSION ONLY - Session Cookie required (no API key).
-	"/bin/":          PathTypeSessionOnly,
-	"/v1/api-keys/":  PathTypeSessionOnly,
-	"/api/v1/apk/":   PathTypeSessionOnly,
-	"/v1/auth/api-keys":          PathTypeSessionOnly,
-	"/v1/auth/client-credentials": PathTypeSessionOnly,
-	"/v1/auth/sessions":          PathTypeSessionOnly,
+	"/bin/":                            PathTypeSessionOnly,
+	"/v1/api-keys/":                    PathTypeSessionOnly,
+	"/api/v1/apk/":                     PathTypeSessionOnly,
+	"/v1/auth/api-keys":                PathTypeSessionOnly,
+	"/v1/auth/client-credentials":      PathTypeSessionOnly,
+	"/v1/auth/sessions":                PathTypeSessionOnly,
 	"/v1/auth/me/notifications/slack/": PathTypeSessionOnly,
-	"/v1/admin/":                 PathTypeSessionOnly,
-	"/v1/instance/":              PathTypeSessionOnly,
+	"/v1/admin/":                       PathTypeSessionOnly,
+	"/v1/instance/":                    PathTypeSessionOnly,
 
 	// TENANT - Session OR API Key + Scope.
 	"/v1/auth/me":             PathTypeTenant,
