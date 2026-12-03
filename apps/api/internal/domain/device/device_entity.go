@@ -19,11 +19,11 @@ type Tier int
 const (
 	// TierUnrooted is a stock device: app-private storage and the UsbManager path.
 	TierUnrooted Tier = 1
-	// TierRooted adds direct device-node access (/dev/bus/usb) and RW external
-	// storage.
-	TierRooted Tier = 2
-	// TierAdvanced is unrestricted: full filesystem and device access.
-	TierAdvanced Tier = 3
+	// TierShell adds a wireless-debugging shell (the device's own `adb shell` as
+	// uid 2000): package management and the platform's shell tools, no root.
+	TierShell Tier = 2
+	// TierRooted is unrestricted: direct device nodes and full filesystem access.
+	TierRooted Tier = 3
 )
 
 // TierFromInt parses a stored tier, defaulting to the least privileged on an
@@ -33,10 +33,10 @@ func TierFromInt(v int) Tier {
 	switch Tier(v) {
 	case TierUnrooted:
 		return TierUnrooted
+	case TierShell:
+		return TierShell
 	case TierRooted:
 		return TierRooted
-	case TierAdvanced:
-		return TierAdvanced
 	default:
 		return TierUnrooted
 	}

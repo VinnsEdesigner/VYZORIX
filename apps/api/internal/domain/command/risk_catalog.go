@@ -104,6 +104,12 @@ var riskRegistry = map[string]CommandRiskProfile{
 	TypeDockerEnable:  {Tier: RiskTierHigh},
 	TypeDockerDisable: {Tier: RiskTierMedium},
 	TypeDockerStatus:  {Tier: RiskTierZero},
+
+	// The wireless-debugging shell: a capability escalation (uid 2000), so High.
+	// Disabling is reversible, and the status read has no side effects.
+	TypeShellEnable:  {Tier: RiskTierHigh},
+	TypeShellDisable: {Tier: RiskTierMedium},
+	TypeShellStatus:  {Tier: RiskTierZero},
 }
 
 // LookupRiskProfile returns the risk profile for the given command name. The.

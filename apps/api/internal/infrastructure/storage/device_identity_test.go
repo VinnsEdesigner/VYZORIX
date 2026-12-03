@@ -182,7 +182,7 @@ func TestUpdateKeepsIdentityAndTier(t *testing.T) {
 		t.Fatalf("create: %v", err)
 	}
 
-	d.Tier = device.TierAdvanced
+	d.Tier = device.TierRooted
 	d.PublicKey = "key-after-update"
 	if err := repo.Update(ctx, d); err != nil {
 		t.Fatalf("update: %v", err)
@@ -192,7 +192,7 @@ func TestUpdateKeepsIdentityAndTier(t *testing.T) {
 	if err != nil {
 		t.Fatalf("find: %v", err)
 	}
-	if got.Tier != device.TierAdvanced {
+	if got.Tier != device.TierRooted {
 		t.Errorf("tier not updated: got %d", got.Tier)
 	}
 	if got.PublicKey != "key-after-update" {

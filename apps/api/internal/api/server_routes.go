@@ -637,6 +637,12 @@ func (s *Server) setupDeviceManagementRoutes(r *gin.RouterGroup) {
 		s.commandHandler.HandleDocker,
 	)
 	deviceMgmt.GET("/:imei/docker", s.commandHandler.GetDocker)
+	// The wireless-debugging shell tier: one code at first setup, then a toggle.
+	deviceMgmt.PUT("/:imei/shell",
+		s.requireStrictHMAC(),
+		s.commandHandler.HandleShell,
+	)
+	deviceMgmt.GET("/:imei/shell", s.commandHandler.GetShell)
 	deviceMgmt.DELETE("/:imei", s.deviceUpdaterHandler.Delete)
 	deviceMgmt.GET("/:imei/connection-status", s.connectionStatusHandler.GetStatus)
 	deviceMgmt.POST("/:imei/disconnect", s.connectionStatusHandler.DisconnectDevice)

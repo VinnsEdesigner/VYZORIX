@@ -100,7 +100,7 @@ func TestAllowlistIsDenyByDefault(t *testing.T) {
 	}
 
 	capability := permission.ResolveSessionCapability(
-		context.Background(), "s", "viewer", nil, "dev-1", permission.TierAdvanced, 0)
+		context.Background(), "s", "viewer", nil, "dev-1", permission.TierRooted, 0)
 	if capability.Permits("not_a_real_api") {
 		t.Fatal("an unknown API must never be permitted")
 	}
@@ -114,7 +114,7 @@ func TestAllowlistIsAMonotoneLadder(t *testing.T) {
 
 	for _, role := range roles {
 		current := map[string]bool{}
-		for _, api := range allowlistFor(role, permission.TierAdvanced) {
+		for _, api := range allowlistFor(role, permission.TierRooted) {
 			current[api] = true
 		}
 		for api := range prev {
@@ -134,7 +134,7 @@ func TestUSBAPIsRequireTheHardwareTags(t *testing.T) {
 	usbAPIs := []string{"usb_state", "usb_attach", "usb_detach"}
 
 	for _, role := range []string{"viewer", "operator"} {
-		allow := allowlistFor(role, permission.TierAdvanced)
+		allow := allowlistFor(role, permission.TierRooted)
 		for _, api := range usbAPIs {
 			if contains(allow, api) {
 				t.Errorf("%s must not reach %s (no hw:usb tag)", role, api)
@@ -142,16 +142,16 @@ func TestUSBAPIsRequireTheHardwareTags(t *testing.T) {
 		}
 	}
 
-	admin := allowlistFor("admin", permission.TierAdvanced)
+	admin := allowlistFor("admin", permission.TierRooted)
 	for _, api := range usbAPIs {
 		if !contains(admin, api) {
 			t.Errorf("admin must reach %s", api)
 		}
 	}
 
-	// Tier does not substitute for the tag: a viewer on an advanced device still
+	// Tier does not substitute for the tag: a viewer on a rooted device still
 	// reaches no USB API, because tier only *caps* the allowlist.
-	viewerAdvanced := allowlistFor("viewer", permission.TierAdvanced)
+	viewerAdvanced := allowlistFor("viewer", permission.TierRooted)
 	for _, api := range usbAPIs {
 		if contains(viewerAdvanced, api) {
 			t.Errorf("tier must not grant %s to a viewer", api)
@@ -175,7 +175,7 @@ func TestUSBTrioIsServedOnAnUnrootedDevice(t *testing.T) {
 // TestViewerCannotReachShellOrUsb is the least-privilege guard: the two
 // arbitrary-access APIs must not appear in a viewer's allowlist at any tier.
 func TestViewerCannotReachShellOrUsb(t *testing.T) {
-	tiers := []permission.Tier{permission.TierUnrooted, permission.TierRooted, permission.TierAdvanced}
+	tiers := []permission.Tier{permission.TierUnrooted, permission.TierRooted, permission.TierRooted}
 
 	for _, tier := range tiers {
 		for _, api := range allowlistFor("viewer", tier) {
@@ -187,7 +187,7 @@ func TestViewerCannotReachShellOrUsb(t *testing.T) {
 }
 
 // TestTierIntersectsAllowlist proves a device's state caps what it can be handed:
-// an unrooted device never receives a rooted-only API, and only an advanced
+// an unrooted device never receives a rooted-only API, and only a rooted
 // device receives the full-filesystem one — regardless of role.
 func TestTierIntersectsAllowlist(t *testing.T) {
 	unrooted := allowlistFor("super_admin", permission.TierUnrooted)
@@ -195,22 +195,27 @@ func TestTierIntersectsAllowlist(t *testing.T) {
 		t.Error("tier 1 must not be handed usb_nodes (needs a device node)")
 	}
 	if contains(unrooted, "filesystem") {
-		t.Error("tier 1 must not be handed filesystem (advanced only)")
+		t.Error("tier 1 must not be handed filesystem (rooted only)")
 	}
 	if !contains(unrooted, "usb") {
 		t.Error("tier 1 must reach usb through UsbManager")
 	}
 
-	rooted := allowlistFor("super_admin", permission.TierRooted)
-	if !contains(rooted, "usb_nodes") {
-		t.Error("tier 2 must reach usb_nodes")
+	// Tier 2 is the wireless-debugging shell: a uid-2000 shell, not root. It must
+	// not reach the root-only surfaces.
+	shell := allowlistFor("super_admin", permission.TierShell)
+	if contains(shell, "usb_nodes") {
+		t.Error("tier 2 (shell) must not be handed usb_nodes (needs a device node)")
 	}
-	if contains(rooted, "filesystem") {
-		t.Error("tier 2 must not be handed filesystem (advanced only)")
+	if contains(shell, "filesystem") {
+		t.Error("tier 2 (shell) must not be handed filesystem (rooted only)")
 	}
 
-	advanced := allowlistFor("super_admin", permission.TierAdvanced)
-	if !contains(advanced, "filesystem") {
+	rooted := allowlistFor("super_admin", permission.TierRooted)
+	if !contains(rooted, "usb_nodes") {
+		t.Error("tier 3 must reach usb_nodes")
+	}
+	if !contains(rooted, "filesystem") {
 		t.Error("tier 3 must reach the full filesystem")
 	}
 }

@@ -145,6 +145,12 @@ const (
 	TypeDockerDisable = "DOCKER_DISABLE"
 	// TypeDockerStatus reports the provisioning state without changing anything.
 	TypeDockerStatus = "DOCKER_STATUS"
+	// TypeShellEnable pairs the wireless-debugging client and starts the shell tier.
+	TypeShellEnable = "SHELL_ENABLE"
+	// TypeShellDisable switches the shell tier off, keeping the pairing key.
+	TypeShellDisable = "SHELL_DISABLE"
+	// TypeShellStatus reports the shell provisioning state.
+	TypeShellStatus = "SHELL_STATUS"
 	// TypeDeviceConfig delivers the device's signed configuration. It is not a
 	// command the device executes: it is the settings the server resolved once the
 	// user claimed the device, and the device applies them and reports ready.

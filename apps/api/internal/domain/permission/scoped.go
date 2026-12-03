@@ -166,11 +166,12 @@ type Tier int
 const (
 	// TierUnrooted is a stock device: app-private storage and the UsbManager path.
 	TierUnrooted Tier = 1
-	// TierRooted adds direct device-node access (/dev/bus/usb) and RW external
-	// storage.
-	TierRooted Tier = 2
-	// TierAdvanced is unrestricted (the highest state): full filesystem and device access.
-	TierAdvanced Tier = 3
+	// TierShell adds a wireless-debugging shell: the device's own `adb shell` as
+	// uid 2000, which reaches package management, the full logcat and the platform's
+	// shell tools without root. It does not add root-only paths.
+	TierShell Tier = 2
+	// TierRooted is unrestricted: direct device nodes and full filesystem access.
+	TierRooted Tier = 3
 )
 
 // TagSet is an unordered set of capability tags held by a role, a path, or a

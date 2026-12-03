@@ -189,12 +189,13 @@ var DeviceAPICatalog = map[string]ApiRequirement{
 		Tags:    Requirement{All: []Tag{HwUsb, DataHardware, OpWrite, ProtectionSignature, VisibilityPrivate}},
 		MinTier: TierUnrooted,
 	},
-	// Full filesystem read: advanced devices only.
+	// Full filesystem read: rooted devices only. A shell (tier 2) cannot read the
+	// app-private tree or /data, so it is not enough for this API.
 	"filesystem": {
 		Action:  ActionDevicesRead,
 		Scope:   ScopeDevices,
 		Tags:    Requirement{All: []Tag{DataPrivate, OpRead, VisibilityPrivate}},
-		MinTier: TierAdvanced,
+		MinTier: TierRooted,
 	},
 	// --- The device's own API surface, mirroring android-core's ApiCatalogue. ---
 	// Each entry's tags are the device handler's declared @VyzorixApi tags, so the
@@ -625,6 +626,20 @@ var DeviceAPICatalog = map[string]ApiRequirement{
 		Scope:   ScopeDevices,
 		Tags:    Requirement{All: []Tag{DataPrivate, OpRead, ProtectionNormal, VisibilityPrivate}},
 		MinTier: TierUnrooted,
+	},
+	// The wireless-debugging shell. It needs the shell tier: the API is only useful
+	// when a verified `adb shell` exists, and the tier is what says so.
+	"adb_shell": {
+		Action:  ActionDevicesRead,
+		Scope:   ScopeDevices,
+		Tags:    Requirement{All: []Tag{DataPrivate, OpRead, ProtectionNormal, VisibilityPrivate}},
+		MinTier: TierShell,
+	},
+	"adb_shell_set": {
+		Action:  ActionDevicesCommandsWrite,
+		Scope:   ScopeDevices,
+		Tags:    Requirement{All: []Tag{DataPrivate, OpWrite, ProtectionNormal, VisibilityPrivate}},
+		MinTier: TierShell,
 	},
 }
 
