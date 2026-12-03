@@ -194,9 +194,9 @@ func splitABIs(joined string) []string {
 func tierLabel(tier int) string {
 	switch tier {
 	case 3:
-		return "advanced"
-	case 2:
 		return "rooted"
+	case 2:
+		return "shell"
 	default:
 		return "unrooted"
 	}
