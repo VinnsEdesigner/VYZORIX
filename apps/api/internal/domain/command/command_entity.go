@@ -138,6 +138,13 @@ const (
 	TypeAppStart = "APP_START"
 	// TypeAppStop stops a supervised application on the device.
 	TypeAppStop = "APP_STOP"
+	// TypeDockerEnable installs the on-demand runtime assets (gVisor, the docker
+	// CLI and its engine) and switches docker on for the next terminal.
+	TypeDockerEnable = "DOCKER_ENABLE"
+	// TypeDockerDisable switches docker off; the next terminal starts without it.
+	TypeDockerDisable = "DOCKER_DISABLE"
+	// TypeDockerStatus reports the provisioning state without changing anything.
+	TypeDockerStatus = "DOCKER_STATUS"
 	// TypeDeviceConfig delivers the device's signed configuration. It is not a
 	// command the device executes: it is the settings the server resolved once the
 	// user claimed the device, and the device applies them and reports ready.

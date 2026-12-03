@@ -97,6 +97,13 @@ var riskRegistry = map[string]CommandRiskProfile{
 	// reversible by stopping or restarting the app.
 	TypeAppStart: {Tier: RiskTierMedium},
 	TypeAppStop:  {Tier: RiskTierMedium},
+
+	// Docker provisioning downloads and installs software into the device's
+	// container: system configuration, so High. Disabling is a reversible setting
+	// change at Medium, and the status read has no side effects at all.
+	TypeDockerEnable:  {Tier: RiskTierHigh},
+	TypeDockerDisable: {Tier: RiskTierMedium},
+	TypeDockerStatus:  {Tier: RiskTierZero},
 }
 
 // LookupRiskProfile returns the risk profile for the given command name. The.

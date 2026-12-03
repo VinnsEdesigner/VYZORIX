@@ -630,6 +630,13 @@ func (s *Server) setupDeviceManagementRoutes(r *gin.RouterGroup) {
 		s.commandHandler.Handle,
 	)
 	deviceMgmt.GET("/:imei/commands/pending", s.commandHandler.GetPending)
+	// Docker is a toggle, not a generic command: the device provisions the
+	// on-demand assets and the read half reports the state until it is ready.
+	deviceMgmt.PUT("/:imei/docker",
+		s.requireStrictHMAC(),
+		s.commandHandler.HandleDocker,
+	)
+	deviceMgmt.GET("/:imei/docker", s.commandHandler.GetDocker)
 	deviceMgmt.DELETE("/:imei", s.deviceUpdaterHandler.Delete)
 	deviceMgmt.GET("/:imei/connection-status", s.connectionStatusHandler.GetStatus)
 	deviceMgmt.POST("/:imei/disconnect", s.connectionStatusHandler.DisconnectDevice)
